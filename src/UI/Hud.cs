@@ -166,9 +166,7 @@ public partial class Hud : Control
         _stamina.Value = _player.Stamina;
         _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
         if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
-        _compass.Yaw = _player.Yaw;
-        _compass.ToSpawn = _world.Spawn - _player.GlobalPosition;
-        _compass.QueueRedraw();
+        _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition);
         float hour = _sky.Hour;
         _place.Text = $"{WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
@@ -176,7 +174,7 @@ public partial class Hud : Control
         {
             Vector3 p = _player.GlobalPosition;
             _stats.Text = $"{Engine.GetFramesPerSecond()} images/s, {RenderingServer.GetVideoAdapterName()}\n" +
-                $"carte graphique {_scaler.GpuMs:0.0} ms, processeur {_scaler.CpuMs + Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, finesse {GetViewport().Scaling3DScale * 100:0} %, {GetViewport().GetVisibleRect().Size.X:0}×{GetViewport().GetVisibleRect().Size.Y:0}\n" +
+                $"carte graphique {_scaler.GpuMs:0.0} ms, logique {FrameClock.LogicMs:0.0} ms, affichage {_scaler.DrawMs:0.0} ms, finesse {GetViewport().Scaling3DScale * 100:0} %, {GetViewport().GetVisibleRect().Size.X:0}×{GetViewport().GetVisibleRect().Size.Y:0}\n" +
                 $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} appels, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0} k triangles\n" +
                 $"x {p.X:0}  y {p.Y:0}  z {p.Z:0}, graine {_world.Gen.Seed}";
         }
@@ -202,8 +200,18 @@ public partial class Crosshair : Control
 /// <summary>Bande de boussole, avec un repère doré vers le point de départ.</summary>
 public partial class Compass : Control
 {
-    public float Yaw;
-    public Vector3 ToSpawn;
+    private float _yaw = float.NaN;
+    private Vector3 _toSpawn;
+
+    /// <summary>Ne redessine que si l'aiguille bouge d'au moins un demi-pixel : inutile de le refaire à chaque image.</summary>
+    public void Turn(float yaw, Vector3 toSpawn)
+    {
+        static float Bearing(Vector3 v) => MathF.Atan2(v.X, -v.Z);
+        if (MathF.Abs(yaw - _yaw) < 0.0035f && MathF.Abs(Bearing(toSpawn) - Bearing(_toSpawn)) < 0.0035f) return;
+        (_yaw, _toSpawn) = (yaw, toSpawn);
+        QueueRedraw();
+    }
+
     private static readonly (string, float)[] Marks = [("N", 0), ("NE", 45), ("E", 90), ("SE", 135), ("S", 180), ("SO", 225), ("O", 270), ("NO", 315)];
 
     public override void _Draw()
@@ -211,7 +219,7 @@ public partial class Compass : Control
         const float Half = 190, Span = 75;
         DrawLine(new Vector2(-Half, 40), new Vector2(Half, 40), new Color(UiKit.Text, 0.35f), 1);
         DrawColoredPolygon([new(-5, 50), new(5, 50), new(0, 43)], UiKit.Text);
-        float heading = -Mathf.RadToDeg(Yaw);
+        float heading = -Mathf.RadToDeg(_yaw);
         void Mark(float bearing, Action<float, float> draw)
         {
             float d = Mathf.Wrap(bearing - heading, -180, 180);
@@ -225,7 +233,7 @@ public partial class Compass : Control
                 DrawStringOutline(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, 5, new Color(0, 0, 0, 0.7f * a));
                 DrawString(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, new Color(UiKit.Text, a));
             });
-        if (new Vector2(ToSpawn.X, ToSpawn.Z).Length() > 12)
-            Mark(Mathf.RadToDeg(MathF.Atan2(ToSpawn.X, -ToSpawn.Z)), (x, a) => DrawColoredPolygon([new(x, 33), new(x + 6, 40), new(x, 47), new(x - 6, 40)], new Color(UiKit.Gold, a)));
+        if (new Vector2(_toSpawn.X, _toSpawn.Z).Length() > 12)
+            Mark(Mathf.RadToDeg(MathF.Atan2(_toSpawn.X, -_toSpawn.Z)), (x, a) => DrawColoredPolygon([new(x, 33), new(x + 6, 40), new(x, 47), new(x - 6, 40)], new Color(UiKit.Gold, a)));
     }
 }

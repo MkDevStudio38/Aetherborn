@@ -4,119 +4,199 @@ using Godot;
 
 namespace Aetherborn.Art;
 
-/// <summary>Petit atelier de formes « low poly » à facettes : tous les modèles du jeu sont construits par code.</summary>
+/// <summary>Cases de la planche decor.png, dans l'ordre où tools/textures.py les dessine.</summary>
+public enum Tex { Plain, Bark, Birch, Rock, Leaves, Needles, Tuft, Frond, Cloth, Leather, Hair, Metal, Wood, Flower, Vine, Skin }
+
+/// <summary>Petit atelier de modèles : formes lisses et cartes découpées, texturées par une planche unique.</summary>
 public sealed class MeshKit
 {
     private readonly List<Vector3> _v = [];
     private readonly List<Vector3> _n = [];
     private readonly List<Color> _c = [];
+    private readonly List<Vector2> _uv = [];
     private readonly Random _rng;
+    private Tex _tex = Tex.Plain;
+    private bool _facets;
 
     public MeshKit(int seed = 1) => _rng = new Random(seed);
 
+    /// <summary>Texture des formes suivantes.</summary>
+    public MeshKit Use(Tex t) { _tex = t; return this; }
+
+    /// <summary>Arêtes vives pour les formes suivantes : cristaux, lames.</summary>
+    public MeshKit Facets(bool on = true) { _facets = on; return this; }
+
     private float Rnd(float amount) => ((float)_rng.NextDouble() - 0.5f) * 2f * amount;
 
-    /// <summary>Triangle orienté vers l'extérieur par rapport à <paramref name="center"/>.</summary>
-    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color color, Vector3 center) => Tri(a, b, c, color, color, color, center);
-
-    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc, Vector3 center)
+    private Vector2 Cell(Vector2 uv)
     {
-        Vector3 n = (c - a).Cross(b - a);
-        if (n.LengthSquared() < 1e-12f) return;
-        n = n.Normalized();
-        if (n.Dot((a + b + c) / 3f - center) < 0) { (b, c) = (c, b); (cb, cc) = (cc, cb); n = -n; }
-        float shade = Rnd(0.05f);
-        Color Tone(Color x) => shade > 0 ? x.Lightened(shade) : x.Darkened(-shade);
-        _v.Add(a); _v.Add(b); _v.Add(c);
-        for (int i = 0; i < 3; i++) _n.Add(n);
-        _c.Add(Tone(ca)); _c.Add(Tone(cb)); _c.Add(Tone(cc));
+        // Marge pour que les versions réduites de la planche ne débordent pas sur la case voisine.
+        const float Pad = 0.03f;
+        uv = new Vector2(Math.Clamp(uv.X, 0, 1), Math.Clamp(uv.Y, 0, 1)) * (1 - 2 * Pad) + new Vector2(Pad, Pad);
+        return new Vector2(((int)_tex % 4 + uv.X) / 4f, ((int)_tex / 4 + uv.Y) / 4f);
+    }
+
+    private readonly record struct Vert(Vector3 P, Vector3 N, Color C, Vector2 Uv);
+
+    private void Tri(Vert a, Vert b, Vert c)
+    {
+        Vector3 face = (c.P - a.P).Cross(b.P - a.P);
+        if (face.LengthSquared() < 1e-12f) return;
+        if (face.Dot(a.N + b.N + c.N) < 0) (b, c) = (c, b);
+        foreach (Vert v in (ReadOnlySpan<Vert>)[a, b, c]) { _v.Add(v.P); _n.Add(v.N); _c.Add(v.C); _uv.Add(Cell(v.Uv)); }
     }
 
     /// <summary>Tronc de cône entre deux points (r1 = 0 donne une pointe). <paramref name="flat"/> l'aplatit d'avant en arrière.</summary>
+    /// <remarks>Quatre côtés ou moins : arêtes vives (lames, planches). Au-delà : surface ronde.</remarks>
     public MeshKit Taper(Vector3 from, Vector3 to, float r0, float r1, int sides, Color color, float jitter = 0, float flat = 1, Color? tip = null)
     {
         Vector3 axis = (to - from).Normalized();
         Vector3 u = axis.Cross(MathF.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
         Vector3 w = axis.Cross(u);
-        Vector3 mid = (from + to) * 0.5f;
         Color top = tip ?? color;
-        var a = new Vector3[sides]; var b = new Vector3[sides];
+        bool sharp = sides <= 4 || _facets;
+        float slope = (r0 - r1) / MathF.Max(0.001f, from.DistanceTo(to));
+        var a = new Vector3[sides + 1]; var b = new Vector3[sides + 1]; var n = new Vector3[sides + 1];
         for (int i = 0; i < sides; i++)
         {
             float t = (i + 0.5f) * MathF.Tau / sides;
             Vector3 dir = u * MathF.Cos(t) * flat + w * MathF.Sin(t);
             a[i] = from + dir * (r0 + Rnd(jitter)) + axis * Rnd(jitter);
             b[i] = to + dir * (r1 <= 0 ? 0 : r1 + Rnd(jitter));
+            n[i] = ((u * MathF.Cos(t) / flat + w * MathF.Sin(t)).Normalized() + axis * slope).Normalized();
         }
+        a[sides] = a[0]; b[sides] = b[0]; n[sides] = n[0];
         for (int i = 0; i < sides; i++)
         {
-            int j = (i + 1) % sides;
-            Tri(a[i], a[j], b[i], color, color, top, mid);
-            Tri(a[j], b[j], b[i], color, top, top, mid);
-            Tri(from, a[i], a[j], color, mid);
-            if (r1 > 0) Tri(to, b[i], b[j], top, mid);
+            int j = i + 1;
+            float s0 = i / (float)sides, s1 = j / (float)sides;
+            Vector3 flatN = (n[i] + n[j]).Normalized(), ni = sharp ? flatN : n[i], nj = sharp ? flatN : n[j];
+            Vert ai = new(a[i], ni, color, new(s0, 1)), aj = new(a[j], nj, color, new(s1, 1)), bi = new(b[i], ni, top, new(s0, 0)), bj = new(b[j], nj, top, new(s1, 0));
+            Tri(ai, aj, bi);
+            Tri(aj, bj, bi);
+            Vector2 half = new(0.5f, 0.5f);
+            Tri(new(from, -axis, color, half), new(a[i], -axis, color, new(s0, 1)), new(a[j], -axis, color, new(s1, 1)));
+            if (r1 > 0) Tri(new(to, axis, top, half), new(b[i], axis, top, new(s0, 0)), new(b[j], axis, top, new(s1, 0)));
         }
         return this;
     }
 
-    /// <summary>Boule à facettes, déformée au hasard : feuillages, rochers, têtes.</summary>
-    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, bool detailed = false)
+    private static readonly int[] IcoFaces = [0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1];
+
+    /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 2).</summary>
+    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, int level = 1)
     {
         const float P = 1.618034f;
-        Vector3[] ico =
+        List<Vector3> pts =
         [
             new(-1, P, 0), new(1, P, 0), new(-1, -P, 0), new(1, -P, 0), new(0, -1, P), new(0, 1, P),
             new(0, -1, -P), new(0, 1, -P), new(P, 0, -1), new(P, 0, 1), new(-P, 0, -1), new(-P, 0, 1),
         ];
-        int[] f = [0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1];
-        var cache = new Dictionary<(int, int), Vector3>();
-        for (int i = 0; i < 12; i++) ico[i] = ico[i].Normalized() * (1f + Rnd(jitter));
-        Vector3 At(Vector3 p) => center + p * radius;
-        Vector3 Mid(int a, int b)
+        for (int i = 0; i < 12; i++) pts[i] = pts[i].Normalized() * (1f + Rnd(jitter));
+        List<int> f = [.. IcoFaces];
+        for (int l = 0; l < level; l++)
         {
-            var key = (Math.Min(a, b), Math.Max(a, b));
-            if (!cache.TryGetValue(key, out Vector3 m)) cache[key] = m = ((ico[a] + ico[b]) * 0.5f).Normalized() * (1f + Rnd(jitter));
-            return m;
+            var mids = new Dictionary<(int, int), int>();
+            var next = new List<int>(f.Count * 4);
+            int Mid(int p, int q)
+            {
+                var key = (Math.Min(p, q), Math.Max(p, q));
+                if (mids.TryGetValue(key, out int m)) return m;
+                Vector3 mid = (pts[p] + pts[q]) * 0.5f;
+                pts.Add(mid.Normalized() * ((pts[p].Length() + pts[q].Length()) * 0.5f + Rnd(jitter * 0.35f)));
+                return mids[key] = pts.Count - 1;
+            }
+            for (int i = 0; i < f.Count; i += 3)
+            {
+                int a = f[i], b = f[i + 1], c = f[i + 2], ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                next.AddRange([a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca]);
+            }
+            f = next;
+        }
+        // Normales moyennées à partir des faces : les bosses prennent la lumière.
+        var pos = new Vector3[pts.Count]; var nor = new Vector3[pts.Count];
+        for (int i = 0; i < pos.Length; i++) pos[i] = pts[i] * radius;
+        for (int i = 0; i < f.Count; i += 3)
+        {
+            Vector3 n = (pos[f[i + 1]] - pos[f[i]]).Cross(pos[f[i + 2]] - pos[f[i]]);
+            if (n.Dot(pos[f[i]]) < 0) n = -n;
+            nor[f[i]] += n; nor[f[i + 1]] += n; nor[f[i + 2]] += n;
         }
         // Dessous sombre, dessus clair : le volume se lit même sans ombres portées.
-        void Face(Vector3 p, Vector3 q, Vector3 r)
+        Color Lit(int i) { float h = pts[i].Y; return h > 0 ? color.Lightened(MathF.Min(h, 1) * 0.12f) : color.Darkened(MathF.Min(-h, 1) * 0.3f); }
+        for (int i = 0; i < f.Count; i += 3)
         {
-            Color Lit(Vector3 v) { float h = v.Y; return h > 0 ? color.Lightened(h * 0.13f) : color.Darkened(-h * 0.3f); }
-            Tri(At(p), At(q), At(r), Lit(p), Lit(q), Lit(r), center);
-        }
-        for (int i = 0; i < f.Length; i += 3)
-        {
-            int a = f[i], b = f[i + 1], c = f[i + 2];
-            if (!detailed) { Face(ico[a], ico[b], ico[c]); continue; }
-            Vector3 ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-            Face(ico[a], ab, ca);
-            Face(ico[b], bc, ab);
-            Face(ico[c], ca, bc);
-            Face(ab, bc, ca);
+            // Texture projetée selon l'axe dominant de la face.
+            Vector3 dir = (pts[f[i]] + pts[f[i + 1]] + pts[f[i + 2]]).Abs();
+            Vert At(int k)
+            {
+                Vector3 q = pts[k] * 0.42f + new Vector3(0.5f, 0.5f, 0.5f);
+                Vector2 uv = dir.X > dir.Y && dir.X > dir.Z ? new(q.Z, 1 - q.Y) : dir.Y > dir.Z ? new(q.X, q.Z) : new(q.X, 1 - q.Y);
+                return new(center + pos[k], nor[k].Normalized(), Lit(k), uv);
+            }
+            Tri(At(f[i]), At(f[i + 1]), At(f[i + 2]));
         }
         return this;
     }
 
-    /// <summary>Lame plate à deux faces, pointue : herbe, feuilles de palmier.</summary>
-    public MeshKit Blade(Vector3 root, Vector3 tip, Vector3 side, Color color, Color? tipColor = null)
+    /// <summary>Carte découpée, du pied vers la pointe ; visible des deux côtés. <paramref name="normal"/> choisit sa lumière.</summary>
+    /// <remarks><paramref name="r"/> et <paramref name="t"/> : hauteur dans la case de texture au pied et à la pointe (1 = bas).</remarks>
+    public MeshKit Card(Vector3 root, Vector3 tip, Vector3 side, Vector3 normal, Color rootColor, Color tipColor, float r = 1, float t = 0)
     {
-        Vector3 n = (tip - root).Cross(side);
-        Vector3 c = (root + tip) * 0.5f;
-        Color end = tipColor ?? color.Lightened(0.1f), start = color.Darkened(tipColor == null ? 0.12f : 0);
-        Tri(root - side, root + side, tip, start, start, end, c + n);
-        Tri(root - side, root + side, tip, start, start, end, c - n);
-        // Normales vers le ciel : l'herbe prend la même lumière que le sol au lieu de paraître noire à contre-jour.
-        for (int i = _n.Count - 6; i < _n.Count; i++) _n[i] = Vector3.Up;
+        normal = normal.Normalized();
+        Vert a = new(root - side, normal, rootColor, new(0, r)), b = new(root + side, normal, rootColor, new(1, r)), c = new(tip + side, normal, tipColor, new(1, t)), d = new(tip - side, normal, tipColor, new(0, t));
+        Tri(a, b, c);
+        Tri(a, c, d);
+        return this;
+    }
+
+    /// <summary>
+    /// Masse de feuillage : un cœur sombre entouré de bouquets de feuilles tournés vers l'extérieur.
+    /// Les normales suivent la boule, ce qui donne une lumière douce malgré les cartes plates.
+    /// </summary>
+    public MeshKit Foliage(Vector3 center, Vector3 radius, Color color, int clumps, float size)
+    {
+        Use(Tex.Plain).Blob(center, radius * 0.72f, color.Darkened(0.3f), 0.06f, 0);
+        Use(Tex.Leaves);
+        for (int i = 0; i < clumps; i++)
+        {
+            // Spirale de Fibonacci : répartition régulière sur la boule.
+            float y = 1 - 2 * (i + 0.5f) / clumps, a = i * 2.39996f + Rnd(0.3f), ring = MathF.Sqrt(1 - y * y);
+            var dir = new Vector3(MathF.Cos(a) * ring, y, MathF.Sin(a) * ring);
+            Vector3 at = center + dir * radius * (0.80f + Rnd(0.08f));
+            // Orientation entre « face au dehors » et hasard, pour casser l'effet de coquille.
+            Vector3 n = (dir + new Vector3(Rnd(0.55f), Rnd(0.55f), Rnd(0.55f))).Normalized();
+            Vector3 u = n.Cross(MathF.Abs(n.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(n, Rnd(MathF.PI)), w = n.Cross(u);
+            float s = size * (1 + Rnd(0.2f));
+            Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.2f) : color.Darkened(-dir.Y * 0.35f)).Lightened(Rnd(0.04f) + 0.04f);
+            Card(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c);
+        }
         return this;
     }
 
     public ArrayMesh Build(Material material)
     {
+        // Regroupe les sommets identiques : la carte graphique en calcule deux à trois fois moins.
+        var map = new Dictionary<(Vector3, Vector3, Color, Vector2), int>();
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var uv = new List<Vector2>();
+        var idx = new int[_v.Count];
+        for (int i = 0; i < _v.Count; i++)
+        {
+            var key = (_v[i], _n[i], _c[i], _uv[i]);
+            if (!map.TryGetValue(key, out int k))
+            {
+                map[key] = k = v.Count;
+                v.Add(_v[i]); n.Add(_n[i]); c.Add(_c[i]); uv.Add(_uv[i]);
+            }
+            idx[i] = k;
+        }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = _v.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = _n.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = _c.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = v.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = n.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = c.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = idx;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, material);

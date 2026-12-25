@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Aetherborn.Art;
 using Aetherborn.Core;
 using Aetherborn.Entities;
 using Aetherborn.Items;
@@ -52,7 +53,8 @@ public partial class Playtest : Node
             int seed = int.Parse(Arg("graine") ?? "20260");
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
-            if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
+            if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--menus")) await Menus(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--visite")) await Tour(seed); else await Play(seed);
         }
@@ -250,6 +252,16 @@ public partial class Playtest : Node
         Game.Pause();
         await Frames(3); await Shot("menu_pause");
         await Click("Voir les commandes"); await Shot("menu_commandes"); await Click("Retour");
+        await Click("Options"); await Shot("menu_options_jeu");
+        Check(GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Any(b => b.IsVisibleInTree() && b.Text == "Chercher ce qui ralentit le jeu"), "le diagnostic est proposé en jeu");
+        float scale = GetViewport().Scaling3DScale;
+        Game.Diagnose(6);
+        await Frames(2);
+        Check(Game.Diagnosing, "le diagnostic démarre");
+        for (int i = 0; i < 4000 && Game.Diagnosing; i++) await Frames(1);
+        await Frames(3); await Shot("menu_diagnostic");
+        Check(W.GetChildren().OfType<Node3D>().Any(n => n.Visible) && !GetViewport().Disable3D && GetViewport().Scaling3DScale == scale, "le diagnostic remet tout en place");
+        await Click("Copier"); await Click("Retour");
         await Click("Sauvegarder et quitter");
         await Click("Charger une partie"); await Shot("menu_charger");
         string id = SaveStore.List()[0].Id;
@@ -304,6 +316,52 @@ public partial class Playtest : Node
         void Line(string n, List<double> l) { l.Sort(); GD.Print($"        {n,-10} n {l.Count,5}  moyenne {l.Average():0.00}  p95 {l[(int)(l.Count * 0.95)]:0.00}  p99 {l[(int)(l.Count * 0.99)]:0.00}  max {l[^1]:0.00} ms"); }
         GD.Print($"        finesse {GetViewport().Scaling3DScale:0.00}, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");
         Line("image", frame); Line("process", proc); Line("physique", phys); Line("rendu cpu", cpu); Line("rendu gpu", gpu);
+    }
+
+    /// <summary>Gros plans du héros, du gobelin et des éléments du décor, pour juger les modèles.</summary>
+    private async Task Gallery(int seed)
+    {
+        await Load(new SaveData { Name = "Galerie", Seed = seed });
+        Game.GetChildren().OfType<CanvasLayer>().First().Visible = false;
+        Game.Sky!.Clock = 0.42;
+        var cam = new Camera3D { Fov = 45, Far = 620 };
+        AddChild(cam);
+        Vector3 at = P.GlobalPosition;
+        Goblin g = Game.Spawner!.Spawn(at + new Vector3(1.3f, 0.3f, 0));
+        await Physics(6);
+        g.ProcessMode = P.ProcessMode = ProcessModeEnum.Disabled;
+        P.Rotation = g.Rotation = Vector3.Zero;
+        cam.MakeCurrent();
+        foreach ((string name, Vector3 eye) in new[] { ("face", new Vector3(-0.6f, 1.7f, -3.2f)), ("dos", new Vector3(2.4f, 1.8f, 3f)) })
+        {
+            cam.LookAtFromPosition(at + eye, at + new Vector3(0.55f, 0.95f, 0));
+            await Frames(3);
+            await Shot("galerie_" + name);
+        }
+        g.QueueFree();
+        cam.LookAtFromPosition(at + Vector3.Up * 2, at + new Vector3(-30, 14, -10));
+        await Frames(3);
+        await Shot("galerie_ciel");
+        // Le décor flotte devant le ciel, hors du relief.
+        PropType[] types = Enum.GetValues<PropType>();
+        var stage = new Node3D { Position = at + Vector3.Up * 60 };
+        AddChild(stage);
+        for (int page = 0; page < 2; page++)
+        {
+            foreach (Node n in stage.GetChildren()) n.QueueFree();
+            PropType[] shown = [.. types.Where(t => PropDefs.Of(t).Height > 2f == (page == 0))];
+            for (int i = 0; i < shown.Length; i++)
+            {
+                float gap = page == 0 ? 5.2f : 2.1f;
+                int cols = page == 0 ? 4 : 5;
+                stage.AddChild(new MeshInstance3D { Mesh = PropMeshes.Get(shown[i]), Position = new Vector3((i % cols - (cols - 1) / 2f) * gap, -(i / cols) * gap * (page == 0 ? 1.5f : 0.95f), 0) });
+            }
+            float dist = page == 0 ? 25 : 11;
+            cam.LookAtFromPosition(stage.Position + new Vector3(0, page == 0 ? 2 : 1, -dist), stage.Position + new Vector3(0, page == 0 ? -1 : -1.6f, 0));
+            await Frames(3);
+            await Shot("galerie_decor" + page);
+        }
+        foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Galerie")) SaveStore.Delete(s.Id);
     }
 
     private Vector3? FindCave()

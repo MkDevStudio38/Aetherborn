@@ -35,7 +35,7 @@ public partial class DayNight : Node3D
             GlowIntensity = 0.5f, GlowBloom = 0.04f, GlowHdrThreshold = 0.95f,
         };
         AddChild(new WorldEnvironment { Environment = _env });
-        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = 100 };
+        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = -100 };
         _dome = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 400, Height = 800, RadialSegments = 32, Rings = 16 }, MaterialOverride = _sky,
@@ -54,6 +54,9 @@ public partial class DayNight : Node3D
         _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 55 : 130;
     }
 
+    /// <summary>Masque ou montre le ciel dessiné, pour mesurer ce qu'il coûte.</summary>
+    public void ShowDome(bool on) => _dome.Visible = _clouds.Visible = on;
+
     public float Hour => (float)(Clock % 1.0 * 24.0);
     public bool IsNight => Hour is < 5.5f or > 19.5f;
 
@@ -71,7 +74,7 @@ public partial class DayNight : Node3D
         _sun.LookAtFromPosition(Vector3.Zero, -light, Vector3.Right);
         float open = 1f - Underground;
         _sun.LightColor = moon ? new Color("9db4e8") : new Color("fff1d6").Lerp(new Color("ff9d5c"), dusk * 0.8f);
-        _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open;
+        _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open * (_sun.ShadowEnabled ? 0.74f : 1f);   // avec ombres, Godot ajoute le soleil dans une passe à part, plus claire
 
         Color top = NightTop.Lerp(DayTop, day).Lerp(DuskTop, dusk * 0.5f), horizon = NightHorizon.Lerp(DayHorizon, day).Lerp(DuskHorizon, dusk * 0.75f);
         _sky.SetShaderParameter("top", top);

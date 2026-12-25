@@ -28,6 +28,7 @@ public static class UnitTests
         Terrain();
         Bags();
         Saves();
+        Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
     }
@@ -155,6 +156,32 @@ public static class UnitTests
         bag2.Load(back.Inventory);
         Check(back.Name == s.Name && back.Seed == 42 && back.Position![2] == -3 && back.Digs[0][3] == 1.1f && bag2.CountOf("pierre") == 7, "une partie sauvegardée se relit à l'identique");
         Check(PropKey.Parse(key.ToString()) == key, "les éléments récoltés gardent leur identité");
+    }
+
+    /// <summary>Fait tourner l'ajusteur sur une carte graphique imaginaire et renvoie la finesse à chaque seconde.</summary>
+    private static List<float> Simulate(float start, float max, int seconds, Func<float, double> gpu, double cpu = 4)
+    {
+        var scaler = new AutoScaler();
+        var seen = new List<float> { start };
+        for (int i = 0; i < seconds; i++)
+        {
+            double g = gpu(seen[^1]);
+            seen.Add(scaler.Decide(Math.Max(16.7, Math.Max(g, cpu)), g, seen[^1], max));
+        }
+        return seen;
+    }
+
+    private static void Fluidity()
+    {
+        List<float> heavy = Simulate(0.8f, 0.8f, 60, s => 40 * s * s);
+        Check(heavy[^1] is >= 0.5f and < 0.75f && 40 * heavy[^1] * heavy[^1] < 18.5, $"finesse : baisse jusqu'à devenir fluide ({heavy[^1]:0.00})");
+        List<float> stuck = Simulate(0.8f, 0.8f, 55, s => 24 + s);
+        Check(stuck[^1] == 0.8f && stuck.Count(s => s < 0.8f) == 1, "finesse : revient quand la baisse ne fait rien gagner");
+        Check(Simulate(0.8f, 0.8f, 30, s => 8 * s, 30).All(s => s == 0.8f), "finesse : ne bouge pas quand le processeur est le frein");
+        Check(Simulate(0.5f, 1f, 90, s => 6 * s)[^1] == 1f, "finesse : remonte quand il y a de la marge");
+        Check(Simulate(0.8f, 0.8f, 30, _ => 0, 30).All(s => s == 0.8f), "finesse : ne bouge pas si la carte graphique n'est pas mesurée");
+        List<float> edge = Simulate(0.5f, 1f, 55, s => 30 * s * s);
+        Check(edge.Zip(edge.Skip(1)).Count(p => p.Second < p.First) <= 1, "finesse : ne fait pas le yoyo à la limite");
     }
 }
 #endif

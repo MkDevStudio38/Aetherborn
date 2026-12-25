@@ -109,7 +109,7 @@ public sealed class WorldGen
     // ----- Couleurs du sol -----
 
     private static readonly Color Dirt = new("7a5a3c"), Stone = new("77787c"), DeepStone = new("4d4f5c");
-    private static readonly Color Sand = new("e0c98c"), Snow = new("eaf1f5"), Ice = new("c3d7e2");
+    private static readonly Color Sand = new("e0c98c"), Snow = new("cfdbe4"), Ice = new("c3d7e2");
 
     public static Color SurfaceColor(Biome b) => b switch
     {
@@ -124,24 +124,31 @@ public sealed class WorldGen
     };
 
     /// <summary>Couleur d'un point du terrain. L'alpha contient l'exposition au ciel (0 = obscurité des grottes).</summary>
-    public Color GroundColor(in GroundSample s, float x, float y, float z, float upness)
+    public Color GroundColor(in GroundSample s, float x, float y, float z, float upness) => GroundColor(s, x, y, z, upness, out _);
+
+    /// <param name="matter">Matière texturée : un octet par canal de sol.png (herbe, terre, roche, sable ou neige).</param>
+    public Color GroundColor(in GroundSample s, float x, float y, float z, float upness, out uint matter)
     {
+        const uint Grass = 0xFF, Soil = 0xFF00, Rock = 0xFF0000, Grain = 0xFF000000;
         float depth = s.Height - y;
         Biome b = Classify(s, x, z);
         Color c;
-        if (depth > 3.4f) c = Stone.Lerp(DeepStone, Noise.SmoothStep(8f, 34f, depth));
-        else if (depth > 0.9f) c = b is Biome.Desert or Biome.Beach ? Sand.Darkened(0.18f) : b == Biome.Mountain ? Stone : Dirt;
-        else if (upness < 0.62f && b is not (Biome.Desert or Biome.Beach or Biome.Ocean)) c = b == Biome.Tundra ? Ice.Darkened(0.12f) : Stone.Lerp(Dirt, 0.25f);
+        if (depth > 3.4f) (c, matter) = (Stone.Lerp(DeepStone, Noise.SmoothStep(8f, 34f, depth)), Rock);
+        else if (depth > 0.9f) (c, matter) = b is Biome.Desert or Biome.Beach ? (Sand.Darkened(0.18f), Grain) : b == Biome.Mountain ? (Stone, Rock) : (Dirt, Soil);
+        else if (upness < 0.62f && b is not (Biome.Desert or Biome.Beach or Biome.Ocean)) (c, matter) = (b == Biome.Tundra ? Ice.Darkened(0.12f) : Stone.Lerp(Dirt, 0.25f), Rock);
         else
         {
             c = SurfaceColor(b);
-            if (b == Biome.Mountain && s.Height > 43f + 5f * Noise.Sample(x / 11f, z / 11f, Seed + 77)) c = Snow;
+            matter = b switch { Biome.Plains or Biome.Forest => Grass, Biome.Swamp => 0x80C0, Biome.Mountain => Rock, _ => Grain };
+            if (b == Biome.Mountain && s.Height > 43f + 5f * Noise.Sample(x / 11f, z / 11f, Seed + 77)) (c, matter) = (Snow, Grain);
             // Grandes taches de teinte, pour ne pas avoir un aplat uniforme.
             float patch = Noise.Sample(x / 23f, z / 23f, Seed + 79);
             c = patch > 0 ? c.Lightened(patch * 0.16f) : c.Darkened(-patch * 0.2f);
+            // La terre affleure par endroits sous l'herbe.
+            if (matter == Grass && Noise.Sample(x / 7f, z / 7f, Seed + 83) > 0.42f) (c, matter) = (c.Lerp(Dirt, 0.55f), 0xB060);
         }
         float grain = Noise.Unit(Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f + y * 31f), Seed) - 0.5f;
-        c = grain > 0 ? c.Lightened(grain * 0.09f) : c.Darkened(-grain * 0.13f);
+        c = grain > 0 ? c.Lightened(grain * 0.05f) : c.Darkened(-grain * 0.06f);
         c.A = 1f - Noise.SmoothStep(2f, 8f, depth);
         return c;
     }

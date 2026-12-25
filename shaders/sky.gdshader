@@ -11,7 +11,7 @@ varying vec3 dir;
 
 void vertex() {
 	dir = VERTEX;
-	// Collé au plan le plus lointain et dessiné en dernier : seuls les pixels de ciel visibles sont calculés.
+	// Collé au plan le plus lointain, après le décor opaque et avant les nuages et l’eau : seuls les pixels de ciel visibles sont calculés.
 	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	POSITION.z = -POSITION.w * 0.99999;
 }
