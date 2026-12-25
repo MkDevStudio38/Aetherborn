@@ -47,6 +47,8 @@ public sealed class PropInstance
     public required PropKey Key;
     public float Yaw, Scale = 1f, Damage;
     public bool Removed;
+    /// <summary>Teinte du sol à cet endroit : l'herbe haute se fond dans la prairie.</summary>
+    public Color Tint = Colors.White;
     /// <summary>Emplacement dans le MultiMesh qui l'affiche.</summary>
     public int Slot;
     public PropDef Def => PropDefs.Of(Type);
@@ -147,6 +149,7 @@ public static class SurfaceProps
             Position = new Vector3(x, s.Height - 0.08f - slope * 0.25f, z),
             Yaw = Noise.Unit(ox, oz, seed + 4) * MathF.Tau,
             Scale = 0.78f + 0.5f * Noise.Unit(ox, oz, seed + 5),
+            Tint = t == PropType.TallGrass ? gen.GroundColor(s, x, s.Height, z, 1).Lightened(0.1f) with { A = 1 } : Colors.White,
         };
     }
 

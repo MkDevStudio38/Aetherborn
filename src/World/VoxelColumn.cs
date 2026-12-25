@@ -12,6 +12,8 @@ public sealed class MeshData
     public Vector3[] Vertices = [];
     public Vector3[] Normals = [];
     public Color[] Colors = [];
+    /// <summary>Matières du sol, quatre octets par sommet.</summary>
+    public uint[] Matter = [];
     public int[] Indices = [];
     /// <summary>Partie enfouie, invisible depuis la surface : affichée seulement quand on peut la voir.</summary>
     public MeshData? Deep;
@@ -180,13 +182,13 @@ public sealed class VoxelColumn
     private const float DeepFrom = 7.5f;
 
     /// <summary>Sépare la surface du sous-sol : le second n'est affiché que s'il peut se voir.</summary>
-    private MeshData Split(List<Vector3> v, List<Vector3> n, List<Color> c, List<int> idx)
+    private MeshData Split(List<Vector3> v, List<Vector3> n, List<Color> c, List<uint> m, List<int> idx)
     {
         MeshData Part(bool deep)
         {
             var map = new int[v.Count];
             Array.Fill(map, -1);
-            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pc = new List<Color>(); var pi = new List<int>();
+            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pc = new List<Color>(); var pm = new List<uint>(); var pi = new List<int>();
             for (int i = 0; i < idx.Count; i += 3)
             {
                 Vector3 a = v[idx[i]];
@@ -195,11 +197,11 @@ public sealed class VoxelColumn
                 for (int k = 0; k < 3; k++)
                 {
                     int o = idx[i + k];
-                    if (map[o] < 0) { map[o] = pv.Count; pv.Add(v[o]); pn.Add(n[o]); pc.Add(c[o]); }
+                    if (map[o] < 0) { map[o] = pv.Count; pv.Add(v[o]); pn.Add(n[o]); pc.Add(c[o]); pm.Add(m[o]); }
                     pi.Add(map[o]);
                 }
             }
-            return new MeshData { Vertices = [.. pv], Normals = [.. pn], Colors = [.. pc], Indices = [.. pi] };
+            return new MeshData { Vertices = [.. pv], Normals = [.. pn], Colors = [.. pc], Matter = [.. pm], Indices = [.. pi] };
         }
         MeshData top = Part(false);
         top.Deep = Part(true);
@@ -214,6 +216,7 @@ public sealed class VoxelColumn
         var verts = new List<Vector3>(2048);
         var normals = new List<Vector3>(2048);
         var colors = new List<Color>(2048);
+        var matters = new List<uint>(2048);
         var indices = new List<int>(9000);
         int ox = Cx * Size, oz = Cz * Size;
         const int M = N - 1, MH = H - 1;
@@ -252,7 +255,8 @@ public sealed class VoxelColumn
                 cells[cellCol + y] = verts.Count;
                 verts.Add(new Vector3(px, py, pz));
                 normals.Add(normal);
-                colors.Add(Shade(_gen.GroundColor(_ground[(z + 1) * N + x + 1], ox + px, py, oz + pz, normal.Y), ox + px, py, oz + pz));
+                colors.Add(Shade(_gen.GroundColor(_ground[(z + 1) * N + x + 1], ox + px, py, oz + pz, normal.Y, out uint matter), ox + px, py, oz + pz));
+                matters.Add(matter);
             }
         }
 
@@ -282,6 +286,6 @@ public sealed class VoxelColumn
                 if (s != _density[i + dZ] > 0) Quad(k - 1 - cX, k - 1, k, k - cX, s);
             }
         }
-        return Split(verts, normals, colors, indices);
+        return Split(verts, normals, colors, matters, indices);
     }
 }

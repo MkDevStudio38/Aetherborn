@@ -53,6 +53,8 @@ public partial class World : Node3D
     private readonly Dictionary<(int, int), Sector?> _sectors = [];
     private readonly Dictionary<(int, int), Node3D?> _tiles = [];
     private readonly Dictionary<(int, int), List<Dig>> _digs = [];
+    /// <summary>Familles d'éléments que le diagnostic de fluidité masque tour à tour.</summary>
+    public enum Layer { Terrain, Vegetation }
     private readonly Dictionary<PropKey, double> _removed = [];
     private readonly ConcurrentQueue<Action> _finished = new();
     private const double Forever = 1e9;
@@ -93,6 +95,10 @@ public partial class World : Node3D
         _farMat.SetShaderParameter("loaded_mask", _maskTexture);
         _farMat.SetShaderParameter("mask_half_columns", (float)MaskHalf);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
+        var ground = GD.Load<Texture2D>("res://assets/textures/sol.png");
+        _nearMat.SetShaderParameter("ground", ground);
+        _farMat.SetShaderParameter("ground", ground);
+        _waterMat.SetShaderParameter("ripples", GD.Load<Texture2D>("res://assets/textures/eau.png"));
         ApplySettings(settings);
     }
 
@@ -113,6 +119,17 @@ public partial class World : Node3D
     }
 
     public int ViewDistance => _viewDistance;
+
+    /// <summary>Masque ou montre une famille entière, pour mesurer ce qu'elle coûte.</summary>
+    public void ShowLayer(Layer layer, bool on)
+    {
+        if (layer == Layer.Vegetation) { foreach (Sector? s in _sectors.Values) if (s != null) s.View.Visible = on; }
+        else
+        {
+            foreach (Column? c in _columns.Values) if (c != null) c.View.Visible = on;
+            foreach (Node3D? t in _tiles.Values) if (t != null) t.Visible = on;
+        }
+    }
 
     private static List<(int, int)> Disc(int r)
     {
@@ -268,10 +285,20 @@ public partial class World : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = m.Vertices;
         arrays[(int)Mesh.ArrayType.Normal] = m.Normals;
         if (m.Colors.Length > 0) arrays[(int)Mesh.ArrayType.Color] = m.Colors;
+        if (m.Matter.Length > 0) arrays[(int)Mesh.ArrayType.Custom0] = Floats(m.Matter);
         arrays[(int)Mesh.ArrayType.Index] = m.Indices;
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var floats = (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbaFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: m.Matter.Length > 0 ? floats : 0);
         mesh.SurfaceSetMaterial(0, material);
         return mesh;
+    }
+
+    /// <summary>Quatre nombres par sommet. Des formats plus compacts existent, mais le rendu Compatibility n'en lit qu'une partie.</summary>
+    private static float[] Floats(uint[] matter)
+    {
+        var f = new float[matter.Length * 4];
+        for (int i = 0; i < f.Length; i++) f[i] = ((matter[i / 4] >> (i % 4 * 8)) & 255) / 255f;
+        return f;
     }
 
     private void RefreshMask((int X, int Z) key)
@@ -309,7 +336,7 @@ public partial class World : Node3D
 
     private MeshData BuildFarLand(int tx, int tz)
     {
-        var v = new Vector3[FarN * FarN]; var n = new Vector3[FarN * FarN]; var c = new Color[FarN * FarN];
+        var v = new Vector3[FarN * FarN]; var n = new Vector3[FarN * FarN]; var c = new Color[FarN * FarN]; var m = new uint[FarN * FarN];
         for (int j = 0; j < FarN; j++)
         for (int i = 0; i < FarN; i++)
         {
@@ -319,7 +346,7 @@ public partial class World : Node3D
             int k = j * FarN + i;
             v[k] = new Vector3(i * FarStep, s.Height - 0.4f, j * FarStep);
             n[k] = normal;
-            c[k] = Gen.GroundColor(s, x, s.Height, z, normal.Y);
+            c[k] = Gen.GroundColor(s, x, s.Height, z, normal.Y, out m[k]);
         }
         var idx = new List<int>((FarN - 1) * (FarN - 1) * 6);
         for (int j = 0; j < FarN - 1; j++)
@@ -328,7 +355,7 @@ public partial class World : Node3D
             int a = j * FarN + i, b = a + 1, d = a + FarN, e = d + 1;
             if (((i + j) & 1) == 0) idx.AddRange([a, b, e, a, e, d]); else idx.AddRange([a, b, d, b, e, d]);
         }
-        return new MeshData { Vertices = v, Normals = n, Colors = c, Indices = [.. idx] };
+        return new MeshData { Vertices = v, Normals = n, Colors = c, Matter = m, Indices = [.. idx] };
     }
 
     private MeshData BuildWater(int tx, int tz)
@@ -380,7 +407,7 @@ public partial class World : Node3D
     private MultiMeshInstance3D AddMulti(Node parent, List<PropInstance> items, PropType type, bool far)
     {
         PropDef def = PropDefs.Of(type);
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = PropMeshes.Get(type, far), InstanceCount = items.Count };
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = type == PropType.TallGrass, Mesh = PropMeshes.Get(type, far), InstanceCount = items.Count };
         Vector3 origin = items[0].Position;
         for (int i = 0; i < items.Count; i++)
         {
@@ -388,8 +415,9 @@ public partial class World : Node3D
             Transform3D t = items[i].Transform;
             t.Origin -= origin;
             mm.SetInstanceTransform(i, t);
+            if (mm.UseColors) mm.SetInstanceColor(i, items[i].Tint);
         }
-        float range = MathF.Min(def.ViewRange * _detail switch { 0 => 0.68f, 1 => 1f, _ => 1.5f }, _viewDistance);
+        float range = MathF.Min(def.ViewRange * _detail switch { 0 => 0.52f, 1 => 0.9f, _ => 1.5f }, _viewDistance);
         var view = new MultiMeshInstance3D
         {
             Multimesh = mm, Position = origin,

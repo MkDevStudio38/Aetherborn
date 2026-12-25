@@ -43,6 +43,7 @@ public partial class Game : Node
         Settings = Settings.Load();
         Settings.Apply(GetViewport());
         AddChild(new Sfx());
+        FrameClock.Install(this);
         AddChild(_ui = new CanvasLayer());
         _theme = UiKit.BuildTheme();
         await UiKit.RenderIcons(this);
@@ -200,8 +201,25 @@ public partial class Game : Node
     }
 
     private void ShowPauseHome() => _overlay!.Display(Overlay.PauseMenu(Resume,
-        () => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, ShowPauseHome))),
+        () => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, ShowPauseHome, () => Diagnose()))),
         () => _overlay!.Display(Overlay.Help(ShowPauseHome)), Leave));
+
+    public void ShowHud(bool on) => _hud!.Visible = on;
+
+    /// <summary>Lance le diagnostic de fluidité depuis la pause, puis affiche son tableau.</summary>
+    public void Diagnose(double speed = 1)
+    {
+        Overlay screen = _overlay!;
+        screen.Visible = false;
+        AddUi(new Diagnostic(this, speed, (about, rows) =>
+        {
+            if (_overlay != screen) return;
+            screen.Visible = true;
+            screen.Display(Diagnostic.Report(about, rows, ShowPauseHome));
+        }));
+    }
+
+    public bool Diagnosing => Scaler.Paused;
 
     private void Resume()
     {
@@ -231,7 +249,7 @@ public partial class Game : Node
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Playing || Player == null) return;
+        if (!Playing || Player == null || Diagnosing) return;
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {

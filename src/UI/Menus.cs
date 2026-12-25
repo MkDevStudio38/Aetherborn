@@ -9,7 +9,7 @@ namespace Aetherborn.UI;
 public partial class OptionsView : VBoxContainer
 {
     public OptionsView() { }
-    public OptionsView(Settings s, Action changed, Action back)
+    public OptionsView(Settings s, Action changed, Action back, Action? diagnose = null)
     {
         CustomMinimumSize = new Vector2(480, 0);
         AddThemeConstantOverride("separation", 14);
@@ -27,6 +27,7 @@ public partial class OptionsView : VBoxContainer
         AddChild(Toggle("Inverser l'axe vertical", s.InvertY, v => { s.InvertY = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);
         AddChild(tip);
+        if (diagnose != null) AddChild(UiKit.Button("Chercher ce qui ralentit le jeu", diagnose));
         AddChild(UiKit.Button("Retour", back));
     }
 

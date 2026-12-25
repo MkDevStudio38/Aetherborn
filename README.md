@@ -1,7 +1,7 @@
 # Aetherborn
 
 Jeu d'aventure heroic fantasy en 3D, solo, en vue à la troisième personne. Chaque partie génère une île différente.
-Le style est low poly et le jeu vise les PC modestes, sous Windows et Linux.
+Les formes sont lisses et texturées, et le jeu vise les PC modestes, sous Windows et Linux.
 
 ## Jouer
 
@@ -69,3 +69,11 @@ Les quêtes, les métiers et les compétences pourront s'y brancher.
 ## Licences
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
+
+## Textures
+
+Les images de `assets/textures` sont dessinées par `tools/textures.py` (Python, avec numpy et Pillow). Relance ce script après l'avoir modifié. La couleur vient toujours des modèles et du terrain : les textures ne portent que le détail et la découpe des feuilles.
+
+## Fluidité
+
+En jeu : Échap, Options, « Chercher ce qui ralentit le jeu ». La mesure dure une vingtaine de secondes et affiche ce que coûte chaque partie de l'image.
