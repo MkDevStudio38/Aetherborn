@@ -6,3 +6,4 @@ dotnet build -v quiet
 godot --headless --import >/dev/null
 godot --headless -- --tests
 godot --headless --fixed-fps 60 -- --essai
+godot --headless --fixed-fps 60 -- --essai --escalade --graine=1234

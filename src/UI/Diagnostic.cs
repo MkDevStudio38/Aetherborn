@@ -65,7 +65,7 @@ public partial class Diagnostic : Control
             await Without("Sans l'interface", _game.ShowHud);
             await Without("Sans la végétation", on => world.ShowLayer(World.World.Layer.Vegetation, on));
             await Without("Sans le terrain ni l'eau", on => world.ShowLayer(World.World.Layer.Terrain, on));
-            await Without("Sans le ciel ni les nuages", on => _game.Sky!.ShowDome(on));
+            await Without("Sans le ciel ni les animaux", on => _game.Sky!.ShowDome(on));
             await Without("Finesse à 50 %", on => view.Scaling3DScale = on ? full : 0.5f);
             await Without("Sans la 3D", on => view.Disable3D = !on);
         }
