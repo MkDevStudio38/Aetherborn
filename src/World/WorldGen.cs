@@ -1,4 +1,5 @@
 using System;
+using Aetherborn.Dungeons;
 using Godot;
 
 namespace Aetherborn.World;
@@ -29,9 +30,35 @@ public sealed class WorldGen
         Seed = seed;
         _dx = Noise.Unit(1, 0, seed) * 4000f;
         _dz = Noise.Unit(2, 0, seed) * 4000f;
+        _dungeons = new Lazy<DungeonSite[]>(() => DungeonSites.Find(this));
     }
 
+    private readonly Lazy<DungeonSite[]> _dungeons;
+    /// <summary>Entrées des donjons, de la plus proche du départ à la plus lointaine.</summary>
+    public DungeonSite[] Dungeons => _dungeons.Value;
+
+    /// <summary>Entrée de donjon à moins de cette distance, s'il y en a une.</summary>
+    public DungeonSite? DungeonNear(float x, float z, float radius)
+    {
+        foreach (DungeonSite d in Dungeons)
+        {
+            float dx = d.Position.X - x, dz = d.Position.Z - z;
+            if (dx * dx + dz * dz < radius * radius) return d;
+        }
+        return null;
+    }
+
+    /// <summary>Relief final : celui de la nature, aplani devant les donjons.</summary>
     public GroundSample Sample(float x, float z)
+    {
+        GroundSample s = Natural(x, z);
+        if (DungeonNear(x, z, DungeonSites.Blend) is not { } site) return s;
+        float d = new Vector2(x - site.Position.X, z - site.Position.Z).Length();
+        return s with { Height = Mathf.Lerp(site.Position.Y, s.Height, Noise.SmoothStep(DungeonSites.Flat, DungeonSites.Blend, d)) };
+    }
+
+    /// <summary>Relief d'origine, avant l'aménagement des entrées de donjon.</summary>
+    public GroundSample Natural(float x, float z)
     {
         float inland = Inland(x, z), north = z / IslandRadius;
         x += _dx; z += _dz;
@@ -164,12 +191,12 @@ public sealed class WorldGen
             {
                 float a = i * MathF.Tau / steps;
                 float x = MathF.Cos(a) * r + 0.5f, z = MathF.Sin(a) * r + 0.5f;
-                GroundSample s = Sample(x, z);
+                GroundSample s = Natural(x, z);
                 if (s.Height is < 4f or > 24f || Classify(s, x, z) is not (Biome.Plains or Biome.Forest)) continue;
-                float slope = MathF.Abs(Height(x + 5, z) - Height(x - 5, z)) + MathF.Abs(Height(x, z + 5) - Height(x, z - 5));
+                float slope = MathF.Abs(Natural(x + 5, z).Height - Natural(x - 5, z).Height) + MathF.Abs(Natural(x, z + 5).Height - Natural(x, z - 5).Height);
                 if (slope < 2.2f && Entrance(x, z) <= 0f) return new Vector3(x, s.Height, z);
             }
         }
-        return new Vector3(0.5f, MathF.Max(Height(0.5f, 0.5f), 1f), 0.5f);
+        return new Vector3(0.5f, MathF.Max(Natural(0.5f, 0.5f).Height, 1f), 0.5f);
     }
 }

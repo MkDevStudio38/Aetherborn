@@ -8,6 +8,9 @@ public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, 
 {
     public Color? Cape { get; init; }
     public bool Goblin { get; init; }
+    public Breed Breed { get; init; }
+    /// <summary>Couleur des yeux et des cristaux (monstres de donjon).</summary>
+    public Color Glow { get; init; }
 }
 
 /// <summary>Personnage articulé, animé par calcul (marche, saut, frappe). Regarde vers -Z.</summary>
@@ -42,6 +45,7 @@ public partial class Humanoid : Node3D
 
     public override void _Ready()
     {
+        if (_look.Breed != Breed.Person) { BuildBreed(); return; }
         Look l = _look;
         bool g = l.Goblin;
         Color belt = new("4a3324"), sleeve = l.Tunic.Darkened(0.12f);
@@ -163,6 +167,7 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
+        if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), 0, MathF.Sin(_phase * 0.5f) * 0.04f);
     }
 

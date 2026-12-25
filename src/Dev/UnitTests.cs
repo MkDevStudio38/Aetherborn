@@ -5,7 +5,10 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using Aetherborn.Core;
+using Aetherborn.Dungeons;
+using Aetherborn.Entities;
 using Aetherborn.Items;
+using Aetherborn.Magic;
 using Aetherborn.World;
 using Godot;
 
@@ -28,6 +31,8 @@ public static class UnitTests
         Terrain();
         Bags();
         Saves();
+        Dungeons();
+        Heroes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
@@ -156,6 +161,94 @@ public static class UnitTests
         bag2.Load(back.Inventory);
         Check(back.Name == s.Name && back.Seed == 42 && back.Position![2] == -3 && back.Digs[0][3] == 1.1f && bag2.CountOf("pierre") == 7, "une partie sauvegardée se relit à l'identique");
         Check(PropKey.Parse(key.ToString()) == key, "les éléments récoltés gardent leur identité");
+    }
+
+    private static void Dungeons()
+    {
+        int fewest = 99;
+        bool all = true, flat = true, same = true, apart = true;
+        float farthestFirst = 0;
+        var watch = Stopwatch.StartNew();
+        int[] seeds = [1, 2, 3, 77, 20260, 991234, 1234567, 2000000000];
+        foreach (int seed in seeds)
+        {
+            var g = new WorldGen(seed);
+            DungeonSite[] d = g.Dungeons;
+            fewest = Math.Min(fewest, d.Length);
+            all &= Elements.All.All(e => d.Any(s => s.Element == e));
+            Vector3 home = g.FindSpawn();
+            farthestFirst = MathF.Max(farthestFirst, d.Length == 0 ? 9999 : d[0].Position.DistanceTo(home));
+            apart &= d.All(s => s.Position.DistanceTo(home) > 80);
+            foreach (DungeonSite s in d)
+                for (float a = 0; a < MathF.Tau; a += 0.5f) flat &= MathF.Abs(g.Height(s.Position.X + MathF.Cos(a) * 6, s.Position.Z + MathF.Sin(a) * 6) - s.Position.Y) < 0.05f;
+            same &= new WorldGen(seed).Dungeons.SequenceEqual(d);
+            GD.Print($"        graine {seed} : " + string.Join(", ", d.Select(s => $"{s.Name} ({s.Position.DistanceTo(home):0} m)")));
+        }
+        GD.Print($"        emplacements : {watch.Elapsed.TotalMilliseconds / seeds.Length / 2:0} ms par île");
+        Check(fewest == DungeonSites.Count, $"chaque île a {DungeonSites.Count} donjons (minimum {fewest})");
+        Check(all, "les quatre éléments existent sur chaque île");
+        Check(farthestFirst < 320 && apart, $"le premier donjon est accessible (au pire à {farthestFirst:0} m)");
+        Check(flat, "le sol est plat devant chaque porte");
+        Check(same, "la même graine redonne les mêmes donjons");
+
+        int bad = 0, loose = 0, stray = 0, steep = 0, tight = 0, crowded = 0, triangles = 0;
+        const int Many = 60;
+        watch.Restart();
+        for (int i = 0; i < Many; i++)
+        {
+            var plan = new DungeonPlan(i * 7919 + 13, i % 8 + 1);
+            var mesh = new DungeonMesh(plan);
+            triangles += mesh.Indices.Length / 3;
+            loose += mesh.LooseEnds;
+            if (plan.Rooms.Count != 7 || plan.Runes.Count != 2 || plan.Chests.Count != 2 || plan.Dwellers.Count < 6) bad++;
+            Vector2 Flat(Vector3 v) => new(v.X, v.Z);
+            IEnumerable<Vector3> things = [plan.Altar, plan.Arrival, plan.Guardian, plan.Reward, plan.WayOut, .. plan.Dwellers.Select(d => d.Position), .. plan.Chests.Select(c => c.At), .. plan.Runes.Select(c => c.At), .. plan.Urns];
+            stray += things.Count(t => plan.Distance(Flat(t)) > -0.2f);
+            crowded += plan.Dwellers.Count(d => plan.Pillars.Any(k => Flat(k.Position).DistanceTo(Flat(d.Position)) < k.Radius + 0.35f));
+            foreach (Corridor c in plan.Corridors)
+                for (float t = 0; t < 1; t += 0.05f)
+                {
+                    float drop = MathF.Abs(plan.Floor(c.At(t + 0.05f)) - plan.Floor(c.At(t))) / c.At(t).DistanceTo(c.At(t + 0.05f));
+                    if (drop > 1) steep++;
+                    // Le milieu du couloir reste libre sur toute sa longueur.
+                    if (plan.Distance(c.At(t)) > -1.1f || plan.Pillars.Any(k => Flat(k.Position).DistanceTo(c.At(t)) < k.Radius + 0.5f)) tight++;
+                }
+        }
+        GD.Print($"        donjon : {watch.Elapsed.TotalMilliseconds / Many:0} ms de calcul, {triangles / Many} triangles");
+        Check(bad == 0, $"{Many} donjons : sept salles, deux runes, deux coffres, des ennemis ({bad} incomplets)");
+        Check(loose == 0, $"les murs se referment ({loose} ouverts)");
+        Check(stray == 0 && crowded == 0, $"rien n'est placé dans un mur ou un pilier ({stray}, {crowded})");
+        Check(steep == 0 && tight == 0, $"les couloirs se parcourent ({steep} trop raides, {tight} bouchés)");
+    }
+
+    private static void Heroes()
+    {
+        Check(Element.Fire.Against(Element.Water) == 1.5f && Element.Air.Against(Element.Earth) == 1.5f && Element.Fire.Against(Element.Fire) == 0.5f && Element.None.Against(Element.Fire) == 1, "les éléments opposés se blessent davantage");
+        var save = new SaveData { SkillPoints = 2 };
+        var skills = new Skills(save);
+        SkillDef fire = Skills.All.First(d => d.Id == "feu"), life = Skills.All.First(d => d.Id == "vigueur");
+        Check(!skills.Raise(fire) && skills.Points == 2, "une maîtrise se refuse tant que le sort est inconnu");
+        skills.Learn(Element.Fire);
+        Check(skills.Raise(fire) && skills.Raise(life) && !skills.Raise(life) && skills.Points == 0, "chaque rang coûte un point");
+        skills.WriteTo(save);
+        var again = new Skills(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(again.Rank("feu") == 1 && again.Rank("vigueur") == 1 && again.Knows(Element.Fire) && !again.Knows(Element.Air), "compétences et sorts se sauvegardent");
+
+        var bag = new Inventory();
+        var worn = new Equipment();
+        bag.Add("casque_fer", 1); bag.Add("heaume_ancien", 1); bag.Add("bois", 3);
+        Check(worn.Wear(bag, 0) && worn.Wear(bag, 1) && bag.CountOf("casque_fer") == 1 && worn[EquipSlot.Head]!.Id == "heaume_ancien", "changer de casque rend l'ancien au sac");
+        Check(!worn.Wear(bag, 2) && !worn.Wear(bag, 20), "on ne porte pas du bois");
+        Check(worn.TakeOff(bag, EquipSlot.Head) && worn.Sum(d => d.Armor) == 0 && bag.CountOf("heaume_ancien") == 1, "retirer un casque le range");
+        while (bag.Add("hache", 1) == 0) { }
+        int slot = Array.FindIndex(bag.Slots, s => s?.Id == "heaume_ancien");
+        worn.Wear(bag, slot); bag.Add("hache", 1);
+        Check(!worn.TakeOff(bag, EquipSlot.Head) && worn[EquipSlot.Head] != null, "sac plein : l'équipement reste porté");
+        var reload = new Equipment();
+        reload.Load(worn.Save());
+        Check(reload[EquipSlot.Head]?.Id == "heaume_ancien", "l'équipement porté se sauvegarde");
+        SaveData old = JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Name":"Vieille partie","Seed":5,"Health":80,"Objective":10}""")!;
+        Check(old.Ether == 100 && old.Dungeons.Count == 0 && old.Worn.Count == 0 && !new Skills(old).AnySpell, "une partie de la 0.2 se recharge");
     }
 
     /// <summary>Fait tourner l'ajusteur sur une carte graphique imaginaire et renvoie la finesse à chaque seconde.</summary>

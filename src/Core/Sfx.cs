@@ -10,7 +10,7 @@ public partial class Sfx : Node
     private const int Rate = 22050;
     private static Sfx? _instance;
     private readonly Dictionary<string, AudioStreamWav> _sounds = [];
-    private readonly AudioStreamPlayer[] _voices = new AudioStreamPlayer[8];
+    private readonly AudioStreamPlayer[] _voices = new AudioStreamPlayer[12];
     private int _next;
 
     public override void _Ready()
@@ -32,6 +32,21 @@ public partial class Sfx : Node
         Add("fabriquer", 0.5f, t => (Sin(523, t) + (t > 0.09f ? Sin(659, t) : 0) + (t > 0.18f ? Sin(784, t) : 0)) * 0.22f * MathF.Exp(-t * 6));
         Add("gobelin", 0.32f, t => MathF.Sign(Sin(190 + 60 * Sin(17, t), t)) * 0.22f * MathF.Sin(MathF.PI * t / 0.32f));
         Add("manger", 0.3f, t => Noise() * 0.35f * MathF.Max(0, Sin(9, t)) * MathF.Exp(-t * 5));
+        float hiss = 0, rumble = 0, wind = 0;
+        Add("sort_feu", 0.5f, t => (hiss += (Noise() - hiss) * (0.35f - t * 0.5f)) * 1.1f * MathF.Exp(-t * 5) * MathF.Min(1, t * 30) + Sin(140 - t * 120, t) * 0.25f * MathF.Exp(-t * 7));
+        Add("sort_eau", 0.7f, t => (Sin(1870, t) * 0.12f + Sin(2490 + 40 * Sin(9, t), t) * 0.1f + Sin(3120, t) * 0.07f) * MathF.Exp(-t * 5) + Noise() * 0.16f * MathF.Exp(-t * 14));
+        Add("sort_terre", 0.6f, t => ((rumble += (Noise() - rumble) * 0.08f) * 3.2f + Sin(62, t) * 0.4f) * MathF.Exp(-t * 5));
+        Add("sort_air", 0.45f, t => (MathF.Sign(Sin(90 + 700 * MathF.Exp(-t * 30), t)) * 0.16f + Noise() * 0.5f * (Sin(47, t) > 0.2f ? 1 : 0.25f)) * MathF.Exp(-t * 9));
+        Add("sort_impact", 0.5f, t => ((wind += (Noise() - wind) * 0.2f) * 1.8f + Sin(88 - t * 70, t) * 0.5f) * MathF.Exp(-t * 8));
+        Add("secousse", 0.8f, t => ((rumble += (Noise() - rumble) * 0.05f) * 4.5f + Sin(46 - t * 14, t) * 0.7f) * MathF.Exp(-t * 4.5f));
+        Add("grondement", 1.1f, t => MathF.Sign(Sin(58 + 9 * Sin(11, t), t)) * 0.2f * MathF.Sin(MathF.PI * t / 1.1f) + (rumble += (Noise() - rumble) * 0.06f) * 1.6f * MathF.Sin(MathF.PI * t / 1.1f));
+        Add("os", 0.28f, t => (Sin(1250, t) * 0.2f + Sin(1710, t) * 0.14f + Noise() * 0.16f) * MathF.Exp(-(t % 0.085f) * 60) * (1 - t * 2.4f));
+        Add("rune", 0.9f, t => (Sin(392, t) + Sin(588, t) * 0.6f + Sin(787, t) * 0.35f) * 0.17f * MathF.Exp(-t * 3.4f));
+        Add("autel", 1.4f, t => (Sin(330, t) + (t > 0.16f ? Sin(440, t) : 0) + (t > 0.32f ? Sin(554, t) : 0) + (t > 0.48f ? Sin(659, t) : 0)) * 0.13f * MathF.Exp(-t * 1.9f));
+        Add("niveau", 0.9f, t => Sin(t < 0.12f ? 523 : t < 0.24f ? 659 : t < 0.36f ? 784 : 1047, t) * 0.26f * MathF.Exp(-t * 2.6f));
+        Add("coffre", 0.6f, t => Sin(210 + 90 * t + 14 * Sin(31, t), t) * 0.14f * MathF.Exp(-t * 4) + (t > 0.26f ? Sin(1180, t) * 0.15f * MathF.Exp(-(t - 0.26f) * 12) : 0));
+        Add("porte", 1.6f, t => (rumble += (Noise() - rumble) * 0.07f) * 2.8f * MathF.Sin(MathF.PI * t / 1.6f));
+        Add("equiper", 0.2f, t => (Sin(840, t) * 0.14f + Sin(1330, t) * 0.12f + Noise() * 0.14f) * MathF.Exp(-t * 22));
         Add("clic", 0.05f, t => Sin(700, t) * 0.25f * MathF.Exp(-t * 70));
     }
 

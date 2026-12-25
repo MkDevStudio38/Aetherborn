@@ -1,4 +1,5 @@
 using System;
+using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.UI;
 using Aetherborn.World;
@@ -18,6 +19,7 @@ public partial class Game : Node
     public Player? Player { get; private set; }
     public Spawner? Spawner { get; private set; }
     public Objectives? Objectives { get; private set; }
+    public DungeonKeeper? Keeper { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -27,6 +29,7 @@ public partial class Game : Node
     private SaveData? _save;
     private Hud? _hud;
     private BagPanel? _bag;
+    private SkillPanel? _skills;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -89,9 +92,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Player = null; Spawner = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -107,6 +110,7 @@ public partial class Game : Node
         Settings.Apply(GetViewport());
         Settings.Save();
         World?.ApplySettings(Settings);
+        Magic.SpellFx.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
 
@@ -127,12 +131,18 @@ public partial class Game : Node
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
         Spawner.Setup(World, Player, Sky, events);
         AddChild(Spawner);
+        Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
+        AddChild(Keeper);
+        Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text));
+        Magic.SpellFx.Lights = Settings.Quality > 0;
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);
-        _hud.Setup(Player, World, Sky, events, Objectives, Scaler);
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
+        AddUi(_skills = new SkillPanel());
+        _skills.Setup(Player, events);
         Player.Died += OnDied;
         ShowLoading();
     }
@@ -184,11 +194,24 @@ public partial class Game : Node
         Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
-    public void ToggleBag()
+    public void ToggleBag() => Toggle(_bag!, _skills!);
+    public void ToggleSkills() => Toggle(_skills!, _bag!);
+
+    /// <summary>Ouvre ou ferme un panneau ; l'autre se ferme.</summary>
+    private void Toggle(Control panel, Control other)
     {
-        if (!Playing || Player!.Dead || _overlay != null) return;
-        _bag!.Visible = !_bag.Visible;
-        SetMenuOpen(_bag.Visible);
+        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
+        other.Visible = false;
+        panel.Visible = !panel.Visible;
+        SetMenuOpen(panel.Visible);
+    }
+
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible;
+
+    private void ClosePanels()
+    {
+        _bag!.Visible = _skills!.Visible = false;
+        SetMenuOpen(false);
     }
 
     public void Pause()
@@ -237,24 +260,25 @@ public partial class Game : Node
 
     private async void OnDied()
     {
-        if (_bag!.Visible) _bag.Visible = false;
+        ClosePanels();
         SetMenuOpen(true);
         Player who = Player!;
         await ToSignal(GetTree().CreateTimer(1.2, false), SceneTreeTimer.SignalName.Timeout);
         if (Player != who || !who.Dead || _overlay != null) return;
         _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
         AddUi(_overlay);
-        _overlay.Display(Overlay.DeathScreen(() => { who.Respawn(); Resume(); }, Leave));
+        _overlay.Display(Overlay.DeathScreen(who.Shelter != null, () => { who.Respawn(); Resume(); }, Leave));
     }
 
     public override void _UnhandledInput(InputEvent e)
     {
         if (!Playing || Player == null || Diagnosing) return;
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {
-            if (_bag!.Visible) ToggleBag();
-            else if (Player.Dead) return;
+            if (PanelOpen) ClosePanels();
+            else if (Player.Dead || Keeper!.Busy) return;
             else if (_overlay != null) Resume();
             else Pause();
             GetViewport().SetInputAsHandled();
@@ -289,7 +313,7 @@ public partial class Game : Node
         }
         if (Player == null) return;
         World.Day = Sky.Clock;
-        World.Stream(Player.GlobalPosition, _loading != null ? 30 : 3);
+        World.Stream(Keeper!.Viewer, _loading != null ? 30 : 3);
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
@@ -310,8 +334,8 @@ public partial class Game : Node
         if (what == NotificationWMCloseRequest) { Save(); GetTree().Quit(); }
         else if (what == NotificationApplicationFocusOut && Playing && _overlay == null && Player is { Dead: false } && !Dev.DevTools.Active)
         {
-            if (_bag!.Visible) ToggleBag();
-            Pause();
+            if (PanelOpen) ClosePanels();
+            if (!Keeper!.Busy) Pause();
         }
     }
 }

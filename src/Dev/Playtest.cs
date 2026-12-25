@@ -6,8 +6,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Aetherborn.Art;
 using Aetherborn.Core;
+using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
+using Aetherborn.Magic;
 using Aetherborn.World;
 using Godot;
 
@@ -15,12 +17,14 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --mesure (temps par image), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --donjon (visite complète, --numero=N), --mesure (temps par image), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
     public Game Game = null!;
     private string? _shots;
+    /// <summary>Ne dessine que les images enregistrées. À lancer avec --fixed-fps 60 ; à retirer si le jeu utilise un jour des particules calculées par la carte graphique.</summary>
+    private bool _skipDrawing;
     private int _failed;
     private Player P => Game.Player!;
     private World.World W => Game.World!;
@@ -39,10 +43,12 @@ public partial class Playtest : Node
     private async Task Shot(string name)
     {
         if (_shots == null) return;
-        await Frames(2);
+        RenderingServer.RenderLoopEnabled = true;
+        await Frames(6);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_shots, name + ".png"));
         GD.Print($"        image {name} : {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");
+        RenderingServer.RenderLoopEnabled = !_skipDrawing;
     }
 
     public override async void _Ready()
@@ -50,11 +56,15 @@ public partial class Playtest : Node
         try
         {
             _shots = Arg("images");
+            _skipDrawing = _shots != null && !OS.GetCmdlineUserArgs().Contains("--mesure") && !OS.GetCmdlineUserArgs().Contains("--menus");
+            RenderingServer.RenderLoopEnabled = !_skipDrawing;
             int seed = int.Parse(Arg("graine") ?? "20260");
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
-            if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
+            if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));
             else if (OS.GetCmdlineUserArgs().Contains("--menus")) await Menus(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--visite")) await Tour(seed); else await Play(seed);
         }
@@ -168,7 +178,7 @@ public partial class Playtest : Node
         Grab("epee");
         Vector3 near = W.Spawn + new Vector3(0, 0, -7);
         near.Y = W.Gen.Height(near.X, near.Z) + 0.4f;
-        Goblin g = Game.Spawner!.Spawn(near);
+        Monster g = Game.Spawner!.Spawn(near);
         P.LookAtPoint(near);
         await Physics(45);
         await Shot("05_gobelin");
@@ -327,7 +337,7 @@ public partial class Playtest : Node
         var cam = new Camera3D { Fov = 45, Far = 620 };
         AddChild(cam);
         Vector3 at = P.GlobalPosition;
-        Goblin g = Game.Spawner!.Spawn(at + new Vector3(1.3f, 0.3f, 0));
+        Monster g = Game.Spawner!.Spawn(at + new Vector3(1.3f, 0.3f, 0));
         await Physics(6);
         g.ProcessMode = P.ProcessMode = ProcessModeEnum.Disabled;
         P.Rotation = g.Rotation = Vector3.Zero;

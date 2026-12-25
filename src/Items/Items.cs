@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using Aetherborn.Art;
+using Aetherborn.Magic;
 using Godot;
 
 namespace Aetherborn.Items;
 
 public enum ToolKind { None, Axe, Pickaxe, Sword }
+
+public enum EquipSlot { None, Head, Chest, Feet, Neck }
 
 public sealed record ItemDef(string Id, string Name, string Info)
 {
@@ -15,7 +18,38 @@ public sealed record ItemDef(string Id, string Name, string Info)
     public float Damage { get; init; } = 3;
     public float Food { get; init; }
     public float Heal { get; init; }
-    public bool Consumable => Food > 0 || Heal > 0;
+    public float Ether { get; init; }
+    public bool Consumable => Food > 0 || Heal > 0 || Ether > 0;
+
+    // Équipement porté, et armes élémentaires.
+    public EquipSlot Slot { get; init; }
+    public Element Element { get; init; }
+    /// <summary>Part des dégâts absorbée, en pour cent.</summary>
+    public float Armor { get; init; }
+    public float MoreHealth { get; init; }
+    public float MoreEther { get; init; }
+    /// <summary>Puissance des sorts en plus, en pour cent. Limitée à <see cref="Element"/> s'il est précisé.</summary>
+    public float SpellPower { get; init; }
+    public float MoreSpeed { get; init; }
+
+    /// <summary>Résumé chiffré, pour les infobulles.</summary>
+    public string Stats
+    {
+        get
+        {
+            var l = new List<string>();
+            if (Tool != ToolKind.None) l.Add($"{Damage:0} dégâts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
+            if (Armor > 0) l.Add($"Armure {Armor:0} %");
+            if (MoreHealth > 0) l.Add($"+{MoreHealth:0} vie");
+            if (MoreEther > 0) l.Add($"+{MoreEther:0} éther");
+            if (SpellPower > 0) l.Add($"+{SpellPower:0} % de puissance des sorts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
+            if (MoreSpeed > 0) l.Add($"+{MoreSpeed:0} % de vitesse");
+            if (Heal > 0) l.Add($"Rend {Heal:0} vie");
+            if (Food > 0) l.Add($"Calme la faim de {Food:0}");
+            if (Ether > 0) l.Add($"Rend {Ether:0} éther");
+            return string.Join(", ", l);
+        }
+    }
 }
 
 public sealed record Recipe(string Result, int Count, params (string Item, int Count)[] Cost);
@@ -35,7 +69,7 @@ public static class Catalog
             new("terre", "Terre", "Issue du creusage."),
             new("charbon", "Charbon", "Nécessaire pour travailler le fer."),
             new("fer", "Minerai de fer", "Se trouve dans les grottes."),
-            new("cristal", "Cristal d'éther", "Vibre d'une magie ancienne. Son usage viendra plus tard."),
+            new("cristal", "Cristal d'éther", "Vibre d'une magie ancienne. Sert à fabriquer bâtons et fioles."),
             new("tissu", "Tissu", "Arraché aux gobelins."),
             new("or", "Pièces d'or", "Les villageois en voudront un jour.") { MaxStack = 999 },
             new("baies", "Baies", "Calment une petite faim.") { Food = 12 },
@@ -49,8 +83,25 @@ public static class Catalog
             new("hache_fer", "Hache de fer", "Abat un arbre en deux coups.") { MaxStack = 1, Tool = ToolKind.Axe, Tier = 2, Damage = 12 },
             new("pioche_fer", "Pioche de fer", "Creuse plus large et brise les cristaux.") { MaxStack = 1, Tool = ToolKind.Pickaxe, Tier = 2, Damage = 10 },
             new("epee_fer", "Épée de fer", "Une vraie lame de héros.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 2, Damage = 26 },
+            new("fiole_ether", "Fiole d'éther", "Un goût de foudre et de menthe.") { Ether = 60, MaxStack = 10 },
+            new("baton", "Bâton d'éther", "En main, il amplifie tous les sorts.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 1, Damage = 9, SpellPower = 30 },
+            new("lame_feu", "Lame de braise", "Elle ne refroidit jamais. Enflamme ses victimes.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 33, Element = Element.Fire },
+            new("lame_eau", "Lame de givre", "Ralentit ceux qu'elle touche.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 31, Element = Element.Water },
+            new("lame_terre", "Masse de granit", "Lourde, et sans pitié pour les os.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 38, Element = Element.Earth },
+            new("lame_air", "Rapière d'orage", "L'air crépite autour de la pointe.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 32, Element = Element.Air },
+            new("casque_fer", "Casque de fer", "Simple et solide.") { MaxStack = 1, Slot = EquipSlot.Head, Armor = 6 },
+            new("plastron_fer", "Plastron de fer", "Il a déjà vu quelques gobelins.") { MaxStack = 1, Slot = EquipSlot.Chest, Armor = 12 },
+            new("bottes_fer", "Bottes ferrées", "Lourdes, mais rassurantes.") { MaxStack = 1, Slot = EquipSlot.Feet, Armor = 4 },
+            new("heaume_ancien", "Heaume du gardien", "Forgé avant la première tour du château.") { MaxStack = 1, Slot = EquipSlot.Head, Armor = 10, MoreHealth = 10 },
+            new("plastron_ancien", "Cuirasse du gardien", "Des runes éteintes courent sur le métal.") { MaxStack = 1, Slot = EquipSlot.Chest, Armor = 18, MoreHealth = 15 },
+            new("bottes_vent", "Bottes du vent", "Elles effleurent le sol.") { MaxStack = 1, Slot = EquipSlot.Feet, Armor = 5, MoreSpeed = 12 },
+            Amulet(Element.Fire, "Une braise y dort."), Amulet(Element.Water, "Froide, même au soleil."),
+            Amulet(Element.Earth, "Pèse plus lourd qu'elle n'en a l'air."), Amulet(Element.Air, "Elle bourdonne avant l'orage."),
         }) Items[d.Id] = d;
     }
+
+    private static ItemDef Amulet(Element e, string info) =>
+        new("amulette_" + e.Id(), $"Amulette {(e is Element.Fire ? "du feu" : e is Element.Water ? "de l'eau" : e is Element.Earth ? "de la terre" : "de l'air")}", info) { MaxStack = 1, Slot = EquipSlot.Neck, Element = e, MoreEther = 20, SpellPower = 25 };
 
     public static readonly Recipe[] Recipes =
     [
@@ -63,5 +114,10 @@ public static class Catalog
         new("hache_fer", 1, ("bois", 3), ("fer", 3), ("charbon", 2)),
         new("pioche_fer", 1, ("bois", 3), ("fer", 4), ("charbon", 2)),
         new("epee_fer", 1, ("bois", 2), ("fer", 5), ("charbon", 3)),
+        new("casque_fer", 1, ("fer", 4), ("charbon", 2), ("tissu", 1)),
+        new("plastron_fer", 1, ("fer", 8), ("charbon", 4), ("tissu", 3)),
+        new("bottes_fer", 1, ("fer", 3), ("charbon", 1), ("tissu", 2)),
+        new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)),
+        new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)),
     ];
 }

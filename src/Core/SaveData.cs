@@ -31,6 +31,26 @@ public sealed class SaveData
     public List<SavedStack> Inventory { get; set; } = [];
     public List<float[]> Digs { get; set; } = [];
     public Dictionary<string, double> Removed { get; set; } = [];
+
+    // Donjons, magie et équipement. Absents des parties de la 0.2, qui se rechargent avec ces valeurs.
+    public float Ether { get; set; } = 100;
+    public int SkillPoints { get; set; }
+    public Dictionary<string, int> Skills { get; set; } = [];
+    /// <summary>Éléments dont le sort est connu, par identifiant.</summary>
+    public List<string> Spells { get; set; } = [];
+    public string Spell { get; set; } = "";
+    public Dictionary<string, string> Worn { get; set; } = [];
+    public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
+}
+
+/// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>
+public sealed class DungeonState
+{
+    public bool Visited { get; set; }
+    public bool Altar { get; set; }
+    public bool Cleared { get; set; }
+    /// <summary>Coffres ouverts ; -1 désigne celui du gardien.</summary>
+    public List<int> Chests { get; set; } = [];
 }
 
 public static class SaveStore
