@@ -52,7 +52,14 @@ public partial class Humanoid : Node3D
              .Taper(V(0, 0.52f, 0), V(0, 0.62f, 0), 0.27f, 0.09f, 8, l.Tunic.Lightened(0.06f), 0, 0.7f)
              .Taper(V(0, 0.02f, 0), V(0, 0.1f, 0), 0.215f, 0.22f, 8, belt, 0, 0.72f)
              .Taper(V(0, -0.2f, 0), V(0, 0.04f, 0), 0.27f, 0.2f, 8, l.Tunic, 0, 0.75f);
-            if (!g) k.Taper(V(0, 0.06f, -0.15f), V(0, 0.06f, -0.175f), 0.05f, 0.05f, 6, new Color("e8b83c"));
+            if (g) return;
+            Color gold = new("e8b83c"), leather = new("6a4a30");
+            k.Taper(V(0, 0.06f, -0.15f), V(0, 0.06f, -0.175f), 0.05f, 0.05f, 6, gold)
+             // plastron, baudrier, sacoche et col
+             .Taper(V(0, 0.16f, -0.02f), V(0, 0.5f, -0.02f), 0.205f, 0.262f, 8, l.Tunic.Darkened(0.28f), 0, 0.7f)
+             .Taper(V(0.2f, 0.52f, -0.17f), V(-0.17f, 0.12f, -0.16f), 0.03f, 0.03f, 4, leather)
+             .Blob(V(-0.24f, 0.0f, -0.04f), V(0.075f, 0.09f, 0.1f), leather, 0).Taper(V(-0.31f, 0.02f, -0.04f), V(-0.325f, 0.02f, -0.04f), 0.02f, 0.02f, 5, gold)
+             .Taper(V(0, 0.55f, 0), V(0, 0.66f, 0), 0.17f, 0.12f, 8, (l.Cape ?? l.Tunic).Lightened(0.05f), 0, 0.85f);
         });
         _head = Joint(_torso, V(0, 0.62f, 0), k =>
         {
@@ -71,13 +78,16 @@ public partial class Humanoid : Node3D
                 k.Blob(V(0, 0.22f, 0), V(0.165f, 0.19f, 0.17f), l.Skin, 0.02f, true)
                  .Taper(V(0, 0.21f, -0.15f), V(0, 0.19f, -0.19f), 0.026f, 0.012f, 4, l.Skin.Darkened(0.06f))
                  .Blob(V(0.062f, 0.245f, -0.155f), Vector3.One * 0.022f, new Color("20303c"), 0).Blob(V(-0.062f, 0.245f, -0.155f), Vector3.One * 0.022f, new Color("20303c"), 0)
+                 .Taper(V(0.035f, 0.285f, -0.158f), V(0.095f, 0.29f, -0.14f), 0.011f, 0.008f, 3, l.Hair.Darkened(0.2f)).Taper(V(-0.035f, 0.285f, -0.158f), V(-0.095f, 0.29f, -0.14f), 0.011f, 0.008f, 3, l.Hair.Darkened(0.2f))
+                 .Taper(V(-0.03f, 0.135f, -0.155f), V(0.03f, 0.135f, -0.155f), 0.009f, 0.009f, 3, l.Skin.Darkened(0.35f))
                  .Blob(V(0, 0.32f, 0.03f), V(0.195f, 0.14f, 0.185f), l.Hair, 0.07f, true).Blob(V(0, 0.22f, 0.09f), V(0.18f, 0.2f, 0.115f), l.Hair, 0.07f)
                  .Taper(V(-0.13f, 0.36f, -0.12f), V(0.09f, 0.31f, -0.18f), 0.055f, 0.02f, 4, l.Hair.Lightened(0.05f));
             }
         });
         Node3D Arm(float side, out Node3D fore)
         {
-            Node3D arm = Joint(_torso, V(0.31f * side, 0.5f, 0), k => k.Blob(V(0, 0, 0), Vector3.One * 0.1f, l.Tunic.Lightened(0.05f), 0).Taper(V(0, 0, 0), V(0, -0.29f, 0), 0.085f, 0.07f, 6, sleeve));
+            Node3D arm = Joint(_torso, V(0.31f * side, 0.5f, 0), k => (g ? k.Blob(V(0, 0, 0), Vector3.One * 0.1f, l.Tunic.Lightened(0.05f), 0)
+                : k.Blob(V(0.02f * side, 0.02f, 0), V(0.135f, 0.1f, 0.13f), new Color("9aa6b2"), 0).Taper(V(0.03f * side, -0.02f, 0), V(0.05f * side, -0.12f, 0), 0.125f, 0.11f, 7, new Color("7f8b98"))).Taper(V(0, 0, 0), V(0, -0.29f, 0), 0.085f, 0.07f, 6, sleeve));
             fore = Joint(arm, V(0, -0.28f, 0), k => k.Taper(V(0, 0.02f, 0), V(0, -0.23f, 0), 0.066f, 0.055f, 6, g ? l.Skin : belt).Blob(V(0, -0.28f, 0), V(0.062f, 0.075f, 0.065f), l.Skin, 0));
             return arm;
         }

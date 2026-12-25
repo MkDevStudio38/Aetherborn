@@ -20,6 +20,7 @@ public partial class Game : Node
     public Objectives? Objectives { get; private set; }
     public bool Playing { get; private set; }
 
+    public AutoScaler Scaler { get; } = new();
     private CanvasLayer _ui = null!;
     private Theme _theme = null!;
     private ColorRect? _menuVeil;
@@ -127,7 +128,7 @@ public partial class Game : Node
         AddChild(Spawner);
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);
-        _hud.Setup(Player, World, Sky, events, Objectives);
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -245,6 +246,7 @@ public partial class Game : Node
     public override void _Process(double delta)
     {
         if (World == null || Sky == null) return;
+        if (_loading == null && _menuVeil == null) Scaler.Update(GetViewport(), Settings, delta);
         if (_menuCamera != null)
         {
             _menuTime += delta;

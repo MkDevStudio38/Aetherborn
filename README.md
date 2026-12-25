@@ -29,6 +29,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D.
 - La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
 - Un premier monstre, le gobelin, et une suite d'objectifs pour débuter.
 - Des sauvegardes automatiques.
+- Une finesse d'image qui s'ajuste seule pour rester fluide.
 
 À venir : donjons, magie, villages, métiers, quêtes, puis le château.
 

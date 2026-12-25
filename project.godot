@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Aetherborn"
-config/version="0.1.0"
+config/version="0.1.1"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://assets/icon.svg"
@@ -46,4 +46,8 @@ environment/defaults/default_clear_color=Color(0.07, 0.09, 0.12, 1)
 ambient_sky={
 "type": "vec3",
 "value": Vector3(0.5, 0.55, 0.6)
+}
+sky_horizon={
+"type": "vec3",
+"value": Vector3(0.5, 0.7, 0.8)
 }
