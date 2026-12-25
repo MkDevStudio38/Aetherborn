@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Aetherborn.Items;
+
+public sealed class ItemStack(string id, int count)
+{
+    public string Id { get; } = id;
+    public int Count { get; set; } = count;
+    public ItemDef Def => Catalog.Items[Id];
+}
+
+/// <summary>32 emplacements ; les 8 premiers forment la barre d'action.</summary>
+public sealed class Inventory
+{
+    public const int HotbarSize = 8, Size = 32;
+    public readonly ItemStack?[] Slots = new ItemStack?[Size];
+    public event Action? Changed;
+
+    public int CountOf(string id) => Slots.Where(s => s?.Id == id).Sum(s => s!.Count);
+
+    /// <summary>Ajoute des objets et renvoie la quantité qui n'a pas trouvé de place.</summary>
+    public int Add(string id, int count)
+    {
+        int max = Catalog.Items[id].MaxStack;
+        foreach (ItemStack? s in Slots)
+        {
+            if (count == 0) break;
+            if (s?.Id != id || s.Count >= max) continue;
+            int n = Math.Min(count, max - s.Count);
+            s.Count += n;
+            count -= n;
+        }
+        for (int i = 0; i < Size && count > 0; i++)
+        {
+            if (Slots[i] != null) continue;
+            int n = Math.Min(count, max);
+            Slots[i] = new ItemStack(id, n);
+            count -= n;
+        }
+        Changed?.Invoke();
+        return count;
+    }
+
+    public bool Remove(string id, int count)
+    {
+        if (CountOf(id) < count) return false;
+        for (int i = Size - 1; i >= 0 && count > 0; i--)
+        {
+            if (Slots[i]?.Id != id) continue;
+            int n = Math.Min(count, Slots[i]!.Count);
+            if ((Slots[i]!.Count -= n) == 0) Slots[i] = null;
+            count -= n;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void TakeOne(int slot)
+    {
+        if (Slots[slot] is not { } s) return;
+        if (--s.Count <= 0) Slots[slot] = null;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Échange deux emplacements, ou regroupe les piles identiques.</summary>
+    public void Move(int from, int to)
+    {
+        if (from == to || Slots[from] is not { } a) return;
+        if (Slots[to] is { } b && b.Id == a.Id && b.Count < b.Def.MaxStack)
+        {
+            int n = Math.Min(a.Count, b.Def.MaxStack - b.Count);
+            b.Count += n;
+            if ((a.Count -= n) == 0) Slots[from] = null;
+        }
+        else (Slots[from], Slots[to]) = (Slots[to], a);
+        Changed?.Invoke();
+    }
+
+    public void Discard(int slot)
+    {
+        Slots[slot] = null;
+        Changed?.Invoke();
+    }
+
+    public bool CanCraft(Recipe r) => r.Cost.All(c => CountOf(c.Item) >= c.Count);
+
+    /// <summary>Fabrique l'objet. Échoue sans rien consommer s'il manque une ressource ou de la place.</summary>
+    public bool Craft(Recipe r)
+    {
+        if (!CanCraft(r)) return false;
+        ItemStack?[] backup = [.. Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
+        foreach ((string item, int count) in r.Cost) Remove(item, count);
+        if (Add(r.Result, r.Count) == 0) return true;
+        backup.CopyTo(Slots, 0);
+        Changed?.Invoke();
+        return false;
+    }
+
+    public List<SavedStack> Save() => [.. Slots.Select((s, i) => (s, i)).Where(p => p.s != null).Select(p => new SavedStack(p.i, p.s!.Id, p.s.Count))];
+
+    public void Load(IEnumerable<SavedStack> saved)
+    {
+        Array.Clear(Slots);
+        foreach (SavedStack s in saved)
+            if (s.Slot is >= 0 and < Size && Catalog.Items.ContainsKey(s.Id)) Slots[s.Slot] = new ItemStack(s.Id, s.Count);
+        Changed?.Invoke();
+    }
+}
+
+public sealed record SavedStack(int Slot, string Id, int Count);

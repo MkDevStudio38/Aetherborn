@@ -1,0 +1,91 @@
+using System;
+using Aetherborn.Core;
+using Godot;
+
+namespace Aetherborn.World;
+
+/// <summary>Soleil, lune, ciel, brouillard et obscurité des grottes.</summary>
+public partial class DayNight : Node3D
+{
+    private const double DayLength = 20 * 60;      // secondes réelles par jour de jeu
+
+    /// <summary>Temps en jours. La partie fractionnaire est l'heure : 0,25 = 6 h, 0,5 = midi.</summary>
+    public double Clock { get; set; } = 0.33;
+    public float Underground { get; private set; }
+
+    private DirectionalLight3D _sun = null!;
+    private Godot.Environment _env = null!;
+    private MeshInstance3D _dome = null!;
+    private ShaderMaterial _sky = null!;
+    private float _viewDistance = 270;
+
+    private static readonly Color DayTop = new("3f86c9"), DayHorizon = new("bfdce8"), DuskTop = new("3c4a86"), DuskHorizon = new("f0a673"), NightTop = new("0a1024"), NightHorizon = new("1c2944");
+
+    public override void _Ready()
+    {
+        _sun = new DirectionalLight3D { ShadowBias = 0.06f, ShadowNormalBias = 1.5f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly };
+        AddChild(_sun);
+        _env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogDepthCurve = 1.4f, FogSkyAffect = 0,
+            TonemapMode = Godot.Environment.ToneMapper.Linear,
+        };
+        AddChild(new WorldEnvironment { Environment = _env });
+        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = -100 };
+        _dome = new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = 400, Height = 800, RadialSegments = 32, Rings = 16 }, MaterialOverride = _sky,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 16000, SortingOffset = -1000,
+        };
+        AddChild(_dome);
+    }
+
+    public void ApplySettings(Settings s, int viewDistance)
+    {
+        _viewDistance = viewDistance;
+        _sun.ShadowEnabled = s.Quality > 0;
+        _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 45 : 80;
+    }
+
+    public float Hour => (float)(Clock % 1.0 * 24.0);
+    public bool IsNight => Hour is < 5.5f or > 19.5f;
+
+    public void Advance(double dt, Vector3 camera, float depth)
+    {
+        Clock += dt / DayLength;
+        Underground = Mathf.MoveToward(Underground, Noise.SmoothStep(4f, 11f, depth), (float)dt * 0.7f);
+        float angle = (float)(Clock % 1.0) * MathF.Tau - MathF.PI / 2;           // 0 à l'est, au lever
+        var sunDir = new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0.35f).Normalized();
+        float up = sunDir.Y;
+        float day = Noise.SmoothStep(-0.12f, 0.22f, up), dusk = MathF.Max(0, 1f - MathF.Abs(up - 0.02f) / 0.28f);
+        bool moon = up < -0.05f;
+        Vector3 light = moon ? -sunDir : sunDir;
+        if (light.Y < 0.12f) { light.Y = 0.12f; light = light.Normalized(); }
+        _sun.LookAtFromPosition(Vector3.Zero, -light, Vector3.Right);
+        float open = 1f - Underground;
+        _sun.LightColor = moon ? new Color("9db4e8") : new Color("fff1d6").Lerp(new Color("ff9d5c"), dusk * 0.8f);
+        _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open;
+
+        Color top = NightTop.Lerp(DayTop, day).Lerp(DuskTop, dusk * 0.5f), horizon = NightHorizon.Lerp(DayHorizon, day).Lerp(DuskHorizon, dusk * 0.75f);
+        _sky.SetShaderParameter("top", top);
+        _sky.SetShaderParameter("horizon", horizon);
+        _sky.SetShaderParameter("sun_dir", sunDir);
+        _sky.SetShaderParameter("night", 1f - day);
+        _dome.Position = camera;
+
+        Color ambient = new Color("33426b").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
+        _env.AmbientLightColor = ambient.Lerp(new Color("2a2f42"), Underground);
+        _env.AmbientLightEnergy = 0.82f;
+        Color linear = ambient.SrgbToLinear();
+        float k = 0.82f * (1f - 0.55f * Underground);
+        RenderingServer.GlobalShaderParameterSet("ambient_sky", new Vector3(linear.R, linear.G, linear.B) * k + new Vector3(0.012f, 0.014f, 0.022f));
+
+        Color fog = horizon.Lerp(new Color("090b12"), Underground);
+        _env.BackgroundColor = fog;
+        _env.FogLightColor = fog;
+        _env.FogDepthBegin = Mathf.Lerp(_viewDistance * 0.35f, 6f, Underground);
+        _env.FogDepthEnd = Mathf.Lerp(_viewDistance * 0.96f, 60f, Underground);
+    }
+}

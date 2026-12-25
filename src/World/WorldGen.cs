@@ -1,0 +1,168 @@
+using System;
+using Godot;
+
+namespace Aetherborn.World;
+
+public enum Biome { Ocean, Beach, Plains, Forest, Swamp, Desert, Tundra, Mountain }
+
+public readonly record struct GroundSample(float Height, float Temperature, float Moisture, float Mountain, float Inland);
+
+/// <summary>
+/// Description mathématique de l'île : tout se calcule à partir de la graine, sans rien stocker.
+/// Le terrain est une densité (positive = plein) : relief de surface, moins les grottes.
+/// </summary>
+public sealed class WorldGen
+{
+    public const float IslandRadius = 1000f;
+    public const int MinY = -40;
+    public const int MaxY = 72;
+    /// <summary>Sous cette altitude la roche est incassable : c'est la limite du creusage.</summary>
+    public const float BedrockY = -35f;
+
+    public readonly int Seed;
+
+    // Le bruit de gradient vaut zéro à l'origine : sans ce décalage, toutes les îles auraient le même centre.
+    private readonly float _dx, _dz;
+
+    public WorldGen(int seed)
+    {
+        Seed = seed;
+        _dx = Noise.Unit(1, 0, seed) * 4000f;
+        _dz = Noise.Unit(2, 0, seed) * 4000f;
+    }
+
+    public GroundSample Sample(float x, float z)
+    {
+        float inland = Inland(x, z), north = z / IslandRadius;
+        x += _dx; z += _dz;
+        // Le nord est froid, le sud est chaud ; le bruit casse la frontière.
+        float temp = Noise.Fbm(x / 430f, z / 430f, 3, Seed + 11) * 1.1f + north * 0.62f;
+        float moist = Noise.Fbm(x / 330f, z / 330f, 3, Seed + 23) * 1.5f;
+        float mountain = Noise.SmoothStep(0.10f, 0.42f, Noise.Fbm(x / 400f, z / 400f, 3, Seed + 37) * 1.4f);
+
+        float dry = Noise.SmoothStep(0.12f, 0.34f, temp) * (1f - Noise.SmoothStep(-0.02f, 0.2f, moist));
+        float wet = Noise.SmoothStep(0.26f, 0.42f, moist) * (1f - mountain) * Noise.SmoothStep(-0.3f, -0.15f, temp);
+
+        float rolling = 7f + 4.5f * Noise.Fbm(x / 190f, z / 190f, 3, Seed + 41);
+        float hills = 9f * (0.5f + 0.5f * Noise.Fbm(x / 74f, z / 74f, 3, Seed + 43)) * (1f - 0.55f * dry);
+        float dunes = dry * 3.2f * Noise.Ridged(x / 46f, z / 78f, 2, Seed + 47);
+        float peaks = mountain * (6f + 50f * MathF.Pow(Noise.Ridged(x / 175f, z / 175f, 4, Seed + 53), 1.6f));
+        float land = rolling + hills + dunes + peaks;
+        float marsh = 0.7f + 1.9f * Noise.Fbm(x / 21f, z / 21f, 2, Seed + 59);
+        land += (marsh - land) * wet;
+        land += 0.35f * Noise.Sample(x / 7f, z / 7f, Seed + 61);
+
+        float height = -15f + (land + 15f) * inland;
+        return new GroundSample(MathF.Min(height, MaxY - 5f), temp, moist, mountain, inland);
+    }
+
+    public float Height(float x, float z) => Sample(x, z).Height;
+
+    private float Inland(float x, float z)
+    {
+        float d = MathF.Sqrt(x * x + z * z) / IslandRadius;
+        x += _dx; z += _dz;
+        d += 0.16f * Noise.Fbm(x / 300f, z / 300f, 4, Seed + 5);
+        return 1f - Noise.SmoothStep(0.70f, 0.98f, d);
+    }
+
+    public Biome BiomeAt(float x, float z) => Classify(Sample(x, z), x, z);
+
+    public Biome Classify(in GroundSample s, float x, float z)
+    {
+        if (s.Height < -0.4f && s.Inland < 0.95f) return Biome.Ocean;
+        if (s.Height < 2.3f && s.Inland < 0.93f) return Biome.Beach;
+        // Léger tremblement des frontières pour éviter des limites trop nettes.
+        float j = 0.035f * Noise.Sample(x / 5f, z / 5f, Seed + 71);
+        if (s.Height > 30f && s.Mountain > 0.3f) return Biome.Mountain;
+        if (s.Temperature + j < -0.26f) return Biome.Tundra;
+        if (s.Moisture + j > 0.34f && s.Mountain < 0.5f) return Biome.Swamp;
+        if (s.Temperature + j > 0.23f && s.Moisture + j < 0.09f) return Biome.Desert;
+        return s.Moisture + j > -0.02f ? Biome.Forest : Biome.Plains;
+    }
+
+    public static string BiomeName(Biome b) => b switch
+    {
+        Biome.Ocean => "Océan", Biome.Beach => "Plage", Biome.Plains => "Prairie", Biome.Forest => "Forêt",
+        Biome.Swamp => "Marais", Biome.Desert => "Désert", Biome.Tundra => "Toundra", _ => "Montagnes",
+    };
+
+    /// <summary>
+    /// Creux des grottes en mètres (positif = vide) à partir des deux bruits de tunnel.
+    /// <paramref name="depth"/> est la profondeur sous la surface.
+    /// </summary>
+    public float CaveCarve(float tunnelA, float tunnelB, float depth, float surface, float entrance)
+    {
+        // Pas de grotte sous l'eau, et peu d'ouvertures en surface : seulement dans les zones d'entrée.
+        float dryLand = Noise.SmoothStep(2.5f, 6f, surface);
+        float cover = Noise.SmoothStep(3f, 9f, depth);
+        float open = MathF.Max(cover, entrance);
+        float radius = 0.12f * dryLand * open;
+        if (radius <= 0.001f) return -10f;
+        return (radius - MathF.Sqrt(tunnelA * tunnelA + tunnelB * tunnelB)) * 24f;
+    }
+
+    public float TunnelA(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 83);
+    public float TunnelB(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 97);
+    public float Entrance(float x, float z) => Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
+
+    // ----- Couleurs du sol -----
+
+    private static readonly Color Dirt = new("7a5a3c"), Stone = new("77787c"), DeepStone = new("4d4f5c");
+    private static readonly Color Sand = new("e0c98c"), Snow = new("eaf1f5"), Ice = new("c3d7e2");
+
+    public static Color SurfaceColor(Biome b) => b switch
+    {
+        Biome.Ocean => new Color("b9ab78"),
+        Biome.Beach => Sand,
+        Biome.Plains => new Color("86b04a"),
+        Biome.Forest => new Color("4f8a42"),
+        Biome.Swamp => new Color("66703a"),
+        Biome.Desert => new Color("dcb067"),
+        Biome.Tundra => Snow,
+        _ => new Color("8b8a86"),
+    };
+
+    /// <summary>Couleur d'un point du terrain. L'alpha contient l'exposition au ciel (0 = obscurité des grottes).</summary>
+    public Color GroundColor(in GroundSample s, float x, float y, float z, float upness)
+    {
+        float depth = s.Height - y;
+        Biome b = Classify(s, x, z);
+        Color c;
+        if (depth > 3.4f) c = Stone.Lerp(DeepStone, Noise.SmoothStep(8f, 34f, depth));
+        else if (depth > 0.9f) c = b is Biome.Desert or Biome.Beach ? Sand.Darkened(0.18f) : b == Biome.Mountain ? Stone : Dirt;
+        else if (upness < 0.62f && b is not (Biome.Desert or Biome.Beach or Biome.Ocean)) c = b == Biome.Tundra ? Ice.Darkened(0.12f) : Stone.Lerp(Dirt, 0.25f);
+        else
+        {
+            c = SurfaceColor(b);
+            if (b == Biome.Mountain && s.Height > 43f + 5f * Noise.Sample(x / 11f, z / 11f, Seed + 77)) c = Snow;
+            // Grandes taches de teinte, pour ne pas avoir un aplat uniforme.
+            float patch = Noise.Sample(x / 23f, z / 23f, Seed + 79);
+            c = patch > 0 ? c.Lightened(patch * 0.16f) : c.Darkened(-patch * 0.2f);
+        }
+        float grain = Noise.Unit(Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f + y * 31f), Seed) - 0.5f;
+        c = grain > 0 ? c.Lightened(grain * 0.09f) : c.Darkened(-grain * 0.13f);
+        c.A = 1f - Noise.SmoothStep(2f, 8f, depth);
+        return c;
+    }
+
+    /// <summary>Cherche un point de départ : prairie ou forêt, plat, près du centre.</summary>
+    public Vector3 FindSpawn()
+    {
+        for (int ring = 0; ring < 90; ring++)
+        {
+            float r = ring * 8f;
+            int steps = Math.Max(1, ring * 5);
+            for (int i = 0; i < steps; i++)
+            {
+                float a = i * MathF.Tau / steps;
+                float x = MathF.Cos(a) * r + 0.5f, z = MathF.Sin(a) * r + 0.5f;
+                GroundSample s = Sample(x, z);
+                if (s.Height is < 4f or > 24f || Classify(s, x, z) is not (Biome.Plains or Biome.Forest)) continue;
+                float slope = MathF.Abs(Height(x + 5, z) - Height(x - 5, z)) + MathF.Abs(Height(x, z + 5) - Height(x, z - 5));
+                if (slope < 2.2f && Entrance(x, z) <= 0f) return new Vector3(x, s.Height, z);
+            }
+        }
+        return new Vector3(0.5f, MathF.Max(Height(0.5f, 0.5f), 1f), 0.5f);
+    }
+}

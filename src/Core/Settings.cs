@@ -1,0 +1,53 @@
+using System;
+using Godot;
+
+namespace Aetherborn.Core;
+
+public sealed class Settings
+{
+    private const string File = "user://options.cfg";
+    /// <summary>0 = légère, 1 = moyenne, 2 = haute.</summary>
+    public int Quality = 1;
+    public float RenderScale = 1f, Sensitivity = 1f, Volume = 0.7f;
+    public bool Fullscreen, InvertY;
+
+    public static Settings Load()
+    {
+        var s = new Settings();
+        // Puce graphique intégrée : on démarre léger, le joueur peut monter ensuite.
+        string gpu = RenderingServer.GetVideoAdapterName().ToLowerInvariant();
+        if (gpu.Contains("intel") || gpu.Contains("llvmpipe")) { s.Quality = 0; s.RenderScale = 0.8f; }
+        var c = new ConfigFile();
+        if (c.Load(File) != Error.Ok) return s;
+        s.Quality = Math.Clamp((int)c.GetValue("video", "qualite", s.Quality), 0, 2);
+        s.RenderScale = Math.Clamp((float)c.GetValue("video", "echelle", s.RenderScale), 0.5f, 1f);
+        s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
+        s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
+        s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
+        s.Volume = (float)c.GetValue("son", "volume", s.Volume);
+        return s;
+    }
+
+    public void Save()
+    {
+        var c = new ConfigFile();
+        c.SetValue("video", "qualite", Quality);
+        c.SetValue("video", "echelle", RenderScale);
+        c.SetValue("video", "plein_ecran", Fullscreen);
+        c.SetValue("jeu", "souris", Sensitivity);
+        c.SetValue("jeu", "inverser_y", InvertY);
+        c.SetValue("son", "volume", Volume);
+        c.Save(File);
+    }
+
+    public void Apply(Viewport viewport)
+    {
+        viewport.Scaling3DScale = RenderScale;
+        viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, _ => Viewport.Msaa.Msaa2X };
+        AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(Volume, 0.0001f)));
+        if (DisplayServer.GetName() == "headless") return;
+        var mode = DisplayServer.WindowGetMode();
+        bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+        if (Fullscreen != full) DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized);
+    }
+}

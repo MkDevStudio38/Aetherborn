@@ -1,0 +1,558 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Aetherborn.Art;
+using Aetherborn.Core;
+using Godot;
+
+namespace Aetherborn.World;
+
+public enum DigResult { Done, NotLoaded, Water, Bedrock }
+
+/// <summary>
+/// Affiche le monde autour du joueur et le modifie. Trois niveaux :
+/// colonnes détaillées et creusables (16 m), secteurs de végétation (32 m), relief lointain grossier (64 m).
+/// Les calculs partent en arrière-plan ; le fil principal ne fait que créer les nœuds, avec un budget par image.
+/// </summary>
+public partial class World : Node3D
+{
+    public const int SectorSize = 32;
+    private const int TileSize = 64, MaskHalf = 96;
+    private const float ColliderRange = 52f;
+    private const uint TerrainLayer = 1, PropLayer = 2;
+
+    private sealed class Column
+    {
+        public required VoxelColumn Data;
+        public required MeshInstance3D View;
+        public MeshData? Mesh;
+        public StaticBody3D? Body;
+        public ConcavePolygonShape3D? Shape;
+        public Dictionary<PropType, MultiMeshInstance3D> PropViews = [];
+        public Dictionary<PropInstance, CollisionShape3D> PropShapes = [];
+    }
+
+    private sealed class Sector
+    {
+        public required List<PropInstance> Props;
+        public required Node3D View;
+        public Dictionary<(PropType, bool), MultiMeshInstance3D> Views = [];
+        public StaticBody3D? Body;
+        public Dictionary<PropInstance, CollisionShape3D> Shapes = [];
+    }
+
+    public WorldGen Gen { get; private set; } = null!;
+    public Vector3 Spawn { get; private set; }
+    /// <summary>Temps de jeu en jours, fourni par le cycle jour/nuit : sert à la repousse.</summary>
+    public double Day { get; set; }
+
+    private readonly Dictionary<(int, int), Column?> _columns = [];
+    private readonly Dictionary<(int, int), Sector?> _sectors = [];
+    private readonly Dictionary<(int, int), Node3D?> _tiles = [];
+    private readonly Dictionary<(int, int), List<Dig>> _digs = [];
+    private readonly Dictionary<PropKey, double> _removed = [];
+    private readonly ConcurrentQueue<Action> _finished = new();
+    private const double Forever = 1e9;
+    private int _running;
+    private readonly int _maxWorkers = Math.Clamp(System.Environment.ProcessorCount - 2, 1, 4);
+
+    private int _columnRadius, _viewDistance;
+    private float _grass;
+    private List<(int X, int Z)> _columnOrder = [], _sectorOrder = [], _tileOrder = [];
+    private ShaderMaterial _nearMat = null!, _farMat = null!, _waterMat = null!;
+    private Image _mask = null!;
+    private ImageTexture _maskTexture = null!;
+    private bool _maskDirty;
+    private Vector3 _viewer;
+    private double _unloadTimer;
+
+    public int LoadedColumns { get; private set; }
+    public double WorstFinishMs { get; set; }
+
+    public void Setup(int seed, Settings settings, SaveData? save)
+    {
+        Gen = new WorldGen(seed);
+        Spawn = Gen.FindSpawn();
+        if (save != null)
+        {
+            foreach (float[] d in save.Digs) Remember(new Dig(d[0], d[1], d[2], d[3]));
+            foreach ((string key, double day) in save.Removed) _removed[PropKey.Parse(key)] = day;
+        }
+        var shader = GD.Load<Shader>("res://shaders/terrain.gdshader");
+        _mask = Image.CreateEmpty(MaskHalf * 2, MaskHalf * 2, false, Image.Format.R8);
+        _maskTexture = ImageTexture.CreateFromImage(_mask);
+        _nearMat = new ShaderMaterial { Shader = shader };
+        _farMat = new ShaderMaterial { Shader = shader };
+        _farMat.SetShaderParameter("distant", true);
+        _farMat.SetShaderParameter("loaded_mask", _maskTexture);
+        _farMat.SetShaderParameter("mask_half_columns", (float)MaskHalf);
+        _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
+        ApplySettings(settings);
+    }
+
+    public void ApplySettings(Settings s)
+    {
+        (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.45f), 1 => (5, 270, 0.8f), _ => (7, 400, 1f) };
+        if (grass != _grass)
+        {
+            _grass = grass;
+            foreach (var key in _sectors.Keys.ToList()) if (_sectors[key] != null) DropSector(key);
+        }
+        _columnOrder = Disc(_columnRadius);
+        _sectorOrder = Disc(_viewDistance / SectorSize);
+        _tileOrder = Disc(_viewDistance / TileSize + 1);
+        _unloadTimer = 0;
+    }
+
+    public int ViewDistance => _viewDistance;
+
+    private static List<(int, int)> Disc(int r)
+    {
+        var l = new List<(int X, int Z)>();
+        for (int z = -r; z <= r; z++) for (int x = -r; x <= r; x++) if (x * x + z * z <= (r + 0.5f) * (r + 0.5f)) l.Add((x, z));
+        l.Sort((a, b) => (a.X * a.X + a.Z * a.Z).CompareTo(b.X * b.X + b.Z * b.Z));
+        return l;
+    }
+
+    private static (int, int) Cell(Vector3 p, int size) => (Mathf.FloorToInt(p.X / size), Mathf.FloorToInt(p.Z / size));
+
+    // ----- Chargement autour du joueur -----
+
+    public void Stream(Vector3 viewer, double budgetMs)
+    {
+        _viewer = viewer;
+        ulong start = Time.GetTicksUsec();
+        while (_finished.TryDequeue(out Action? apply))
+        {
+            apply();
+            if ((Time.GetTicksUsec() - start) / 1000.0 > budgetMs) break;
+        }
+        WorstFinishMs = Math.Max(WorstFinishMs, (Time.GetTicksUsec() - start) / 1000.0);
+        UpdateColliders(budgetMs > 20 ? 16 : 1);
+        LaunchWork();
+        if ((_unloadTimer -= 0.016) <= 0) { _unloadTimer = 0.5; Unload(); }
+        if (_maskDirty) { _maskDirty = false; _maskTexture.Update(_mask); }
+    }
+
+    private void LaunchWork()
+    {
+        (int cx, int cz) = Cell(_viewer, VoxelColumn.Size);
+        (int tx, int tz) = Cell(_viewer, TileSize);
+        (int sx, int sz) = Cell(_viewer, SectorSize);
+        while (_running < _maxWorkers)
+        {
+            // Les colonnes proches d'abord, puis le relief lointain, la végétation et le reste.
+            if (Next(_columns, _columnOrder, cx, cz, 13, out var key)) StartColumn(key);
+            else if (Next(_tiles, _tileOrder, tx, tz, int.MaxValue, out key)) StartTile(key);
+            else if (Next(_sectors, _sectorOrder, sx, sz, 9, out key)) StartSector(key);
+            else if (Next(_columns, _columnOrder, cx, cz, int.MaxValue, out key)) StartColumn(key);
+            else if (Next(_sectors, _sectorOrder, sx, sz, int.MaxValue, out key)) StartSector(key);
+            else break;
+        }
+    }
+
+    private static bool Next<T>(Dictionary<(int, int), T?> have, List<(int X, int Z)> order, int ox, int oz, int limit, out (int, int) key)
+    {
+        for (int i = 0; i < order.Count && i < limit; i++)
+        {
+            key = (ox + order[i].X, oz + order[i].Z);
+            if (!have.ContainsKey(key)) return true;
+        }
+        key = default;
+        return false;
+    }
+
+    private void Run<T>(Func<T> work, Action<T> apply)
+    {
+        _running++;
+        Task.Run(() =>
+        {
+            try
+            {
+                T result = work();
+                _finished.Enqueue(() => { _running--; apply(result); });
+            }
+            catch (Exception e)
+            {
+                _finished.Enqueue(() => { _running--; GD.PushError($"Génération du monde : {e}"); });
+            }
+        });
+    }
+
+    private void StartColumn((int X, int Z) key)
+    {
+        _columns[key] = null;
+        Dig[]? digs = _digs.TryGetValue(key, out var list) ? [.. list] : null;
+        Run(() =>
+        {
+            var data = new VoxelColumn(Gen, key.X, key.Z, digs);
+            return (data, mesh: data.BuildMesh());
+        }, r =>
+        {
+            // Creusé pendant le calcul : on applique ce qui manque.
+            if (_digs.TryGetValue(key, out var now) && now.Count > (digs?.Length ?? 0))
+            {
+                for (int i = digs?.Length ?? 0; i < now.Count; i++) r.data.Apply(now[i]);
+                r.mesh = r.data.BuildMesh();
+            }
+            var view = new MeshInstance3D { Position = new Vector3(key.X * VoxelColumn.Size, 0, key.Z * VoxelColumn.Size) };
+            AddChild(view);
+            var c = new Column { Data = r.data, View = view };
+            _columns[key] = c;
+            LoadedColumns++;
+            ShowMesh(c, r.mesh);
+            FilterRemoved(c.Data.Props);
+            foreach (var group in c.Data.Props.GroupBy(p => p.Type))
+                c.PropViews[group.Key] = AddMulti(this, [.. group], group.Key, false);
+            RefreshMask(key);
+        });
+    }
+
+    private void ShowMesh(Column c, MeshData m)
+    {
+        c.Mesh = m;
+        c.View.Mesh = BuildArrayMesh(m, _nearMat);
+        if (c.Shape != null) c.Shape.SetFaces(m.CollisionFaces());
+    }
+
+    private static ArrayMesh BuildArrayMesh(MeshData m, Material material)
+    {
+        var mesh = new ArrayMesh();
+        if (m.Indices.Length == 0) return mesh;
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = m.Vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = m.Normals;
+        if (m.Colors.Length > 0) arrays[(int)Mesh.ArrayType.Color] = m.Colors;
+        arrays[(int)Mesh.ArrayType.Index] = m.Indices;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.SurfaceSetMaterial(0, material);
+        return mesh;
+    }
+
+    private void RefreshMask((int X, int Z) key)
+    {
+        // Le lointain ne s'efface que si tous les voisins sont chargés : les raccords restent couverts.
+        for (int z = key.Z - 1; z <= key.Z + 1; z++)
+        for (int x = key.X - 1; x <= key.X + 1; x++)
+        {
+            int px = x + MaskHalf, pz = z + MaskHalf;
+            if (px < 0 || pz < 0 || px >= MaskHalf * 2 || pz >= MaskHalf * 2) continue;
+            bool full = true;
+            for (int dz = -1; dz <= 1 && full; dz++)
+            for (int dx = -1; dx <= 1 && full; dx++)
+                full = _columns.TryGetValue((x + dx, z + dz), out Column? c) && c != null;
+            _mask.SetPixel(px, pz, full ? Colors.White : Colors.Black);
+        }
+        _maskDirty = true;
+    }
+
+    private void StartTile((int X, int Z) key)
+    {
+        _tiles[key] = null;
+        Run(() => (land: BuildFarLand(key.X, key.Z), water: BuildWater(key.X, key.Z)), r =>
+        {
+            var node = new Node3D { Position = new Vector3(key.X * TileSize, 0, key.Z * TileSize) };
+            node.AddChild(new MeshInstance3D { Mesh = BuildArrayMesh(r.land, _farMat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            if (r.water.Indices.Length > 0)
+                node.AddChild(new MeshInstance3D { Mesh = BuildArrayMesh(r.water, _waterMat), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            AddChild(node);
+            _tiles[key] = node;
+        });
+    }
+
+    private const int FarStep = 4, FarN = TileSize / FarStep + 1;
+
+    private MeshData BuildFarLand(int tx, int tz)
+    {
+        var v = new Vector3[FarN * FarN]; var n = new Vector3[FarN * FarN]; var c = new Color[FarN * FarN];
+        for (int j = 0; j < FarN; j++)
+        for (int i = 0; i < FarN; i++)
+        {
+            float x = tx * TileSize + i * FarStep, z = tz * TileSize + j * FarStep;
+            GroundSample s = Gen.Sample(x, z);
+            var normal = new Vector3(s.Height - Gen.Height(x + 2, z), 2, s.Height - Gen.Height(x, z + 2)).Normalized();
+            int k = j * FarN + i;
+            v[k] = new Vector3(i * FarStep, s.Height - 0.4f, j * FarStep);
+            n[k] = normal;
+            c[k] = Gen.GroundColor(s, x, s.Height, z, normal.Y);
+        }
+        var idx = new List<int>((FarN - 1) * (FarN - 1) * 6);
+        for (int j = 0; j < FarN - 1; j++)
+        for (int i = 0; i < FarN - 1; i++)
+        {
+            int a = j * FarN + i, b = a + 1, d = a + FarN, e = d + 1;
+            if (((i + j) & 1) == 0) idx.AddRange([a, b, e, a, e, d]); else idx.AddRange([a, b, d, b, e, d]);
+        }
+        return new MeshData { Vertices = v, Normals = n, Colors = c, Indices = [.. idx] };
+    }
+
+    private MeshData BuildWater(int tx, int tz)
+    {
+        var h = new float[FarN * FarN];
+        for (int j = 0; j < FarN; j++)
+        for (int i = 0; i < FarN; i++)
+            h[j * FarN + i] = Gen.Height(tx * TileSize + i * FarStep, tz * TileSize + j * FarStep);
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var idx = new List<int>();
+        for (int j = 0; j < FarN - 1; j++)
+        for (int i = 0; i < FarN - 1; i++)
+        {
+            int k = j * FarN + i;
+            if (MathF.Min(MathF.Min(h[k], h[k + 1]), MathF.Min(h[k + FarN], h[k + FarN + 1])) > 0.15f) continue;
+            int b = v.Count;
+            foreach ((int dx, int dz) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
+            {
+                v.Add(new Vector3((i + dx) * FarStep, 0, (j + dz) * FarStep));
+                n.Add(Vector3.Up);
+            }
+            idx.AddRange([b, b + 1, b + 2, b, b + 2, b + 3]);
+        }
+        return new MeshData { Vertices = [.. v], Normals = [.. n], Indices = [.. idx] };
+    }
+
+    private void StartSector((int X, int Z) key)
+    {
+        _sectors[key] = null;
+        float grass = _grass;
+        Run(() => SurfaceProps.Generate(Gen, key.X, key.Z, grass), props =>
+        {
+            FilterRemoved(props);
+            // Placé au centre du secteur : les distances d'affichage se mesurent depuis ce point.
+            var node = new Node3D();
+            AddChild(node);
+            var s = new Sector { Props = props, View = node };
+            foreach (var group in props.GroupBy(p => p.Type))
+            {
+                List<PropInstance> items = [.. group];
+                s.Views[(group.Key, false)] = AddMulti(node, items, group.Key, false);
+                if (group.First().Def.HasFar) s.Views[(group.Key, true)] = AddMulti(node, items, group.Key, true);
+            }
+            _sectors[key] = s;
+        });
+    }
+
+    private MultiMeshInstance3D AddMulti(Node parent, List<PropInstance> items, PropType type, bool far)
+    {
+        PropDef def = PropDefs.Of(type);
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = PropMeshes.Get(type, far), InstanceCount = items.Count };
+        Vector3 origin = items[0].Position;
+        for (int i = 0; i < items.Count; i++)
+        {
+            items[i].Slot = i;
+            Transform3D t = items[i].Transform;
+            t.Origin -= origin;
+            mm.SetInstanceTransform(i, t);
+        }
+        float range = MathF.Min(def.ViewRange, _viewDistance);
+        var view = new MultiMeshInstance3D
+        {
+            Multimesh = mm, Position = origin,
+            CastShadow = !far && def.Solid ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityRangeBegin = far ? range : 0,
+            VisibilityRangeEnd = far ? _viewDistance + 20 : range,
+        };
+        parent.AddChild(view);
+        return view;
+    }
+
+    private void FilterRemoved(List<PropInstance> props) => props.RemoveAll(p =>
+    {
+        if (!_removed.TryGetValue(p.Key, out double when)) return false;
+        float regrow = p.Def.RegrowDays;
+        if (regrow <= 0 || Day - when < regrow) return true;
+        _removed.Remove(p.Key);
+        return false;
+    });
+
+    private void Unload()
+    {
+        (int cx, int cz) = Cell(_viewer, VoxelColumn.Size);
+        foreach (var (key, c) in _columns.ToList())
+            if (c != null && Far(key, cx, cz, _columnRadius + 2)) DropColumn(key, c);
+        (int sx, int sz) = Cell(_viewer, SectorSize);
+        foreach (var (key, s) in _sectors.ToList()) if (s != null && Far(key, sx, sz, _viewDistance / SectorSize + 2)) DropSector(key);
+        (int tx, int tz) = Cell(_viewer, TileSize);
+        foreach (var (key, t) in _tiles.ToList())
+            if (t != null && Far(key, tx, tz, _viewDistance / TileSize + 3)) { t.QueueFree(); _tiles.Remove(key); }
+    }
+
+    private static bool Far((int X, int Z) key, int ox, int oz, int r) => (key.X - ox) * (key.X - ox) + (key.Z - oz) * (key.Z - oz) > r * r;
+
+    private void DropColumn((int, int) key, Column c)
+    {
+        c.View.QueueFree();
+        c.Body?.QueueFree();
+        foreach (var v in c.PropViews.Values) v.QueueFree();
+        _columns.Remove(key);
+        LoadedColumns--;
+        RefreshMask(key);
+    }
+
+    private void DropSector((int, int) key)
+    {
+        if (_sectors[key] is { } s) { s.View.QueueFree(); s.Body?.QueueFree(); }
+        _sectors.Remove(key);
+    }
+
+    // ----- Collisions, seulement près du joueur -----
+
+    private void UpdateColliders(int budget)
+    {
+        (int cx, int cz) = Cell(_viewer, VoxelColumn.Size);
+        foreach ((int x, int z) in _columnOrder)
+        {
+            if (x * x + z * z > 10 || budget <= 0) break;
+            if (!_columns.TryGetValue((cx + x, cz + z), out Column? c) || c is not { Body: null, Mesh: not null }) continue;
+            budget--;
+            c.Shape = new ConcavePolygonShape3D();
+            c.Shape.SetFaces(c.Mesh.CollisionFaces());
+            c.Body = new StaticBody3D { CollisionLayer = TerrainLayer, CollisionMask = 0, Position = c.View.Position };
+            c.Body.AddChild(new CollisionShape3D { Shape = c.Shape });
+            AddChild(c.Body);
+            var solids = new StaticBody3D { CollisionLayer = PropLayer, CollisionMask = 0, Position = -c.View.Position };
+            foreach (PropInstance p in c.Data.Props) if (p.Def.Solid) c.PropShapes[p] = AddShape(solids, p);
+            c.Body.AddChild(solids);
+        }
+        (int sx, int sz) = Cell(_viewer, SectorSize);
+        foreach (var (key, s) in _sectors)
+        {
+            if (s == null) continue;
+            bool near = !Far(key, sx, sz, 2);
+            if (near && s.Body == null)
+            {
+                s.Body = new StaticBody3D { CollisionLayer = PropLayer, CollisionMask = 0 };
+                foreach (PropInstance p in s.Props) if (!p.Removed && p.Def.Solid) s.Shapes[p] = AddShape(s.Body, p);
+                AddChild(s.Body);
+            }
+            else if (!near && s.Body != null && Far(key, sx, sz, 3)) { s.Body.QueueFree(); s.Body = null; s.Shapes.Clear(); }
+        }
+    }
+
+    private static CollisionShape3D AddShape(Node body, PropInstance p)
+    {
+        PropDef d = p.Def;
+        bool boulder = d.Needs == Items.ToolKind.Pickaxe;
+        Shape3D shape = boulder ? new SphereShape3D { Radius = d.Radius * p.Scale } : new CylinderShape3D { Radius = d.Radius * p.Scale, Height = d.Height * p.Scale };
+        var node = new CollisionShape3D { Shape = shape, Position = p.Position + Vector3.Up * (boulder ? 0.3f : d.Height * 0.5f) * p.Scale };
+        body.AddChild(node);
+        return node;
+    }
+
+    /// <summary>Le sol est-il solide sous cette position ? Sinon les personnages restent figés pour ne pas tomber dans le vide.</summary>
+    public bool HasGround(Vector3 p) => _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c?.Body != null;
+
+    /// <summary>Part (0 à 1) du voisinage immédiat déjà prête, pour l'écran de chargement.</summary>
+    public float Readiness(Vector3 p)
+    {
+        (int cx, int cz) = Cell(p, VoxelColumn.Size);
+        int near = _columnOrder.Count(o => _columns.TryGetValue((cx + o.X, cz + o.Z), out Column? c) && c != null);
+        int tiles = _tiles.Count(t => t.Value != null), sectors = _sectors.Count(s => s.Value != null);
+        bool solid = _columnOrder.Take(9).All(o => _columns.TryGetValue((cx + o.X, cz + o.Z), out Column? c) && c?.Body != null);
+        float t = (near + tiles + sectors) / (float)(_columnOrder.Count + _tileOrder.Count + _sectorOrder.Count);
+        return solid ? MathF.Min(t, 1f) : MathF.Min(t, 0.98f);
+    }
+
+    // ----- Interrogation -----
+
+    public float DensityAt(Vector3 p) =>
+        _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c != null ? c.Data.DensityAt(p) : Gen.Height(p.X, p.Z) - p.Y;
+
+    /// <summary>L'eau n'existe que là où le relief d'origine passe sous le niveau zéro.</summary>
+    public bool IsWater(Vector3 p) => p.Y < 0f && Gen.Height(p.X, p.Z) is var h && h < 0f && p.Y > h - 1.5f;
+
+    /// <summary>Profondeur sous la surface d'origine, en mètres.</summary>
+    public float DepthBelowSurface(Vector3 p) => Gen.Height(p.X, p.Z) - p.Y;
+
+    public IEnumerable<PropInstance> PropsNear(Vector3 p, float radius)
+    {
+        (int sx, int sz) = Cell(p, SectorSize);
+        for (int z = sz - 1; z <= sz + 1; z++)
+        for (int x = sx - 1; x <= sx + 1; x++)
+            if (_sectors.TryGetValue((x, z), out Sector? s) && s != null)
+                foreach (PropInstance i in s.Props)
+                    if (!i.Removed && i.Position.DistanceSquaredTo(p) < radius * radius) yield return i;
+        (int cx, int cz) = Cell(p, VoxelColumn.Size);
+        for (int z = cz - 1; z <= cz + 1; z++)
+        for (int x = cx - 1; x <= cx + 1; x++)
+            if (_columns.TryGetValue((x, z), out Column? c) && c != null)
+                foreach (PropInstance i in c.Data.Props)
+                    if (!i.Removed && i.Position.DistanceSquaredTo(p) < radius * radius) yield return i;
+    }
+
+    // ----- Modification -----
+
+    public void RemoveProp(PropInstance p, bool forever = false)
+    {
+        if (p.Removed) return;
+        p.Removed = true;
+        _removed[p.Key] = forever ? Forever : Day;
+        var hidden = new Transform3D(Basis.FromScale(Vector3.One * 0.0001f), Vector3.Zero);
+        if (p.Key.Cave)
+        {
+            if (!_columns.TryGetValue((p.Key.X, p.Key.Z), out Column? c) || c == null) return;
+            c.PropViews[p.Type].Multimesh.SetInstanceTransform(p.Slot, hidden);
+            if (c.PropShapes.Remove(p, out CollisionShape3D? shape)) shape.QueueFree();
+        }
+        else if (_sectors.TryGetValue((p.Key.X, p.Key.Z), out Sector? s) && s != null)
+        {
+            s.Views[(p.Type, false)].Multimesh.SetInstanceTransform(p.Slot, hidden);
+            if (s.Views.TryGetValue((p.Type, true), out var far)) far.Multimesh.SetInstanceTransform(p.Slot, hidden);
+            if (s.Shapes.Remove(p, out CollisionShape3D? shape)) shape.QueueFree();
+        }
+    }
+
+    private List<(int, int)> Remember(in Dig d)
+    {
+        var keys = new List<(int, int)>();
+        for (int z = Mathf.FloorToInt((d.Z - d.R - 2) / VoxelColumn.Size); z <= Mathf.FloorToInt((d.Z + d.R + 2) / VoxelColumn.Size); z++)
+        for (int x = Mathf.FloorToInt((d.X - d.R - 2) / VoxelColumn.Size); x <= Mathf.FloorToInt((d.X + d.R + 2) / VoxelColumn.Size); x++)
+        {
+            if (!_digs.TryGetValue((x, z), out var list)) _digs[(x, z)] = list = [];
+            list.Add(d);
+            keys.Add((x, z));
+        }
+        return keys;
+    }
+
+    public DigResult TryDig(Vector3 center, float radius, out float volume, out List<PropInstance> loosened)
+    {
+        volume = 0;
+        loosened = [];
+        if (!_columns.TryGetValue(Cell(center, VoxelColumn.Size), out Column? home) || home == null) return DigResult.NotLoaded;
+        if (center.Y - radius * 0.5f < WorldGen.BedrockY) return DigResult.Bedrock;
+        // Pas de creusage au bord de l'eau : l'eau ne coule pas, une brèche ferait un trou absurde.
+        for (int i = 0; i < 4; i++)
+        {
+            float a = i * MathF.PI / 2;
+            if (Gen.Height(center.X + MathF.Cos(a) * (radius + 1), center.Z + MathF.Sin(a) * (radius + 1)) < 0.3f) return DigResult.Water;
+        }
+        var dig = new Dig(center.X, center.Y, center.Z, radius);
+        foreach (var key in Remember(dig))
+        {
+            if (!_columns.TryGetValue(key, out Column? c) || c == null) continue;
+            volume += c.Data.Apply(dig);
+            ShowMesh(c, c.Data.BuildMesh());
+        }
+        // Ce qui a perdu son appui tombe et ne repousse plus.
+        foreach (PropInstance p in PropsNear(center, radius + 3f).ToList())
+            if (DensityAt(p.Position + Vector3.Down * 0.25f) < 0) { loosened.Add(p); RemoveProp(p, true); }
+        foreach (PropKey key in _removed.Keys.ToList())
+            if (!key.Cave && _removed[key] < Forever && RemovedNear(key, center, radius + 1f)) _removed[key] = Forever;
+        return DigResult.Done;
+    }
+
+    private bool RemovedNear(PropKey key, Vector3 center, float radius)
+    {
+        if (!_sectors.TryGetValue((key.X, key.Z), out Sector? s) || s == null) return false;
+        if (Math.Abs(key.X * SectorSize + 16 - center.X) > 20 || Math.Abs(key.Z * SectorSize + 16 - center.Z) > 20) return false;
+        return s.Props.Any(p => p.Key == key && p.Position.DistanceTo(center) < radius);
+    }
+
+    public void WriteTo(SaveData save)
+    {
+        save.Digs = [.. _digs.SelectMany(kv => kv.Value.Where(d => Cell(new Vector3(d.X, 0, d.Z), VoxelColumn.Size) == kv.Key)).Select(d => new[] { d.X, d.Y, d.Z, d.R })];
+        save.Removed = _removed.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value);
+    }
+}

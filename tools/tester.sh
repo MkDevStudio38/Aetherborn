@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Vérifie les règles du jeu, puis joue une partie complète sans affichage.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dotnet build -v quiet
+godot --headless --import >/dev/null
+godot --headless -- --tests
+godot --headless --fixed-fps 60 -- --essai

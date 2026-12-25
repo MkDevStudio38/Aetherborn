@@ -1,0 +1,438 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aetherborn.Core;
+using Aetherborn.Items;
+using Aetherborn.World;
+using Godot;
+
+namespace Aetherborn.Entities;
+
+/// <summary>Le héros : déplacement, caméra à la troisième personne, survie, récolte, creusage et combat.</summary>
+public partial class Player : CharacterBody3D
+{
+    private const float WalkSpeed = 4.4f, SprintSpeed = 7.2f, SwimSpeed = 2.9f, JumpSpeed = 6.6f, Gravity = 18f;
+    private const float SwingTime = 0.5f, ImpactAt = 0.45f, Reach = 3.1f;
+
+    private World.World _world = null!;
+    private GameEvents _events = null!;
+    private Settings _settings = null!;
+    public Inventory Bag { get; } = new();
+
+    public float Health { get; private set; } = 100;
+    public float Hunger { get; private set; } = 100;
+    public float Stamina { get; private set; } = 100;
+    public bool Dead { get; private set; }
+    public int Slot { get; private set; }
+    public ItemStack? InHand => Bag.Slots[Slot];
+    public bool TorchLit { get; private set; }
+    /// <summary>Faux quand un menu est ouvert : le héros reste sur place.</summary>
+    public bool Controllable { get; set; }
+    public PropInstance? Target { get; private set; }
+    public event Action? Died;
+    public event Action? SlotChanged;
+    public event Action? Hurt;
+
+    private Node3D _yaw = null!;
+    private SpringArm3D _arm = null!;
+    public Camera3D Camera { get; private set; } = null!;
+    private Humanoid _body = null!;
+    private OmniLight3D _torchLight = null!;
+    private float _pitch = -0.22f, _zoom = 4.2f;
+    private float _swing = -1, _sinceHurt = 99, _sinceSprint = 99, _fallSpeed, _stepTimer, _starve;
+    private bool _struck, _swimming, _wasUnderground;
+    private Biome _biome = (Biome)(-1);
+    private Vector3 _knock;
+
+    public void Setup(World.World world, GameEvents events, Settings settings, SaveData save)
+    {
+        (_world, _events, _settings) = (world, events, settings);
+        Bag.Load(save.Inventory);
+        Bag.Changed += RefreshHand;
+        Slot = Math.Clamp(save.Slot, 0, Inventory.HotbarSize - 1);
+        Health = save.Health;
+        Hunger = save.Hunger;
+        Position = save.Position is { Length: 3 } p ? new Vector3(p[0], p[1], p[2]) : world.Spawn + Vector3.Up * 0.3f;
+        _startYaw = save.Yaw;
+    }
+
+    private float _startYaw;
+
+    public override void _Ready()
+    {
+        CollisionLayer = 4;
+        CollisionMask = 1 | 2;
+        FloorMaxAngle = Mathf.DegToRad(52);
+        FloorSnapLength = 0.45f;
+        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.34f, Height = 1.75f }, Position = Vector3.Up * 0.875f });
+        AddChild(_body = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("a8362f") }));
+        AddChild(_yaw = new Node3D { Position = Vector3.Up * 1.55f, Rotation = new Vector3(0, _startYaw, 0) });
+        _body.Rotation = new Vector3(0, _startYaw, 0);
+        _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
+        _arm.AddExcludedObject(GetRid());
+        _arm.AddChild(Camera = new Camera3D { Fov = 68, Near = 0.08f, Far = 620, Current = true });
+        AddChild(_torchLight = new OmniLight3D { LightColor = new Color("ffc890"), LightEnergy = 2.4f, OmniRange = 15, OmniAttenuation = 1.1f, Visible = false });
+        RefreshHand();
+    }
+
+    public float Yaw => _yaw.Rotation.Y;
+
+    public void WriteTo(SaveData s)
+    {
+        s.Position = [Position.X, Position.Y, Position.Z];
+        s.Yaw = Yaw;
+        s.Health = Health;
+        s.Hunger = Hunger;
+        s.Slot = Slot;
+        s.Inventory = Bag.Save();
+    }
+
+    private void RefreshHand()
+    {
+        _body?.Hold(InHand?.Id);
+        if (TorchLit && Bag.CountOf("torche") == 0) SetTorch(false);
+        SlotChanged?.Invoke();
+    }
+
+    public void Select(int slot)
+    {
+        slot = Mathf.PosMod(slot, Inventory.HotbarSize);
+        if (slot == Slot) return;
+        Slot = slot;
+        RefreshHand();
+    }
+
+    private void SetTorch(bool on)
+    {
+        TorchLit = on;
+        _body.HoldTorch(on);
+        _torchLight.Visible = on;
+    }
+
+    // ----- Entrées -----
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!Controllable || Dead) return;
+        if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
+        else if (e is InputEventMouseButton { Pressed: true } b)
+        {
+            int step = b.ButtonIndex == MouseButton.WheelUp ? -1 : b.ButtonIndex == MouseButton.WheelDown ? 1 : 0;
+            if (step == 0) return;
+            if (b.CtrlPressed) _zoom = Math.Clamp(_zoom + step * 0.4f, 1.8f, 7f);
+            else Select(Slot + step);
+        }
+        else if (e.IsActionPressed(Controls.Torch))
+        {
+            if (Bag.CountOf("torche") == 0) _events.OnMessage("Il te faut une torche : fabrique-la avec du bois et des fibres.");
+            else { SetTorch(!TorchLit); Sfx.Play("clic"); }
+        }
+        else if (e.IsActionPressed(Controls.Use)) Consume(Slot);
+        else if (e.IsActionPressed(Controls.Interact)) PickUp();
+        else
+            for (int i = 0; i < Inventory.HotbarSize; i++)
+                if (e.IsActionPressed(Controls.Slot(i))) Select(i);
+    }
+
+    public void Look(Vector2 pixels)
+    {
+        const float Speed = 0.0024f;
+        _yaw.RotateY(-pixels.X * Speed * _settings.Sensitivity);
+        _pitch = Math.Clamp(_pitch - pixels.Y * Speed * _settings.Sensitivity * (_settings.InvertY ? -1 : 1), -1.35f, 1.1f);
+    }
+
+    /// <summary>Tourne la caméra vers un point (essais automatisés, dialogues à venir).</summary>
+    public void LookAtPoint(Vector3 point)
+    {
+        for (int i = 0; i < 3; i++)      // la caméra est décalée : quelques itérations suffisent
+        {
+            _arm.Rotation = new Vector3(_pitch, 0, 0);
+            Vector3 eye = _yaw.GlobalPosition + _yaw.GlobalBasis * new Vector3(0.45f, 0.1f, 0);
+            Vector3 d = point - eye;
+            _yaw.Rotation = new Vector3(0, MathF.Atan2(-d.X, -d.Z), 0);
+            _pitch = Math.Clamp(MathF.Atan2(d.Y, new Vector2(d.X, d.Z).Length()), -1.35f, 1.1f);
+        }
+    }
+
+    // ----- Boucle -----
+
+    public override void _PhysicsProcess(double delta)
+    {
+        float dt = (float)delta;
+        if (!_world.HasGround(Position)) return;            // le terrain sous nos pieds arrive
+        Survive(dt);
+        Move(dt);
+        UpdateSwing(dt);
+        Watch();
+    }
+
+    public override void _Process(double delta)
+    {
+        float dt = (float)delta;
+        _arm.Rotation = new Vector3(_pitch, 0, 0);
+        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
+        _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
+        _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
+        // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
+        _body.Visible = Dead || _arm.GetHitLength() > 0.75f;
+        if (TorchLit)
+        {
+            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * 1.7f + _body.GlobalBasis * new Vector3(-0.4f, 0, -0.6f);
+            _torchLight.LightEnergy = 2.4f + MathF.Sin(Time.GetTicksMsec() * 0.013f) * 0.12f + MathF.Sin(Time.GetTicksMsec() * 0.031f) * 0.08f;
+        }
+        Target = Controllable && !Dead ? FindTarget() : null;
+    }
+
+    private float _coyote;
+
+    private void Move(float dt)
+    {
+        bool active = Controllable && !Dead;
+        Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
+        Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
+        _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
+        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
+        _sinceSprint = sprint ? 0 : _sinceSprint + dt;
+        if (sprint) Stamina = MathF.Max(0, Stamina - 13 * dt);
+        else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + 22 * dt);
+
+        float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
+        if (_swing >= 0) speed *= 0.6f;
+        Vector3 v = Velocity;
+        var flat = new Vector3(v.X, 0, v.Z).Lerp(dir * speed, 1 - MathF.Exp(-dt * (IsOnFloor() || _swimming ? 12 : 3.5f)));
+        // Le large repousse doucement vers l'île.
+        float out_ = new Vector2(Position.X, Position.Z).Length() - (WorldGen.IslandRadius + 120);
+        if (out_ > 0) flat += new Vector3(-Position.X, 0, -Position.Z).Normalized() * MathF.Min(out_, 6);
+        flat += _knock;
+        _knock = _knock.Lerp(Vector3.Zero, 1 - MathF.Exp(-dt * 14));
+
+        _coyote = IsOnFloor() ? 0.12f : _coyote - dt;
+        bool wasAir = !IsOnFloor();
+        if (_swimming)
+        {
+            float lift = Input.IsActionPressed(Controls.Jump) && active ? 3.2f : Math.Clamp((-1.15f - Position.Y) * 3f, -1.5f, 2.2f);
+            v.Y = Mathf.Lerp(v.Y, lift, 1 - MathF.Exp(-dt * 5));
+        }
+        else
+        {
+            v.Y -= Gravity * dt;
+            if (active && Input.IsActionJustPressed(Controls.Jump) && _coyote > 0) { v.Y = JumpSpeed; _coyote = 0; Sfx.Play("elan", 0.25f); }
+        }
+        Velocity = new Vector3(flat.X, MathF.Max(v.Y, -45), flat.Z);
+        _fallSpeed = -Velocity.Y;
+        MoveAndSlide();
+        if (wasAir && IsOnFloor() && !_swimming)
+        {
+            if (_fallSpeed > 13) TakeDamage((_fallSpeed - 13) * 6.5f, Vector3.Zero);
+            else if (_fallSpeed > 5) Sfx.Play("terre", 0.35f);
+        }
+        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play("terre", 0.12f); }
+        // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
+        if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
+            for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
+        if (Position.Y < WorldGen.MinY - 5) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
+
+        Vector3 face = _swing >= 0 ? -_yaw.Basis.Z : dir;
+        if (face.LengthSquared() > 0.02f && !Dead)
+            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (_swing >= 0 ? 22 : 11))), 0);
+    }
+
+    private void Survive(float dt)
+    {
+        if (Dead) return;
+        _sinceHurt += dt;
+        Hunger = MathF.Max(0, Hunger - dt * (_sinceSprint < 0.1f ? 0.11f : 0.06f));
+        if (Hunger > 30 && _sinceHurt > 6) Health = MathF.Min(100, Health + dt * 1.6f);
+        if (Hunger <= 0 && (_starve += dt) > 4) { _starve = 0; TakeDamage(3, Vector3.Zero); }
+    }
+
+    private void Watch()
+    {
+        float depth = _world.DepthBelowSurface(Position);
+        bool under = depth > 6;
+        if (under && !_wasUnderground) _events.OnCaveEntered();
+        _wasUnderground = under || (_wasUnderground && depth > 3);
+        Biome b = _world.Gen.BiomeAt(Position.X, Position.Z);
+        if (b != _biome) { _biome = b; _events.OnBiomeEntered(b); }
+    }
+
+    public Biome CurrentBiome => _biome;
+
+    // ----- Actions -----
+
+    private void UpdateSwing(float dt)
+    {
+        if (_swing < 0)
+        {
+            if (!Controllable || Dead || !Input.IsActionPressed(Controls.Attack)) return;
+            if (InHand?.Def.Consumable == true) { if (Input.IsActionJustPressed(Controls.Attack)) Consume(Slot); return; }
+            if (Stamina < 4) return;
+            _swing = 0;
+            _struck = false;
+            Stamina -= 4;
+            _sinceSprint = 0.1f;
+            Sfx.Play("elan", 0.5f);
+        }
+        _swing += dt;
+        if (!_struck && _swing >= SwingTime * ImpactAt) { _struck = true; Strike(); }
+        if (_swing >= SwingTime) _swing = -1;
+    }
+
+    private void Strike()
+    {
+        ItemDef? tool = InHand?.Def;
+        float damage = tool?.Damage ?? 3;
+        Vector3 forward = -_yaw.GlobalBasis.Z;
+        bool hit = false;
+        foreach (Node node in GetTree().GetNodesInGroup("monstres"))
+        {
+            if (node is not Goblin { Dead: false } g) continue;
+            Vector3 d = g.GlobalPosition - GlobalPosition;
+            float height = MathF.Abs(d.Y);
+            d.Y = 0;
+            if (height > 1.8f || d.Length() > 2.5f || (d.Length() > 0.7f && d.Normalized().Dot(forward) < 0.35f)) continue;
+            g.TakeDamage(damage * (0.9f + GD.Randf() * 0.2f), forward);
+            hit = true;
+        }
+        if (hit) return;
+        if (FindTarget() is { } prop) { Harvest(prop, tool); return; }
+        if (tool?.Tool == ToolKind.Pickaxe) DigTerrain(tool);
+    }
+
+    private void Harvest(PropInstance p, ItemDef? tool)
+    {
+        PropDef def = p.Def;
+        ToolKind kind = tool?.Tool ?? ToolKind.None;
+        int tier = tool?.Tier ?? 0;
+        Vector3 at = p.Position + Vector3.Up * MathF.Min(1.1f, def.Height * 0.6f);
+        if (def.Needs != ToolKind.None && (kind != def.Needs || tier < def.MinTier))
+        {
+            _events.OnMessage(def.MinTier > 1 ? $"{def.Name} : il faut une pioche de fer." : $"{def.Name} : il faut une pioche.");
+            Sfx.Play("pierre", 0.4f);
+            return;
+        }
+        bool right = kind == def.Needs || kind == def.Prefers;
+        p.Damage += kind != ToolKind.None && right ? (tier >= 2 ? 7.5f : 4f) : 1.8f;
+        Sfx.Play(def.Pickable ? "ramasser" : def.Needs == ToolKind.Pickaxe ? "pierre" : "bois");
+        Effects.Burst(_world, at + (GlobalPosition - p.Position).Normalized() * def.Radius, def.ChipColor, def.Pickable ? 5 : 10);
+        if (p.Damage < def.Health) return;
+        Effects.Fell(_world, p, p.Position - GlobalPosition);
+        _world.RemoveProp(p);
+        foreach (Drop d in def.Drops) Gain(d.Item, (int)GD.RandRange(d.Min, d.Max));
+    }
+
+    private void PickUp()
+    {
+        if (Target is not { } p) return;
+        if (p.Def.Pickable) Harvest(p, null);
+        else _events.OnMessage($"{p.Def.Name} : frappe avec le {Controls.Label(Controls.Attack)}.");
+    }
+
+    private void DigTerrain(ItemDef tool)
+    {
+        if (AimAtTerrain() is not { } hit) return;
+        float radius = tool.Tier >= 2 ? 1.45f : 1.1f;
+        float depth = _world.DepthBelowSurface(hit);
+        Vector3 ray = -Camera.GlobalBasis.Z;
+        switch (_world.TryDig(hit + ray * 0.35f, radius, out float volume, out List<PropInstance> loosened))
+        {
+            case DigResult.Water: _events.OnMessage("Trop près de l'eau pour creuser ici."); return;
+            case DigResult.Bedrock: _events.OnMessage("La roche mère est incassable."); Sfx.Play("pierre"); return;
+            case DigResult.NotLoaded: return;
+        }
+        bool stone = depth > 3f;
+        Sfx.Play(stone ? "pierre" : "terre");
+        Effects.Burst(_world, hit, stone ? new Color("8b8c90") : new Color("7a5a3c"), 12);
+        foreach (PropInstance p in loosened)
+        {
+            Effects.Fell(_world, p, p.Position - GlobalPosition);
+            if (p.Def.Needs == ToolKind.None) foreach (Drop d in p.Def.Drops) Gain(d.Item, d.Min);
+        }
+        int amount = (int)MathF.Round(volume * 0.6f);
+        if (amount > 0) Gain(stone ? "pierre" : "terre", amount);
+    }
+
+    /// <summary>Point du terrain visé par le réticule, à portée de bras.</summary>
+    private Vector3? AimAtTerrain()
+    {
+        Vector3 from = Camera.GlobalPosition, dir = -Camera.GlobalBasis.Z;
+        var query = PhysicsRayQueryParameters3D.Create(from, from + dir * (_zoom + 6), 1);
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(query);
+        if (hit.Count == 0) return null;
+        var p = (Vector3)hit["position"];
+        return p.DistanceTo(GlobalPosition + Vector3.Up * 1.1f) < 3.4f ? p : null;
+    }
+
+    /// <summary>Élément récoltable le plus proche du réticule, à portée du héros.</summary>
+    private PropInstance? FindTarget()
+    {
+        Vector3 from = Camera.GlobalPosition, dir = -Camera.GlobalBasis.Z, chest = GlobalPosition + Vector3.Up;
+        PropInstance? best = null;
+        float bestScore = 1f;
+        foreach (PropInstance p in _world.PropsNear(GlobalPosition, Reach + 1.5f))
+        {
+            PropDef d = p.Def;
+            Vector3 low = p.Position, high = p.Position + Vector3.Up * MathF.Min(d.Height * p.Scale, 2.4f);
+            Vector3 near = Geometry3D.GetClosestPointToSegment(chest, low, high);
+            if (near.DistanceTo(chest) - d.Radius * p.Scale > Reach - 0.8f) continue;
+            Vector3[] pair = Geometry3D.GetClosestPointsBetweenSegments(low, high, from, from + dir * (_zoom + 5));
+            float gap = pair[0].DistanceTo(pair[1]) / (d.Radius * p.Scale + 0.35f);
+            if (gap < bestScore) { bestScore = gap; best = p; }
+        }
+        return best;
+    }
+
+    public void Gain(string id, int count)
+    {
+        int left = Bag.Add(id, count);
+        if (count > left) _events.OnItemGained(id, count - left);
+        if (left > 0) _events.OnMessage("Ton sac est plein.");
+    }
+
+    public bool Craft(Recipe r)
+    {
+        if (!Bag.Craft(r)) return false;
+        Sfx.Play("fabriquer");
+        _events.OnItemCrafted(r.Result);
+        return true;
+    }
+
+    public void Consume(int slot)
+    {
+        if (Dead || Bag.Slots[slot] is not { Def: { Consumable: true } def }) return;
+        if (Hunger > 97 && (def.Heal <= 0 || Health > 97)) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        Hunger = MathF.Min(100, Hunger + def.Food);
+        Health = MathF.Min(100, Health + def.Heal);
+        Sfx.Play("manger");
+        Bag.TakeOne(slot);
+    }
+
+    // ----- Vie et mort -----
+
+    public void TakeDamage(float amount, Vector3 push)
+    {
+        if (Dead) return;
+        Health -= amount;
+        _sinceHurt = 0;
+        _knock = push * 2f;
+        Sfx.Play("blesse");
+        Hurt?.Invoke();
+        if (Health > 0) return;
+        Health = 0;
+        Dead = true;
+        _swing = -1;
+        CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.6f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
+        Died?.Invoke();
+    }
+
+    public void Respawn()
+    {
+        Dead = false;
+        Health = 100;
+        Hunger = MathF.Max(Hunger, 60);
+        Stamina = 100;
+        Velocity = _knock = Vector3.Zero;
+        Position = _world.Spawn + Vector3.Up * 0.3f;
+        _body.Rotation = Vector3.Zero;
+    }
+}

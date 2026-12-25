@@ -1,0 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Aetherborn.Items;
+using Godot;
+
+namespace Aetherborn.Core;
+
+/// <summary>Contenu d'une partie. Le monde se régénère depuis la graine : seules les modifications sont écrites.</summary>
+public sealed class SaveData
+{
+    public const int CurrentVersion = 1;
+    public int Version { get; set; } = CurrentVersion;
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
+    public string Name { get; set; } = "Nouvelle aventure";
+    public int Seed { get; set; }
+    public DateTime SavedAt { get; set; } = DateTime.Now;
+    public double PlaySeconds { get; set; }
+    public double Clock { get; set; } = 0.33;
+    /// <summary>Null tant que le joueur n'est pas encore entré dans le monde.</summary>
+    public float[]? Position { get; set; }
+    public float Yaw { get; set; }
+    public float Health { get; set; } = 100;
+    public float Hunger { get; set; } = 100;
+    public int Slot { get; set; }
+    public int Objective { get; set; }
+    /// <summary>Cumul de tout ce qui a été ramassé, fabriqué ou vaincu.</summary>
+    public Dictionary<string, int> Achievements { get; set; } = [];
+    public List<SavedStack> Inventory { get; set; } = [];
+    public List<float[]> Digs { get; set; } = [];
+    public Dictionary<string, double> Removed { get; set; } = [];
+}
+
+public static class SaveStore
+{
+    private static string Folder => ProjectSettings.GlobalizePath("user://parties");
+    private static string PathOf(string id) => Path.Combine(Folder, id + ".json");
+
+    public static void Write(SaveData save)
+    {
+        Directory.CreateDirectory(Folder);
+        save.SavedAt = DateTime.Now;
+        // Écrit à côté puis remplace : une coupure de courant n'abîme pas la sauvegarde existante.
+        string temp = PathOf(save.Id) + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(save));
+        File.Move(temp, PathOf(save.Id), true);
+    }
+
+    public static List<SaveData> List()
+    {
+        var found = new List<SaveData>();
+        if (!Directory.Exists(Folder)) return found;
+        foreach (string file in Directory.GetFiles(Folder, "*.json"))
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<SaveData>(File.ReadAllText(file)) is { Version: <= SaveData.CurrentVersion } s) found.Add(s);
+            }
+            catch (Exception e) { GD.PushWarning($"Sauvegarde illisible : {file} ({e.Message})"); }
+        }
+        return [.. found.OrderByDescending(s => s.SavedAt)];
+    }
+
+    public static void Delete(string id) => File.Delete(PathOf(id));
+}

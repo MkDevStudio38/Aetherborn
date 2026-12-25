@@ -1,0 +1,297 @@
+using System;
+using Aetherborn.Entities;
+using Aetherborn.UI;
+using Aetherborn.World;
+using Godot;
+
+namespace Aetherborn.Core;
+
+/// <summary>Racine du jeu : passe du menu à la partie, gère la pause et les sauvegardes.</summary>
+public partial class Game : Node
+{
+    private const double AutoSaveEvery = 90;
+    private const int MenuSeed = 2615;            // une île au beau panorama, montagne et eau à la fois
+
+    public Settings Settings { get; private set; } = null!;
+    public World.World? World { get; private set; }
+    public DayNight? Sky { get; private set; }
+    public Player? Player { get; private set; }
+    public Spawner? Spawner { get; private set; }
+    public Objectives? Objectives { get; private set; }
+    public bool Playing { get; private set; }
+
+    private CanvasLayer _ui = null!;
+    private Theme _theme = null!;
+    private ColorRect? _menuVeil;
+    private SaveData? _save;
+    private Hud? _hud;
+    private BagPanel? _bag;
+    private Overlay? _overlay;
+    private Control? _loading;
+    private ProgressBar? _loadingBar;
+    private Camera3D? _menuCamera;
+    private MainMenu? _menu;
+    private double _autoSave, _menuTime;
+    private float _menuAngle;
+
+    public override async void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        GetTree().AutoAcceptQuit = false;
+        Controls.Register();
+        Settings = Settings.Load();
+        Settings.Apply(GetViewport());
+        AddChild(new Sfx());
+        AddChild(_ui = new CanvasLayer());
+        _theme = UiKit.BuildTheme();
+        await UiKit.RenderIcons(this);
+#if DEBUG
+        if (Dev.DevTools.Start(this)) return;
+#endif
+        ShowMenu();
+    }
+
+    // ----- Menu -----
+
+    public void ShowMenu()
+    {
+        Clear();
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        BuildWorld(MenuSeed, null);
+        Sky!.Clock = 0.33;
+        float best = float.MinValue;
+        for (float a = 0; a < MathF.Tau; a += 0.1f)
+        {
+            float h = World!.Gen.Height(World.Spawn.X + MathF.Cos(a) * 170, World.Spawn.Z + MathF.Sin(a) * 170);
+            if (h > best) (best, _menuAngle) = (h, a);
+        }
+        AddChild(_menuCamera = new Camera3D { Fov = 60, Far = 620, Current = true });
+        _menu = new MainMenu();
+        // Le paysage apparaît une fois prêt, sans montrer le monde qui se construit.
+        AddUi(_menuVeil = new ColorRect { Color = UiKit.Ink, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _menuVeil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddUi(_menu);
+        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit());
+    }
+
+    /// <summary>Un thème ne traverse pas un CanvasLayer : chaque écran le reçoit ici.</summary>
+    private void AddUi(Control screen)
+    {
+        screen.Theme = _theme;
+        _ui.AddChild(screen);
+    }
+
+    private void Clear()
+    {
+        Playing = false;
+        GetViewport().Disable3D = false;
+        GetTree().Paused = false;
+        foreach (Node n in _ui.GetChildren()) n.QueueFree();
+        World?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Player = null; Spawner = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _overlay = null; _loading = null; _menuVeil = null;
+    }
+
+    private void BuildWorld(int seed, SaveData? save)
+    {
+        AddChild(World = new World.World { ProcessMode = ProcessModeEnum.Pausable });
+        World.Setup(seed, Settings, save);
+        AddChild(Sky = new DayNight { ProcessMode = ProcessModeEnum.Pausable });
+        Sky.ApplySettings(Settings, World.ViewDistance);
+    }
+
+    private void SettingsChanged()
+    {
+        Settings.Apply(GetViewport());
+        Settings.Save();
+        World?.ApplySettings(Settings);
+        if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
+    }
+
+    // ----- Partie -----
+
+    public void StartGame(SaveData save)
+    {
+        Clear();
+        _save = save;
+        BuildWorld(save.Seed, save);
+        Sky!.Clock = save.Clock;
+        World!.Day = save.Clock;
+        var events = new GameEvents();
+        Objectives = new Objectives(events, save.Objective, save.Achievements);
+        Player = new Player { ProcessMode = ProcessModeEnum.Pausable };
+        Player.Setup(World, events, Settings, save);
+        AddChild(Player);
+        Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
+        Spawner.Setup(World, Player, Sky, events);
+        AddChild(Spawner);
+        _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
+        AddUi(_hud);
+        _hud.Setup(Player, World, Sky, events, Objectives);
+        _bag = new BagPanel();
+        AddUi(_bag);
+        _bag.Setup(Player);
+        Player.Died += OnDied;
+        ShowLoading();
+    }
+
+    private void ShowLoading()
+    {
+        var screen = new ColorRect { Color = UiKit.Ink };
+        _loadingBar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(360, 8), MaxValue = 1, Step = 0.001 };
+        _loadingBar.AddThemeStyleboxOverride("background", UiKit.Box(UiKit.Raised, null, 0, 3));
+        _loadingBar.AddThemeStyleboxOverride("fill", UiKit.Box(UiKit.Gold, null, 0, 3));
+        Label title = UiKit.Label("L'île prend forme", 28, UiKit.Text, true);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        var center = new CenterContainer().With(UiKit.Column(18).With(title, _loadingBar));
+        AddUi(screen.With(center));
+        screen.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _loading = screen;
+        GetViewport().Disable3D = true;          // rien à voir derrière l'écran : tout le temps va au calcul du monde
+    }
+
+    private void Begin()
+    {
+        _loading!.QueueFree();
+        _loading = null;
+        GetViewport().Disable3D = false;
+        Playing = true;
+        _hud!.Visible = true;
+        _autoSave = AutoSaveEvery;
+        SetMenuOpen(false);
+        if (_save!.Position == null) Save();
+    }
+
+    public void Save()
+    {
+        if (_save == null || Player == null || !Playing) return;
+        // Mort au moment de quitter : la partie reprendra au point de départ.
+        if (Player.Dead) Player.Respawn();
+        Player.WriteTo(_save);
+        World!.WriteTo(_save);
+        _save.Clock = Sky!.Clock;
+        _save.Objective = Objectives!.Index;
+        try { SaveStore.Write(_save); }
+        catch (Exception e) { GD.PushError($"Sauvegarde impossible : {e.Message}"); _hud?.Banner("Sauvegarde impossible : disque plein ?"); }
+    }
+
+    private void SetMenuOpen(bool open)
+    {
+        Player!.Controllable = !open && !Player.Dead;
+        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+    }
+
+    public void ToggleBag()
+    {
+        if (!Playing || Player!.Dead || _overlay != null) return;
+        _bag!.Visible = !_bag.Visible;
+        SetMenuOpen(_bag.Visible);
+    }
+
+    public void Pause()
+    {
+        _overlay = new Overlay(new Color(0.03f, 0.05f, 0.07f, 0.6f));
+        AddUi(_overlay);
+        GetTree().Paused = true;
+        SetMenuOpen(true);
+        ShowPauseHome();
+    }
+
+    private void ShowPauseHome() => _overlay!.Display(Overlay.PauseMenu(Resume,
+        () => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, ShowPauseHome))),
+        () => _overlay!.Display(Overlay.Help(ShowPauseHome)), Leave));
+
+    private void Resume()
+    {
+        _overlay?.QueueFree();
+        _overlay = null;
+        GetTree().Paused = false;
+        SetMenuOpen(false);
+    }
+
+    private void Leave()
+    {
+        Save();
+        ShowMenu();
+    }
+
+    private async void OnDied()
+    {
+        if (_bag!.Visible) _bag.Visible = false;
+        SetMenuOpen(true);
+        Player who = Player!;
+        await ToSignal(GetTree().CreateTimer(1.2, false), SceneTreeTimer.SignalName.Timeout);
+        if (Player != who || !who.Dead || _overlay != null) return;
+        _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
+        AddUi(_overlay);
+        _overlay.Display(Overlay.DeathScreen(() => { who.Respawn(); Resume(); }, Leave));
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!Playing || Player == null) return;
+        if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Pause))
+        {
+            if (_bag!.Visible) ToggleBag();
+            else if (Player.Dead) return;
+            else if (_overlay != null) Resume();
+            else Pause();
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (World == null || Sky == null) return;
+        if (_menuCamera != null)
+        {
+            _menuTime += delta;
+            // Lent balancement face au plus haut sommet des environs.
+            Vector3 c = World.Spawn;
+            float a = _menuAngle + MathF.Sin((float)_menuTime * 0.05f) * 0.45f;
+            var toward = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+            Vector3 eye0 = c - toward * 26;
+            eye0.Y = MathF.Max(c.Y, World.Gen.Height(eye0.X, eye0.Z)) + 6.5f;
+            _menuCamera.LookAtFromPosition(eye0, c + toward * 60 + Vector3.Up * 13);
+            World.Stream(c, _menuVeil == null ? 4 : 25);
+            if (_menuVeil != null && World.Readiness(c) >= 1f)
+            {
+                ColorRect veil = _menuVeil;
+                _menuVeil = null;
+                Tween t = veil.CreateTween();
+                t.TweenProperty(veil, "color:a", 0f, 0.8f);
+                t.TweenCallback(Callable.From(veil.QueueFree));
+            }
+            Sky.Advance(0, eye0, 0);
+            return;
+        }
+        if (Player == null) return;
+        World.Day = Sky.Clock;
+        World.Stream(Player.GlobalPosition, _loading != null ? 30 : 3);
+        bool running = Playing && !GetTree().Paused;
+        Vector3 eye = Player.Camera.GlobalPosition;
+        Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
+        if (_loading != null)
+        {
+            float ready = World.Readiness(Player.GlobalPosition);
+            _loadingBar!.Value = ready;
+            if (ready >= 1f) Begin();
+            return;
+        }
+        if (!running) return;
+        _save!.PlaySeconds += delta;
+        if ((_autoSave -= delta) <= 0 && !Player.Dead) { _autoSave = AutoSaveEvery; Save(); }
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) { Save(); GetTree().Quit(); }
+        else if (what == NotificationApplicationFocusOut && Playing && _overlay == null && Player is { Dead: false } && !Dev.DevTools.Active)
+        {
+            if (_bag!.Visible) ToggleBag();
+            Pause();
+        }
+    }
+}
