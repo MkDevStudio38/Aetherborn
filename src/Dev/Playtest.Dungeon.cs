@@ -230,7 +230,8 @@ public partial class Playtest
         Check(P.Skills.Points == 3, $"le gardien donne deux points ({P.Skills.Points})");
         await Frames(120);
         Vector3 prize = D.ToGlobal(D.Plan.Reward), toLair = (D.ToGlobal(D.Plan.On(D.Plan.Lair.Center)) - prize) with { Y = 0 };
-        await WalkTo(prize + toLair.Normalized() * 1.3f, 0.7f, 900);
+        bool there = await WalkTo(prize + toLair.Normalized() * 1.3f, 0.7f, 900);
+        if (!there) GD.Print($"        coffre non rejoint : héros en {D.ToLocal(P.GlobalPosition)}, coffre en {D.Plan.Reward}, gardien en {D.Plan.Lair.Center} demi {D.Plan.Lair.Half}, piliers {string.Join(" ", D.Plan.Pillars)}");
         P.LookAtPoint(prize);
         await Frames(3);
         await Press(Key.E);

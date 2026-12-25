@@ -97,7 +97,8 @@ public partial class Player : CharacterBody3D
 
     private void RefreshHand()
     {
-        _body?.Hold(InHand?.Id);
+        // Allumée, la torche passe dans la main gauche : la droite ne la montre plus.
+        _body?.Hold(TorchLit && InHand?.Id == "torche" ? null : InHand?.Id);
         if (TorchLit && Bag.CountOf("torche") == 0) SetTorch(false);
         SlotChanged?.Invoke();
     }
@@ -115,6 +116,7 @@ public partial class Player : CharacterBody3D
         TorchLit = on;
         _body.HoldTorch(on);
         _torchLight.Visible = on;
+        _body.Hold(on && InHand?.Id == "torche" ? null : InHand?.Id);
     }
 
     // ----- Entrées -----
@@ -185,13 +187,17 @@ public partial class Player : CharacterBody3D
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
         _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
         _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
+        (_body.Climbing, _body.ClimbPace) = (_climbing, _climbPace);
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
         _body.Visible = Dead || _arm.GetHitLength() > 0.75f;
         if (TorchLit)
         {
-            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * 1.7f + _body.GlobalBasis * new Vector3(-0.4f, 0, -0.6f);
-            _torchLight.LightEnergy = 2.4f + MathF.Sin(Time.GetTicksMsec() * 0.013f) * 0.12f + MathF.Sin(Time.GetTicksMsec() * 0.031f) * 0.08f;
+            // La lumière danse avec la flamme : un peu d'intensité, de portée et de position.
+            float f = Flame.Flicker(0);
+            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * (1.7f + f * 0.06f) + _body.GlobalBasis * new Vector3(-0.4f + Flame.Flicker(5) * 0.05f, 0, -0.6f + Flame.Flicker(9) * 0.05f);
+            _torchLight.LightEnergy = 2.4f + f * 0.45f;
+            _torchLight.OmniRange = 15 + f * 0.9f;
         }
         _blob.Visible = IsOnFloor() && !_swimming && !_settings.Shadows;
         Near = Controllable && !Dead ? FindInteractable() : null;
@@ -211,6 +217,8 @@ public partial class Player : CharacterBody3D
         _sinceSprint = sprint ? 0 : _sinceSprint + dt;
         if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
         else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + 22 * dt);
+
+        if (Climb(dt, input, dir, active)) { _coyote = 0; return; }
 
         float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
         speed *= Pace;
@@ -238,12 +246,14 @@ public partial class Player : CharacterBody3D
         Velocity = new Vector3(flat.X, MathF.Max(v.Y, -45), flat.Z);
         _fallSpeed = -Velocity.Y;
         MoveAndSlide();
+        _blocked = dir.LengthSquared() > 0.2f && new Vector2(GetRealVelocity().X, GetRealVelocity().Z).Length() < 0.6f ? _blocked + dt : MathF.Max(0, _blocked - dt * 2);
         if (wasAir && IsOnFloor() && !_swimming)
         {
+            if (_fallSpeed > 5) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 8);
             if (_fallSpeed > 13) TakeDamage((_fallSpeed - 13) * 6.5f, Vector3.Zero);
             else if (_fallSpeed > 5) Sfx.Play("terre", 0.35f);
         }
-        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play("terre", 0.12f); }
+        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play("terre", 0.12f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
         // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
         if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
             for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
@@ -263,12 +273,19 @@ public partial class Player : CharacterBody3D
         if (Hunger <= 0 && (_starve += dt) > 4) { _starve = 0; TakeDamage(3, Vector3.Zero); }
     }
 
+    private bool _toldClimb;
+
     private void Watch()
     {
         if (World.World.Indoors(Position)) return;
         float depth = _world.DepthBelowSurface(Position);
         bool under = depth > 6;
-        if (under && !_wasUnderground) _events.OnCaveEntered();
+        if (under && !_wasUnderground)
+        {
+            _events.OnCaveEntered();
+            if (!_toldClimb) _events.OnMessage("Pour grimper, avance contre une paroi.");
+            _toldClimb = true;
+        }
         _wasUnderground = under || (_wasUnderground && depth > 3);
         Biome b = _world.Gen.BiomeAt(Position.X, Position.Z);
         if (b != _biome) { _biome = b; _events.OnBiomeEntered(b); }

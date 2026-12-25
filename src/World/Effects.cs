@@ -35,6 +35,24 @@ public static class Effects
         p.Finished += p.QueueFree;
     }
 
+    private static ShaderMaterial? _puff;
+
+    /// <summary>Petit nuage de poussière au ras du sol.</summary>
+    public static void Dust(Node3D parent, Vector3 at, Color color, int count)
+    {
+        _puff ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/puff.gdshader") };
+        color = color.Lerp(Colors.White, 0.25f);
+        var p = new CpuParticles3D
+        {
+            Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = _puff, Amount = count, OneShot = true, Explosiveness = 0.95f, Lifetime = 0.7,
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = 0.18f, Direction = Vector3.Up, Spread = 85, InitialVelocityMin = 0.4f, InitialVelocityMax = 1.3f, Gravity = Vector3.Up * 0.3f, DampingMin = 1, DampingMax = 2,
+            ScaleAmountMin = 0.18f, ScaleAmountMax = 0.42f, ColorRamp = new Gradient { Colors = [color with { A = 0.32f }, color with { A = 0 }], Offsets = [0, 1] }, Emitting = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        parent.AddChild(p);
+        p.GlobalPosition = at + Vector3.Up * 0.12f;
+        p.Finished += p.QueueFree;
+    }
+
     public static void Fell(Node3D parent, PropInstance prop, Vector3 push)
     {
         var node = new MeshInstance3D { Mesh = PropMeshes.Get(prop.Type), Transform = prop.Transform };

@@ -18,7 +18,7 @@ public partial class DayNight : Node3D
         get => _indoor;
         set
         {
-            if (value.HasValue != _indoor.HasValue) { _sun.Visible = !value.HasValue; ShowDome(!value.HasValue); Underground = value.HasValue ? 1 : 0; }
+            if (value.HasValue != _indoor.HasValue) { _sun.Visible = !value.HasValue; _dome.Visible = _clouds.Visible = !value.HasValue; Underground = value.HasValue ? 1 : 0; }
             _indoor = value;
         }
     }
@@ -30,6 +30,8 @@ public partial class DayNight : Node3D
     private ShaderMaterial _sky = null!;
     private float _viewDistance = 270;
     private Clouds _clouds = null!;
+    private Ambience _ambience = null!;
+    private Color _daylight = Colors.White;
 
     private static readonly Color DayTop = new("3f86c9"), DayHorizon = new("bfdce8"), DuskTop = new("3c4a86"), DuskHorizon = new("f0a673"), NightTop = new("0a1024"), NightHorizon = new("1c2944");
 
@@ -54,6 +56,7 @@ public partial class DayNight : Node3D
         };
         AddChild(_dome);
         AddChild(_clouds = new Clouds());
+        AddChild(_ambience = new Ambience());
     }
 
     public void ApplySettings(Settings s, int viewDistance)
@@ -66,7 +69,10 @@ public partial class DayNight : Node3D
     }
 
     /// <summary>Masque ou montre le ciel dessiné, pour mesurer ce qu'il coûte.</summary>
-    public void ShowDome(bool on) => _dome.Visible = _clouds.Visible = on;
+    public void ShowDome(bool on) { _dome.Visible = _clouds.Visible = on && _indoor == null; _ambience.Visible = on; }
+
+    /// <summary>Feuilles, insectes, neige et oiseaux autour du héros.</summary>
+    public void Animate(Vector3 hero, float dt, Biome biome) => _ambience.Update(hero, dt, biome, IsNight, Underground, _daylight);
 
     public float Hour => (float)(Clock % 1.0 * 24.0);
     public bool IsNight => Hour is < 5.5f or > 19.5f;
@@ -97,6 +103,7 @@ public partial class DayNight : Node3D
         RenderingServer.GlobalShaderParameterSet("sky_horizon", new Vector3(horizon.SrgbToLinear().R, horizon.SrgbToLinear().G, horizon.SrgbToLinear().B));
 
         Color ambient = new Color("4a5c8c").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
+        _daylight = new Color("3a4664").Lerp(Colors.White, day).Lerp(new Color("ffc09a"), dusk * 0.6f).Lerp(new Color("c99a68"), Underground);
         _env.AmbientLightColor = ambient.Lerp(new Color("2a2f42"), Underground);
         _env.AmbientLightEnergy = 0.82f;
         Color linear = ambient.SrgbToLinear();

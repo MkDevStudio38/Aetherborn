@@ -309,6 +309,7 @@ public partial class Game : Node
                 t.TweenCallback(Callable.From(veil.QueueFree));
             }
             Sky.Advance(0, eye0, 0);
+            Sky.Animate(eye0, (float)delta, Biome.Plains);
             return;
         }
         if (Player == null) return;
@@ -317,6 +318,7 @@ public partial class Game : Node
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome);
         if (_loading != null)
         {
             float ready = World.Readiness(Player.GlobalPosition);

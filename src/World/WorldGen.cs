@@ -150,6 +150,9 @@ public sealed class WorldGen
         _ => new Color("8b8a86"),
     };
 
+    /// <summary>Couleur du sol sous un point, en surface ou en sous-sol : pour la poussière soulevée.</summary>
+    public Color SurfaceTint(Vector3 p) => GroundColor(Sample(p.X, p.Z), p.X, p.Y, p.Z, 1) with { A = 1 };
+
     /// <summary>Couleur d'un point du terrain. L'alpha contient l'exposition au ciel (0 = obscurité des grottes).</summary>
     public Color GroundColor(in GroundSample s, float x, float y, float z, float upness) => GroundColor(s, x, y, z, upness, out _);
 

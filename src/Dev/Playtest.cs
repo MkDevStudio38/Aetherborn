@@ -62,6 +62,7 @@ public partial class Playtest : Node
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));
@@ -328,6 +329,138 @@ public partial class Playtest : Node
         Line("image", frame); Line("process", proc); Line("physique", phys); Line("rendu cpu", cpu); Line("rendu gpu", gpu);
     }
 
+    private static void Press(string action, bool on)
+    {
+        if (on) Input.ActionPress(action); else Input.ActionRelease(action);
+    }
+
+    /// <summary>Fonds de grotte assez larges pour s'y tenir, dans la zone chargée.</summary>
+    private IEnumerable<Vector3> Caves(int count)
+    {
+        int found = 0;
+        for (int i = 0; i < 4000 && found < count; i++)
+        {
+            float a = i * 2.4f, r = 1.0f * MathF.Sqrt(i);
+            Vector3 c = W.Spawn + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r);
+            float h = W.Gen.Height(c.X, c.Z);
+            for (float y = h - 22 + i % 7; y < h - 9; y++)
+                if (Fits(new Vector3(c.X, y, c.Z)) && W.DensityAt(new Vector3(c.X, y - 1.2f, c.Z)) > 0) { found++; i += 260; yield return new Vector3(c.X, y, c.Z); break; }
+        }
+    }
+
+    private bool Fits(Vector3 p) => W.DensityAt(p + Vector3.Up * 0.4f) < -0.3f && W.DensityAt(p + Vector3.Up * 1.4f) < -0.3f
+        && new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.All(d => W.DensityAt(p + Vector3.Up * 0.9f + d * 0.4f) < 0);
+
+    /// <summary>Plus court chemin vers la surface, le long des sols et des parois.</summary>
+    private List<Vector3>? WayOut(Vector3 from)
+    {
+        var start = new Vector3I(Mathf.RoundToInt(from.X), Mathf.RoundToInt(from.Y), Mathf.RoundToInt(from.Z));
+        var back = new Dictionary<Vector3I, Vector3I> { [start] = start };
+        var queue = new Queue<Vector3I>([start]);
+        while (queue.TryDequeue(out Vector3I c) && back.Count < 60000)
+        {
+            Vector3 p = c;
+            if (W.DepthBelowSurface(p) < 0.2f)
+            {
+                var path = new List<Vector3>();
+                for (; back[c] != c; c = back[c]) path.Add(c);
+                path.Reverse();
+                return path;
+            }
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+            {
+                var n = new Vector3I(c.X + dx, c.Y + dy, c.Z + dz);
+                Vector3 q = n;
+                if (back.ContainsKey(n) || (q - W.Spawn with { Y = q.Y }).Length() > 60 || !Fits(q) || !Fits((p + q) / 2)) continue;
+                bool held = W.DensityAt(q + Vector3.Down) > 0 || new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Any(d => W.DensityAt(q + Vector3.Up * 0.6f + d * 1.1f) > 0);
+                if (!held) continue;
+                back[n] = c;
+                queue.Enqueue(n);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Creuse trois puits et vérifie que le héros en ressort en grimpant, puis essaie une vraie grotte.</summary>
+    private async Task Climbs(int seed)
+    {
+        await Load(new SaveData { Name = "Escalade", Seed = seed });
+        Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
+        await Physics(20);
+        foreach ((string name, float lean, float dx) in new[] { ("droit", 0f, 0f), ("en surplomb", 0.55f, 14f), ("incliné", -0.4f, 28f) })
+        {
+            // Un endroit où rien ne s'ouvre sous le puits.
+            Vector3 top = Enumerable.Range(0, 60).Select(i => Ground(dx + 6 * MathF.Cos(i), 3 + i * 0.7f)).First(t => Enumerable.Range(2, 16).All(y => new[] { -4, 0, 4, 8 }.All(z => W.DensityAt(t + new Vector3(0, -y - 4, z)) > 0))), low = top;
+            for (int i = 0; i < 12; i++)
+            {
+                low = top + new Vector3(0, -i * 0.75f, i * 0.75f * lean);
+                W.TryDig(low, 1.3f + 0.15f * (i % 2), out _, out _);
+            }
+            Teleport(low + Vector3.Down * 0.6f);
+            await Physics(40);
+            float bottom = P.GlobalPosition.Y;
+            // Quand le puits penche, le mur visé passe au-dessus du héros : c'est le cas difficile.
+            P.LookAtPoint(P.GlobalPosition + new Vector3(0, 1.5f, -10));
+            Input.ActionPress(Controls.Forward);
+            int ticks = 0;
+            for (; ticks < 1500 && P.GlobalPosition.Y < top.Y + 0.4f && !(P.IsOnFloor() && P.GlobalPosition.Y > top.Y - 1.6f); ticks++)
+            {
+                await Physics(1);
+                if (ticks == 150) await Shot("escalade_" + dx);
+            }
+            Input.ActionRelease(Controls.Forward);
+            await Physics(20);
+            Check(P.GlobalPosition.Y > top.Y - 1.6f, $"puits {name} : remonte de {P.GlobalPosition.Y - bottom:0.0} m en {ticks / 60f:0.0} s (reste {top.Y - P.GlobalPosition.Y:0.0} m)");
+        }
+        if (FindCave() is not { } cave) { Check(false, "grotte introuvable"); return; }
+        Teleport(cave);
+        await Frames(120); await Physics(60);
+        // Remonte du fond de plusieurs grottes jusqu'au jour, en suivant un chemin où un corps passe.
+        int outs = 0, tried = 0;
+        foreach (Vector3 deep in Caves(9))
+        {
+            P.Respawn();
+            P.Controllable = true;
+            foreach (Node n in GetTree().GetNodesInGroup("monstres")) n.QueueFree();
+            Teleport(deep);
+            await Frames(90); await Physics(30);
+            if (WayOut(P.GlobalPosition) is not { } path) { GD.Print($"        {deep} : aucune sortie assez large"); continue; }
+            tried++;
+            float y = P.GlobalPosition.Y;
+            int at = 0, idle = 0;
+            for (int t = 0; t < 3600 && at < path.Count && idle < 600; t++, idle++)
+            {
+                for (int j = Math.Min(path.Count - 1, at + 4); j >= at; j--)
+                    if ((P.GlobalPosition + Vector3.Up * 0.5f).DistanceTo(path[j]) < 1.5f) { at = j + 1; idle = 0; break; }
+                if (at >= path.Count) break;
+                Vector3 goal = path[Math.Min(at + 1, path.Count - 1)], d = goal - P.GlobalPosition;
+                Vector3 flat = d with { Y = 0 };
+                // Comme un joueur : face à la paroi pour monter, vers le but sinon.
+                Vector3 toward = flat;
+                if (d.Y > 0.8f && flat.Length() < 1.6f)
+                    toward = Enumerable.Range(0, 12).Select(k => new Vector3(MathF.Cos(k * MathF.Tau / 12), 0, MathF.Sin(k * MathF.Tau / 12))).MaxBy(w => W.DensityAt(goal + w * 1.1f + Vector3.Up * 0.4f) + 0.2f * w.Dot(flat));
+                P.LookAtPoint(P.GlobalPosition + (P.Climbing ? P.TowardWall : toward.Normalized()) * 5 + Vector3.Up * 1.2f);
+                float aside = P.Climbing ? flat.Dot(P.TowardWall.Cross(Vector3.Up)) : 0;
+                bool across = P.Climbing && flat.Dot(P.TowardWall) < -0.7f && d.Y < 1.2f && t % 40 == 0 || P.Climbing && idle % 200 == 199;
+                Press(Controls.Jump, across);
+                Press(Controls.Right, aside > 0.35f);
+                Press(Controls.Left, aside < -0.35f);
+                Press(Controls.Forward, !P.Climbing || (d.Y > -0.4f && !across));
+                Press(Controls.Back, P.Climbing && d.Y <= -0.4f);
+                await Physics(1);
+            }
+            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Left, Controls.Right, Controls.Jump }) Input.ActionRelease(key);
+            bool ok = at >= path.Count;
+            if (ok) outs++;
+            GD.Print($"        {deep} : étape {at}/{path.Count}, de {y:0.0} à {P.GlobalPosition.Y:0.0}{(ok ? "" : P.Dead ? "  MORT" : $"  BLOQUÉ en {P.GlobalPosition}")}");
+        }
+        Check(tried > 1 && outs == tried, $"ressort des grottes par ses propres moyens ({outs}/{tried})");
+        Teleport(W.Spawn + Vector3.Up * 0.5f);
+        await Physics(60);
+        Check(!P.Climbing && P.IsOnFloor(), "ne s'accroche pas en terrain plat");
+        foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Escalade")) SaveStore.Delete(s.Id);
+    }
+
     /// <summary>Gros plans du héros, du gobelin et des éléments du décor, pour juger les modèles.</summary>
     private async Task Gallery(int seed)
     {
@@ -349,6 +482,18 @@ public partial class Playtest : Node
             await Shot("galerie_" + name);
         }
         g.QueueFree();
+        P.ProcessMode = ProcessModeEnum.Inherit;
+        P.Bag.Add("torche", 1);
+        Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F, Pressed = true });
+        Game.Sky!.Clock = 0.93;
+        for (int i = 0; i < 4; i++)
+        {
+            await Physics(25);
+            cam.MakeCurrent();
+            cam.LookAtFromPosition(at + new Vector3(-1.5f, 1.7f, -2.2f), at + new Vector3(0, 1.3f, 0));
+            await Shot("galerie_torche" + i);
+        }
+        Game.Sky!.Clock = 0.42;
         cam.LookAtFromPosition(at + Vector3.Up * 2, at + new Vector3(-30, 14, -10));
         await Frames(3);
         await Shot("galerie_ciel");
@@ -432,6 +577,7 @@ public partial class Playtest : Node
         {
             Game.Sky!.Clock = clock;
             await Frames(5);
+            for (int i = 0; i < 40 && name == "nuit"; i++) await Frames(1);
             await Shot(name);
         }
     }

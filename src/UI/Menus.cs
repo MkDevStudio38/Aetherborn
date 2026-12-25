@@ -186,6 +186,7 @@ public partial class Overlay : Control
         string K(string a) => Controls.Label(a);
         Add($"{K(Controls.Forward)} {K(Controls.Left)} {K(Controls.Back)} {K(Controls.Right)}", "Se déplacer");
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
+        Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
         Add($"Clic droit, {K(Controls.Cast)}", "Lancer le sort choisi (clic droit : manger, si l'objet en main se mange)");
         Add(K(Controls.NextSpell), "Changer de sort");
