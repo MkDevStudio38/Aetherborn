@@ -14,7 +14,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --mesure (temps par image), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -50,8 +50,10 @@ public partial class Playtest : Node
         {
             _shots = Arg("images");
             int seed = int.Parse(Arg("graine") ?? "20260");
+            Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
-            if (OS.GetCmdlineUserArgs().Contains("--menus")) await Menus(seed);
+            if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--menus")) await Menus(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--visite")) await Tour(seed); else await Play(seed);
         }
         catch (Exception e) { _failed++; GD.PrintErr(e); }
@@ -255,6 +257,55 @@ public partial class Playtest : Node
         Check(SaveStore.List().All(s => s.Id != id), "la partie supprimée disparaît");
     }
 
+    private async Task Measure(int seed)
+    {
+        await Load(new SaveData { Name = "Mesure", Seed = seed, Hunger = 50, Inventory = [new(0, "baies", 5)] });
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = GetViewport().GetVisibleRect().Size / 2 });
+        await Frames(3);
+        Check(P.Bag.CountOf("baies") == 4, "le clic droit fait manger");
+        if (OS.GetCmdlineUserArgs().Contains("--parts"))
+        {
+            Rid v = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(v, true);
+            async Task Part(string n, Action<bool> show)
+            {
+                show(false); await Frames(8);
+                ulong t0 = Time.GetTicksUsec(); await Frames(25);
+                GD.Print($"        sans {n,-12} {(Time.GetTicksUsec() - t0) / 25000.0:0.0} ms, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k");
+                show(true);
+            }
+            var ui = Game.GetChildren().OfType<CanvasLayer>().First();
+            var kids = W.GetChildren().OfType<Node3D>().ToList();
+            await Part("rien", _ => { });
+            await Part("interface", on => ui.Visible = on);
+            await Part("3D", on => GetViewport().Disable3D = !on);
+            await Part("monde", on => W.Visible = on);
+            await Part("ciel", on => Game.Sky!.Visible = on);
+            await Part("heros", on => P.Visible = on);
+            await Part("vegetation", on => { foreach (Node3D k in kids) if (IsInstanceValid(k) && k.GetChildCount() > 0 && k.GetChild(0) is MultiMeshInstance3D) k.Visible = on; });
+            await Part("terrain", on => { foreach (Node3D k in kids) if (IsInstanceValid(k) && k is MeshInstance3D) k.Visible = on; });
+            return;
+        }
+        await Frames(60);
+        Rid vp = GetViewport().GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+        var frame = new List<double>(); var proc = new List<double>(); var phys = new List<double>(); var cpu = new List<double>(); var gpu = new List<double>();
+        ulong end = Time.GetTicksMsec() + 15000, last = Time.GetTicksUsec();
+        while (Time.GetTicksMsec() < end)
+        {
+            double dt = GetProcessDeltaTime();
+            Vector3 p = P.GlobalPosition + new Vector3(7, 0, 2) * (float)dt;
+            if (W.HasGround(p)) P.Position = p with { Y = MathF.Max(W.Gen.Height(p.X, p.Z), 0) + 0.2f };
+            await Frames(1);
+            ulong now = Time.GetTicksUsec(); frame.Add((now - last) / 1000.0); last = now;
+            proc.Add(Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000); phys.Add(Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000);
+            cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(vp)); gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp));
+        }
+        void Line(string n, List<double> l) { l.Sort(); GD.Print($"        {n,-10} n {l.Count,5}  moyenne {l.Average():0.00}  p95 {l[(int)(l.Count * 0.95)]:0.00}  p99 {l[(int)(l.Count * 0.99)]:0.00}  max {l[^1]:0.00} ms"); }
+        GD.Print($"        finesse {GetViewport().Scaling3DScale:0.00}, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");
+        Line("image", frame); Line("process", proc); Line("physique", phys); Line("rendu cpu", cpu); Line("rendu gpu", gpu);
+    }
+
     private Vector3? FindCave()
     {
         Vector3 s = W.Spawn;
@@ -290,8 +341,10 @@ public partial class Playtest : Node
                 }
             if (best is not { } p) { Check(false, $"biome introuvable : {b}"); continue; }
             Teleport(p);
+            GetViewport().Disable3D = true;
             await Frames(3);
             for (int i = 0; i < 600 && W.Readiness(P.GlobalPosition) < 1; i++) { await Frames(1); }
+            GetViewport().Disable3D = false;
             await Physics(30);
             // Regarde dans la direction la plus dégagée.
             float bestAngle = 0, bestDrop = -99;

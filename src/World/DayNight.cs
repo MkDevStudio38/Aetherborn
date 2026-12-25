@@ -18,6 +18,7 @@ public partial class DayNight : Node3D
     private MeshInstance3D _dome = null!;
     private ShaderMaterial _sky = null!;
     private float _viewDistance = 270;
+    private Clouds _clouds = null!;
 
     private static readonly Color DayTop = new("3f86c9"), DayHorizon = new("bfdce8"), DuskTop = new("3c4a86"), DuskHorizon = new("f0a673"), NightTop = new("0a1024"), NightHorizon = new("1c2944");
 
@@ -30,23 +31,27 @@ public partial class DayNight : Node3D
             BackgroundMode = Godot.Environment.BGMode.Color,
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             FogEnabled = true, FogMode = Godot.Environment.FogModeEnum.Depth, FogDepthCurve = 1.4f, FogSkyAffect = 0,
-            TonemapMode = Godot.Environment.ToneMapper.Linear,
+            TonemapMode = Godot.Environment.ToneMapper.Linear, FogSunScatter = 0.18f,
+            GlowIntensity = 0.5f, GlowBloom = 0.04f, GlowHdrThreshold = 0.95f,
         };
         AddChild(new WorldEnvironment { Environment = _env });
-        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = -100 };
+        _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = 100 };
         _dome = new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 400, Height = 800, RadialSegments = 32, Rings = 16 }, MaterialOverride = _sky,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 16000, SortingOffset = -1000,
         };
         AddChild(_dome);
+        AddChild(_clouds = new Clouds());
     }
 
     public void ApplySettings(Settings s, int viewDistance)
     {
+        _env.GlowEnabled = s.Quality == 2;
+        _sun.DirectionalShadowMode = s.Quality == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
         _viewDistance = viewDistance;
-        _sun.ShadowEnabled = s.Quality > 0;
-        _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 45 : 80;
+        _sun.ShadowEnabled = s.Shadows;
+        _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 55 : 130;
     }
 
     public float Hour => (float)(Clock % 1.0 * 24.0);
@@ -74,8 +79,10 @@ public partial class DayNight : Node3D
         _sky.SetShaderParameter("sun_dir", sunDir);
         _sky.SetShaderParameter("night", 1f - day);
         _dome.Position = camera;
+        _clouds.Update(camera, (float)dt, new Color("5a6688").Lerp(new Color("ffffff"), day).Lerp(new Color("ffc6a0"), dusk * 0.8f) * new Color(open, open, open), horizon, sunDir);
+        RenderingServer.GlobalShaderParameterSet("sky_horizon", new Vector3(horizon.SrgbToLinear().R, horizon.SrgbToLinear().G, horizon.SrgbToLinear().B));
 
-        Color ambient = new Color("33426b").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
+        Color ambient = new Color("4a5c8c").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
         _env.AmbientLightColor = ambient.Lerp(new Color("2a2f42"), Underground);
         _env.AmbientLightEnergy = 0.82f;
         Color linear = ambient.SrgbToLinear();

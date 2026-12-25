@@ -17,25 +17,29 @@ public sealed class MeshKit
     private float Rnd(float amount) => ((float)_rng.NextDouble() - 0.5f) * 2f * amount;
 
     /// <summary>Triangle orienté vers l'extérieur par rapport à <paramref name="center"/>.</summary>
-    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color color, Vector3 center)
+    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color color, Vector3 center) => Tri(a, b, c, color, color, color, center);
+
+    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color ca, Color cb, Color cc, Vector3 center)
     {
         Vector3 n = (c - a).Cross(b - a);
         if (n.LengthSquared() < 1e-12f) return;
         n = n.Normalized();
-        if (n.Dot((a + b + c) / 3f - center) < 0) { (b, c) = (c, b); n = -n; }
+        if (n.Dot((a + b + c) / 3f - center) < 0) { (b, c) = (c, b); (cb, cc) = (cc, cb); n = -n; }
         float shade = Rnd(0.05f);
-        color = shade > 0 ? color.Lightened(shade) : color.Darkened(-shade);
+        Color Tone(Color x) => shade > 0 ? x.Lightened(shade) : x.Darkened(-shade);
         _v.Add(a); _v.Add(b); _v.Add(c);
-        for (int i = 0; i < 3; i++) { _n.Add(n); _c.Add(color); }
+        for (int i = 0; i < 3; i++) _n.Add(n);
+        _c.Add(Tone(ca)); _c.Add(Tone(cb)); _c.Add(Tone(cc));
     }
 
     /// <summary>Tronc de cône entre deux points (r1 = 0 donne une pointe). <paramref name="flat"/> l'aplatit d'avant en arrière.</summary>
-    public MeshKit Taper(Vector3 from, Vector3 to, float r0, float r1, int sides, Color color, float jitter = 0, float flat = 1)
+    public MeshKit Taper(Vector3 from, Vector3 to, float r0, float r1, int sides, Color color, float jitter = 0, float flat = 1, Color? tip = null)
     {
         Vector3 axis = (to - from).Normalized();
         Vector3 u = axis.Cross(MathF.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
         Vector3 w = axis.Cross(u);
         Vector3 mid = (from + to) * 0.5f;
+        Color top = tip ?? color;
         var a = new Vector3[sides]; var b = new Vector3[sides];
         for (int i = 0; i < sides; i++)
         {
@@ -47,10 +51,10 @@ public sealed class MeshKit
         for (int i = 0; i < sides; i++)
         {
             int j = (i + 1) % sides;
-            Tri(a[i], a[j], b[i], color, mid);
-            Tri(a[j], b[j], b[i], color, mid);
+            Tri(a[i], a[j], b[i], color, color, top, mid);
+            Tri(a[j], b[j], b[i], color, top, top, mid);
             Tri(from, a[i], a[j], color, mid);
-            if (r1 > 0) Tri(to, b[i], b[j], color, mid);
+            if (r1 > 0) Tri(to, b[i], b[j], top, mid);
         }
         return this;
     }
@@ -74,26 +78,35 @@ public sealed class MeshKit
             if (!cache.TryGetValue(key, out Vector3 m)) cache[key] = m = ((ico[a] + ico[b]) * 0.5f).Normalized() * (1f + Rnd(jitter));
             return m;
         }
+        // Dessous sombre, dessus clair : le volume se lit même sans ombres portées.
+        void Face(Vector3 p, Vector3 q, Vector3 r)
+        {
+            Color Lit(Vector3 v) { float h = v.Y; return h > 0 ? color.Lightened(h * 0.13f) : color.Darkened(-h * 0.3f); }
+            Tri(At(p), At(q), At(r), Lit(p), Lit(q), Lit(r), center);
+        }
         for (int i = 0; i < f.Length; i += 3)
         {
             int a = f[i], b = f[i + 1], c = f[i + 2];
-            if (!detailed) { Tri(At(ico[a]), At(ico[b]), At(ico[c]), color, center); continue; }
+            if (!detailed) { Face(ico[a], ico[b], ico[c]); continue; }
             Vector3 ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-            Tri(At(ico[a]), At(ab), At(ca), color, center);
-            Tri(At(ico[b]), At(bc), At(ab), color, center);
-            Tri(At(ico[c]), At(ca), At(bc), color, center);
-            Tri(At(ab), At(bc), At(ca), color, center);
+            Face(ico[a], ab, ca);
+            Face(ico[b], bc, ab);
+            Face(ico[c], ca, bc);
+            Face(ab, bc, ca);
         }
         return this;
     }
 
     /// <summary>Lame plate à deux faces, pointue : herbe, feuilles de palmier.</summary>
-    public MeshKit Blade(Vector3 root, Vector3 tip, Vector3 side, Color color)
+    public MeshKit Blade(Vector3 root, Vector3 tip, Vector3 side, Color color, Color? tipColor = null)
     {
         Vector3 n = (tip - root).Cross(side);
         Vector3 c = (root + tip) * 0.5f;
-        Tri(root - side, root + side, tip, color, c + n);
-        Tri(root - side, root + side, tip, color, c - n);
+        Color end = tipColor ?? color.Lightened(0.1f), start = color.Darkened(tipColor == null ? 0.12f : 0);
+        Tri(root - side, root + side, tip, start, start, end, c + n);
+        Tri(root - side, root + side, tip, start, start, end, c - n);
+        // Normales vers le ciel : l'herbe prend la même lumière que le sol au lieu de paraître noire à contre-jour.
+        for (int i = _n.Count - 6; i < _n.Count; i++) _n[i] = Vector3.Up;
         return this;
     }
 

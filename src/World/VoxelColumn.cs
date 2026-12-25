@@ -13,6 +13,8 @@ public sealed class MeshData
     public Vector3[] Normals = [];
     public Color[] Colors = [];
     public int[] Indices = [];
+    /// <summary>Partie enfouie, invisible depuis la surface : affichée seulement quand on peut la voir.</summary>
+    public MeshData? Deep;
 
     public Vector3[] CollisionFaces()
     {
@@ -36,16 +38,21 @@ public sealed class VoxelColumn
 
     public readonly int Cx, Cz;
     public readonly List<PropInstance> Props = [];
+    /// <summary>Vrai si une grotte ou un trou s'ouvre à la surface de cette colonne.</summary>
+    public bool Open { get; private set; }
+    private readonly List<PropInstance> _trees;
     private readonly WorldGen _gen;
     private readonly short[] _density = new short[N * N * H];
     private readonly GroundSample[] _ground = new GroundSample[N * N];
 
     private static int Idx(int x, int y, int z) => ((z + 1) * N + x + 1) * H + y;
 
-    public VoxelColumn(WorldGen gen, int cx, int cz, IReadOnlyList<Dig>? digs)
+    public VoxelColumn(WorldGen gen, int cx, int cz, IReadOnlyList<Dig>? digs, IReadOnlySet<PropKey>? removed = null)
     {
         _gen = gen; Cx = cx; Cz = cz;
         Generate();
+        _trees = SurfaceProps.TreesAround(gen, cx * Size, cz * Size, Size, 3);
+        if (removed != null) _trees.RemoveAll(t => removed.Contains(t.Key));
         CaveProps.Populate(this, gen);
         if (digs != null) foreach (Dig d in digs) Apply(d);
     }
@@ -96,6 +103,7 @@ public sealed class VoxelColumn
                 if (d > -4f)
                 {
                     float carve = _gen.CaveCarve(Tri(la, x, y, z), Tri(lb, x, y, z), d, s.Height, entrance);
+                    if (d is > 0f and < 1.5f && carve > -0.2f) Open = true;
                     d = MathF.Min(d, -carve);
                     d = MathF.Max(d, WorldGen.BedrockY - wy);
                 }
@@ -117,6 +125,7 @@ public sealed class VoxelColumn
     public float Apply(in Dig d)
     {
         float removed = 0;
+        Open = true;
         int ox = Cx * Size, oz = Cz * Size;
         float reach = d.R + 2f;
         int x0 = Math.Max(-1, (int)MathF.Floor(d.X - reach) - ox), x1 = Math.Min(Size, (int)MathF.Ceiling(d.X + reach) - ox);
@@ -151,6 +160,50 @@ public sealed class VoxelColumn
         }
         float a = V(0, 0) + (V(1, 0) - V(0, 0)) * fx, b = V(0, 1) + (V(1, 1) - V(0, 1)) * fx;
         return (a + (b - a) * fz) / Quant;
+    }
+
+    /// <summary>Un arbre abattu ne fait plus d'ombre au sol. Renvoie vrai s'il faut refaire le maillage.</summary>
+    public bool ForgetTree(PropKey key) => _trees.RemoveAll(t => t.Key == key) > 0;
+
+    /// <summary>Pénombre au pied des arbres, inscrite dans la couleur du sol : aucun coût à l'affichage.</summary>
+    private Color Shade(Color c, float x, float y, float z)
+    {
+        float light = 1f;
+        foreach (PropInstance t in _trees)
+        {
+            float dx = x - t.Position.X, dz = z - t.Position.Z, r = 2.7f * t.Scale, d2 = (dx * dx + dz * dz) / (r * r);
+            if (d2 < 1f && MathF.Abs(y - t.Position.Y) < 2.5f) light *= 1f - 0.34f * (1f - d2);
+        }
+        return light >= 1f ? c : new Color(c.R * light, c.G * light, c.B * (light * 0.9f + 0.1f), c.A);
+    }
+
+    private const float DeepFrom = 7.5f;
+
+    /// <summary>Sépare la surface du sous-sol : le second n'est affiché que s'il peut se voir.</summary>
+    private MeshData Split(List<Vector3> v, List<Vector3> n, List<Color> c, List<int> idx)
+    {
+        MeshData Part(bool deep)
+        {
+            var map = new int[v.Count];
+            Array.Fill(map, -1);
+            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var pc = new List<Color>(); var pi = new List<int>();
+            for (int i = 0; i < idx.Count; i += 3)
+            {
+                Vector3 a = v[idx[i]];
+                float surface = _ground[((int)MathF.Floor(a.Z) + 1) * N + (int)MathF.Floor(a.X) + 1].Height;
+                if (surface - a.Y > DeepFrom != deep) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    int o = idx[i + k];
+                    if (map[o] < 0) { map[o] = pv.Count; pv.Add(v[o]); pn.Add(n[o]); pc.Add(c[o]); }
+                    pi.Add(map[o]);
+                }
+            }
+            return new MeshData { Vertices = [.. pv], Normals = [.. pn], Colors = [.. pc], Indices = [.. pi] };
+        }
+        MeshData top = Part(false);
+        top.Deep = Part(true);
+        return top;
     }
 
     [ThreadStatic] private static int[]? _cellVertex;
@@ -199,7 +252,7 @@ public sealed class VoxelColumn
                 cells[cellCol + y] = verts.Count;
                 verts.Add(new Vector3(px, py, pz));
                 normals.Add(normal);
-                colors.Add(_gen.GroundColor(_ground[(z + 1) * N + x + 1], ox + px, py, oz + pz, normal.Y));
+                colors.Add(Shade(_gen.GroundColor(_ground[(z + 1) * N + x + 1], ox + px, py, oz + pz, normal.Y), ox + px, py, oz + pz));
             }
         }
 
@@ -229,6 +282,6 @@ public sealed class VoxelColumn
                 if (s != _density[i + dZ] > 0) Quad(k - 1 - cX, k - 1, k, k - cX, s);
             }
         }
-        return new MeshData { Vertices = [.. verts], Normals = [.. normals], Colors = [.. colors], Indices = [.. indices] };
+        return Split(verts, normals, colors, indices);
     }
 }

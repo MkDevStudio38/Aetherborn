@@ -35,6 +35,7 @@ public partial class Goblin : CharacterBody3D
         Color tunic = new Color("6a4a34").Lerp(new Color("4a5a3a"), GD.Randf());
         AddChild(_body = new Humanoid(new Look(new Color("6f9c45").Lerp(new Color("8aa850"), GD.Randf()), tunic, tunic.Darkened(0.25f), new Color("5a4a34"), new Color("333333")) { Goblin = true }) { Scale = Vector3.One * (0.76f + GD.Randf() * 0.08f) });
         _body.Hold("epee");
+        if (!_player.UsesShadows) AddChild(Effects.BlobShadow(0.42f));
         _bar = new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(0.8f, 0.09f) }, Position = Vector3.Up * 1.85f, Visible = false,

@@ -10,6 +10,9 @@ public sealed class Settings
     public int Quality = 1;
     public float RenderScale = 1f, Sensitivity = 1f, Volume = 0.7f;
     public bool Fullscreen, InvertY;
+    /// <summary>Baisse la finesse de l'image 3D quand la carte graphique ne suit plus.</summary>
+    public bool AutoScale = true;
+    public bool Shadows => Quality > 0;
 
     public static Settings Load()
     {
@@ -21,6 +24,7 @@ public sealed class Settings
         if (c.Load(File) != Error.Ok) return s;
         s.Quality = Math.Clamp((int)c.GetValue("video", "qualite", s.Quality), 0, 2);
         s.RenderScale = Math.Clamp((float)c.GetValue("video", "echelle", s.RenderScale), 0.5f, 1f);
+        s.AutoScale = (bool)c.GetValue("video", "echelle_auto", s.AutoScale);
         s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
         s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
@@ -33,6 +37,7 @@ public sealed class Settings
         var c = new ConfigFile();
         c.SetValue("video", "qualite", Quality);
         c.SetValue("video", "echelle", RenderScale);
+        c.SetValue("video", "echelle_auto", AutoScale);
         c.SetValue("video", "plein_ecran", Fullscreen);
         c.SetValue("jeu", "souris", Sensitivity);
         c.SetValue("jeu", "inverser_y", InvertY);
@@ -43,7 +48,8 @@ public sealed class Settings
     public void Apply(Viewport viewport)
     {
         viewport.Scaling3DScale = RenderScale;
-        viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, _ => Viewport.Msaa.Msaa2X };
+        viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+        RenderingServer.DirectionalShadowAtlasSetSize(Quality == 2 ? 4096 : 2048, false);
         AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(Volume, 0.0001f)));
         if (DisplayServer.GetName() == "headless") return;
         var mode = DisplayServer.WindowGetMode();

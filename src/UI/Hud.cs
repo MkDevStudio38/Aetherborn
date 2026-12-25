@@ -13,6 +13,7 @@ public partial class Hud : Control
     private DayNight _sky = null!;
     private World.World _world = null!;
     private Objectives _objectives = null!;
+    private AutoScaler _scaler = null!;
     private readonly SlotView[] _slots = new SlotView[Inventory.HotbarSize];
     private ProgressBar _health = null!, _hunger = null!, _stamina = null!;
     private Label _hint = null!, _place = null!, _objective = null!, _stats = null!, _handName = null!, _banner = null!;
@@ -22,9 +23,10 @@ public partial class Hud : Control
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
-    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives)
+    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler)
     {
         (_player, _world, _sky, _objectives) = (player, world, sky, objectives);
+        _scaler = scaler;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
@@ -162,7 +164,8 @@ public partial class Hud : Control
         _health.Value = _player.Health;
         _hunger.Value = _player.Hunger;
         _stamina.Value = _player.Stamina;
-        if (_hurt.Color.A > 0) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
+        _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
+        if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
         _compass.Yaw = _player.Yaw;
         _compass.ToSpawn = _world.Spawn - _player.GlobalPosition;
         _compass.QueueRedraw();
@@ -173,6 +176,7 @@ public partial class Hud : Control
         {
             Vector3 p = _player.GlobalPosition;
             _stats.Text = $"{Engine.GetFramesPerSecond()} images/s, {RenderingServer.GetVideoAdapterName()}\n" +
+                $"carte graphique {_scaler.GpuMs:0.0} ms, processeur {_scaler.CpuMs + Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, finesse {GetViewport().Scaling3DScale * 100:0} %, {GetViewport().GetVisibleRect().Size.X:0}×{GetViewport().GetVisibleRect().Size.Y:0}\n" +
                 $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} appels, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0} k triangles\n" +
                 $"x {p.X:0}  y {p.Y:0}  z {p.Z:0}, graine {_world.Gen.Seed}";
         }

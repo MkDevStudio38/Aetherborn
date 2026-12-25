@@ -9,6 +9,19 @@ public static class Effects
 {
     private static readonly BoxMesh Chip = new() { Size = new Vector3(0.09f, 0.06f, 0.11f), Material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.PerVertex } };
 
+    private static StandardMaterial3D? _blobMaterial;
+
+    public static MeshInstance3D BlobShadow(float radius)
+    {
+        var fade = new Gradient { Colors = [new Color(0, 0, 0, 0.42f), new Color(0, 0, 0, 0)], Offsets = [0.25f, 1f] };
+        _blobMaterial ??= new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoTexture = new GradientTexture2D { Gradient = fade, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 64, Height = 64 },
+        };
+        return new MeshInstance3D { Mesh = new PlaneMesh { Size = Vector2.One * radius * 2 }, MaterialOverride = _blobMaterial, Position = Vector3.Up * 0.07f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
     public static void Burst(Node3D parent, Vector3 at, Color color, int count = 10)
     {
         var p = new CpuParticles3D

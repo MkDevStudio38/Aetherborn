@@ -40,7 +40,7 @@ public partial class Player : CharacterBody3D
     private OmniLight3D _torchLight = null!;
     private float _pitch = -0.22f, _zoom = 4.2f;
     private float _swing = -1, _sinceHurt = 99, _sinceSprint = 99, _fallSpeed, _stepTimer, _starve;
-    private bool _struck, _swimming, _wasUnderground;
+    private bool _attackAsked, _struck, _swimming, _wasUnderground;
     private Biome _biome = (Biome)(-1);
     private Vector3 _knock;
 
@@ -70,11 +70,14 @@ public partial class Player : CharacterBody3D
         _body.Rotation = new Vector3(0, _startYaw, 0);
         _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
         _arm.AddExcludedObject(GetRid());
-        _arm.AddChild(Camera = new Camera3D { Fov = 68, Near = 0.08f, Far = 620, Current = true });
+        _arm.AddChild(Camera = new Camera3D { Fov = 68, Near = 0.12f, Far = 620, Current = true });
+        // Ombre ronde très légère : garde le héros ancré au sol quand les ombres sont coupées.
+        AddChild(_blob = Effects.BlobShadow(0.5f));
         AddChild(_torchLight = new OmniLight3D { LightColor = new Color("ffc890"), LightEnergy = 2.4f, OmniRange = 15, OmniAttenuation = 1.1f, Visible = false });
         RefreshHand();
     }
 
+    public bool UsesShadows => _settings.Shadows;
     public float Yaw => _yaw.Rotation.Y;
 
     public void WriteTo(SaveData s)
@@ -114,7 +117,9 @@ public partial class Player : CharacterBody3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (!Controllable || Dead) return;
-        if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
+        if (e.IsActionPressed(Controls.Attack)) _attackAsked = true;
+        else if (e.IsActionPressed(Controls.Use)) Consume(Slot);
+        else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
         else if (e is InputEventMouseButton { Pressed: true } b)
         {
             int step = b.ButtonIndex == MouseButton.WheelUp ? -1 : b.ButtonIndex == MouseButton.WheelDown ? 1 : 0;
@@ -127,7 +132,6 @@ public partial class Player : CharacterBody3D
             if (Bag.CountOf("torche") == 0) _events.OnMessage("Il te faut une torche : fabrique-la avec du bois et des fibres.");
             else { SetTorch(!TorchLit); Sfx.Play("clic"); }
         }
-        else if (e.IsActionPressed(Controls.Use)) Consume(Slot);
         else if (e.IsActionPressed(Controls.Interact)) PickUp();
         else
             for (int i = 0; i < Inventory.HotbarSize; i++)
@@ -180,9 +184,11 @@ public partial class Player : CharacterBody3D
             _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * 1.7f + _body.GlobalBasis * new Vector3(-0.4f, 0, -0.6f);
             _torchLight.LightEnergy = 2.4f + MathF.Sin(Time.GetTicksMsec() * 0.013f) * 0.12f + MathF.Sin(Time.GetTicksMsec() * 0.031f) * 0.08f;
         }
+        _blob.Visible = IsOnFloor() && !_swimming && !_settings.Shadows;
         Target = Controllable && !Dead ? FindTarget() : null;
     }
 
+    private MeshInstance3D _blob = null!;
     private float _coyote;
 
     private void Move(float dt)
@@ -264,8 +270,11 @@ public partial class Player : CharacterBody3D
     {
         if (_swing < 0)
         {
-            if (!Controllable || Dead || !Input.IsActionPressed(Controls.Attack)) return;
-            if (InHand?.Def.Consumable == true) { if (Input.IsActionJustPressed(Controls.Attack)) Consume(Slot); return; }
+            // Le clic est mémorisé : même très bref, entre deux images, il compte.
+            bool asked = _attackAsked;
+            _attackAsked = false;
+            if (!Controllable || Dead || !(asked || Input.IsActionPressed(Controls.Attack))) return;
+            if (InHand?.Def.Consumable == true) { if (asked) Consume(Slot); return; }
             if (Stamina < 4) return;
             _swing = 0;
             _struck = false;

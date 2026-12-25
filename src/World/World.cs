@@ -27,9 +27,10 @@ public partial class World : Node3D
     {
         public required VoxelColumn Data;
         public required MeshInstance3D View;
+        public required MeshInstance3D DeepView;
         public MeshData? Mesh;
         public StaticBody3D? Body;
-        public ConcavePolygonShape3D? Shape;
+        public ConcavePolygonShape3D? Shape, DeepShape;
         public Dictionary<PropType, MultiMeshInstance3D> PropViews = [];
         public Dictionary<PropInstance, CollisionShape3D> PropShapes = [];
     }
@@ -56,10 +57,13 @@ public partial class World : Node3D
     private readonly ConcurrentQueue<Action> _finished = new();
     private const double Forever = 1e9;
     private int _running;
-    private readonly int _maxWorkers = Math.Clamp(System.Environment.ProcessorCount - 2, 1, 4);
+    // En jeu, on laisse du souffle au processeur : sur un portable, il partage sa puissance avec la puce graphique.
+    private static readonly int LoadingWorkers = Math.Clamp(System.Environment.ProcessorCount - 2, 1, 4), PlayingWorkers = Math.Clamp(System.Environment.ProcessorCount / 4, 1, 3);
+    private int _maxWorkers = LoadingWorkers;
 
     private int _columnRadius, _viewDistance;
     private float _grass;
+    private int _detail;
     private List<(int X, int Z)> _columnOrder = [], _sectorOrder = [], _tileOrder = [];
     private ShaderMaterial _nearMat = null!, _farMat = null!, _waterMat = null!;
     private Image _mask = null!;
@@ -94,7 +98,9 @@ public partial class World : Node3D
 
     public void ApplySettings(Settings s)
     {
-        (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.45f), 1 => (5, 270, 0.8f), _ => (7, 400, 1f) };
+        (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
+        _detail = s.Quality;
+        PropMeshes.Detailed = s.Quality > 0;
         if (grass != _grass)
         {
             _grass = grass;
@@ -123,6 +129,7 @@ public partial class World : Node3D
     public void Stream(Vector3 viewer, double budgetMs)
     {
         _viewer = viewer;
+        _maxWorkers = budgetMs > 20 ? LoadingWorkers : PlayingWorkers;
         ulong start = Time.GetTicksUsec();
         while (_finished.TryDequeue(out Action? apply))
         {
@@ -130,10 +137,39 @@ public partial class World : Node3D
             if ((Time.GetTicksUsec() - start) / 1000.0 > budgetMs) break;
         }
         WorstFinishMs = Math.Max(WorstFinishMs, (Time.GetTicksUsec() - start) / 1000.0);
-        UpdateColliders(budgetMs > 20 ? 16 : 1);
+        UpdateColliders(budgetMs > 20 ? 32 : 1);
+        if ((_visibilityTimer -= 1) <= 0) { _visibilityTimer = 12; UpdateVisibility(); }
         LaunchWork();
         if ((_unloadTimer -= 0.016) <= 0) { _unloadTimer = 0.5; Unload(); }
         if (_maskDirty) { _maskDirty = false; _maskTexture.Update(_mask); }
+    }
+
+    private int _visibilityTimer;
+
+    /// <summary>N'affiche le sous-sol que là où il peut se voir, et le lointain que là où il dépasse.</summary>
+    private void UpdateVisibility()
+    {
+        bool under = DepthBelowSurface(_viewer) > 2.5f;
+        foreach (var (key, c) in _columns)
+        {
+            if (c == null) continue;
+            bool show = under;
+            for (int z = -1; z <= 1 && !show; z++)
+            for (int x = -1; x <= 1 && !show; x++)
+                show = _columns.TryGetValue((key.Item1 + x, key.Item2 + z), out Column? n) && n is { Data.Open: true };
+            c.DeepView.Visible = show;
+            foreach (MultiMeshInstance3D v in c.PropViews.Values) v.Visible = show;
+        }
+        const int Per = TileSize / VoxelColumn.Size;
+        foreach (var (key, t) in _tiles)
+        {
+            if (t == null) continue;
+            bool covered = true;
+            for (int z = 0; z < Per && covered; z++)
+            for (int x = 0; x < Per && covered; x++)
+                covered = _mask.GetPixelv(new Vector2I(Math.Clamp(key.Item1 * Per + x + MaskHalf, 0, MaskHalf * 2 - 1), Math.Clamp(key.Item2 * Per + z + MaskHalf, 0, MaskHalf * 2 - 1))).R > 0.5f;
+            t.GetChild<MeshInstance3D>(0).Visible = !covered;
+        }
     }
 
     private void LaunchWork()
@@ -185,9 +221,10 @@ public partial class World : Node3D
     {
         _columns[key] = null;
         Dig[]? digs = _digs.TryGetValue(key, out var list) ? [.. list] : null;
+        HashSet<PropKey> felled = [.. _removed.Keys.Where(k => !k.Cave && Math.Abs(k.X * SectorSize + 16 - key.X * VoxelColumn.Size - 8) < 40 && Math.Abs(k.Z * SectorSize + 16 - key.Z * VoxelColumn.Size - 8) < 40)];
         Run(() =>
         {
-            var data = new VoxelColumn(Gen, key.X, key.Z, digs);
+            var data = new VoxelColumn(Gen, key.X, key.Z, digs, felled);
             return (data, mesh: data.BuildMesh());
         }, r =>
         {
@@ -199,7 +236,9 @@ public partial class World : Node3D
             }
             var view = new MeshInstance3D { Position = new Vector3(key.X * VoxelColumn.Size, 0, key.Z * VoxelColumn.Size) };
             AddChild(view);
-            var c = new Column { Data = r.data, View = view };
+            var deep = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
+            view.AddChild(deep);
+            var c = new Column { Data = r.data, View = view, DeepView = deep };
             _columns[key] = c;
             LoadedColumns++;
             ShowMesh(c, r.mesh);
@@ -214,7 +253,10 @@ public partial class World : Node3D
     {
         c.Mesh = m;
         c.View.Mesh = BuildArrayMesh(m, _nearMat);
-        if (c.Shape != null) c.Shape.SetFaces(m.CollisionFaces());
+        c.DeepView.Mesh = BuildArrayMesh(m.Deep!, _nearMat);
+        c.Shape?.SetFaces(m.CollisionFaces());
+        c.DeepShape?.SetFaces(m.Deep!.CollisionFaces());
+        _visibilityTimer = 0;
     }
 
     private static ArrayMesh BuildArrayMesh(MeshData m, Material material)
@@ -295,7 +337,7 @@ public partial class World : Node3D
         for (int j = 0; j < FarN; j++)
         for (int i = 0; i < FarN; i++)
             h[j * FarN + i] = Gen.Height(tx * TileSize + i * FarStep, tz * TileSize + j * FarStep);
-        var v = new List<Vector3>(); var n = new List<Vector3>(); var idx = new List<int>();
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var c = new List<Color>(); var idx = new List<int>();
         for (int j = 0; j < FarN - 1; j++)
         for (int i = 0; i < FarN - 1; i++)
         {
@@ -306,10 +348,12 @@ public partial class World : Node3D
             {
                 v.Add(new Vector3((i + dx) * FarStep, 0, (j + dz) * FarStep));
                 n.Add(Vector3.Up);
+                // Profondeur : écume au bord, turquoise puis bleu profond au large.
+                c.Add(new Color(Math.Clamp(-h[k + dz * FarN + dx] / 7f, 0f, 1f), 0, 0));
             }
             idx.AddRange([b, b + 1, b + 2, b, b + 2, b + 3]);
         }
-        return new MeshData { Vertices = [.. v], Normals = [.. n], Indices = [.. idx] };
+        return new MeshData { Vertices = [.. v], Normals = [.. n], Colors = [.. c], Indices = [.. idx] };
     }
 
     private void StartSector((int X, int Z) key)
@@ -345,7 +389,7 @@ public partial class World : Node3D
             t.Origin -= origin;
             mm.SetInstanceTransform(i, t);
         }
-        float range = MathF.Min(def.ViewRange, _viewDistance);
+        float range = MathF.Min(def.ViewRange * _detail switch { 0 => 0.68f, 1 => 1f, _ => 1.5f }, _viewDistance);
         var view = new MultiMeshInstance3D
         {
             Multimesh = mm, Position = origin,
@@ -404,8 +448,16 @@ public partial class World : Node3D
         foreach ((int x, int z) in _columnOrder)
         {
             if (x * x + z * z > 10 || budget <= 0) break;
-            if (!_columns.TryGetValue((cx + x, cz + z), out Column? c) || c is not { Body: null, Mesh: not null }) continue;
+            if (!_columns.TryGetValue((cx + x, cz + z), out Column? c) || c is not { DeepShape: null, Mesh: not null }) continue;
             budget--;
+            if (c.Body != null)
+            {
+                // Le sous-sol vient à l'image suivante : deux petits travaux au lieu d'un gros.
+                c.DeepShape = new ConcavePolygonShape3D();
+                c.DeepShape.SetFaces(c.Mesh.Deep!.CollisionFaces());
+                c.Body.AddChild(new CollisionShape3D { Shape = c.DeepShape });
+                continue;
+            }
             c.Shape = new ConcavePolygonShape3D();
             c.Shape.SetFaces(c.Mesh.CollisionFaces());
             c.Body = new StaticBody3D { CollisionLayer = TerrainLayer, CollisionMask = 0, Position = c.View.Position };
@@ -441,7 +493,7 @@ public partial class World : Node3D
     }
 
     /// <summary>Le sol est-il solide sous cette position ? Sinon les personnages restent figés pour ne pas tomber dans le vide.</summary>
-    public bool HasGround(Vector3 p) => _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c?.Body != null;
+    public bool HasGround(Vector3 p) => _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c?.DeepShape != null;
 
     /// <summary>Part (0 à 1) du voisinage immédiat déjà prête, pour l'écran de chargement.</summary>
     public float Readiness(Vector3 p)
@@ -449,7 +501,7 @@ public partial class World : Node3D
         (int cx, int cz) = Cell(p, VoxelColumn.Size);
         int near = _columnOrder.Count(o => _columns.TryGetValue((cx + o.X, cz + o.Z), out Column? c) && c != null);
         int tiles = _tiles.Count(t => t.Value != null), sectors = _sectors.Count(s => s.Value != null);
-        bool solid = _columnOrder.Take(9).All(o => _columns.TryGetValue((cx + o.X, cz + o.Z), out Column? c) && c?.Body != null);
+        bool solid = _columnOrder.Take(9).All(o => _columns.TryGetValue((cx + o.X, cz + o.Z), out Column? c) && c?.DeepShape != null);
         float t = (near + tiles + sectors) / (float)(_columnOrder.Count + _tileOrder.Count + _sectorOrder.Count);
         return solid ? MathF.Min(t, 1f) : MathF.Min(t, 0.98f);
     }
@@ -500,7 +552,17 @@ public partial class World : Node3D
             s.Views[(p.Type, false)].Multimesh.SetInstanceTransform(p.Slot, hidden);
             if (s.Views.TryGetValue((p.Type, true), out var far)) far.Multimesh.SetInstanceTransform(p.Slot, hidden);
             if (s.Shapes.Remove(p, out CollisionShape3D? shape)) shape.QueueFree();
+            if (p.Def.HasFar) ClearShade(p);
         }
+    }
+
+    private void ClearShade(PropInstance tree)
+    {
+        (int x0, int z0) = Cell(tree.Position - new Vector3(4, 0, 4), VoxelColumn.Size);
+        (int x1, int z1) = Cell(tree.Position + new Vector3(4, 0, 4), VoxelColumn.Size);
+        for (int z = z0; z <= z1; z++)
+        for (int x = x0; x <= x1; x++)
+            if (_columns.TryGetValue((x, z), out Column? c) && c != null && c.Data.ForgetTree(tree.Key)) ShowMesh(c, c.Data.BuildMesh());
     }
 
     private List<(int, int)> Remember(in Dig d)

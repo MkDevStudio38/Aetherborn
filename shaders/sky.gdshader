@@ -9,7 +9,12 @@ uniform float night = 0.0;
 
 varying vec3 dir;
 
-void vertex() { dir = VERTEX; }
+void vertex() {
+	dir = VERTEX;
+	// Collé au plan le plus lointain et dessiné en dernier : seuls les pixels de ciel visibles sont calculés.
+	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	POSITION.z = -POSITION.w * 0.99999;
+}
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 4375.5); }
 

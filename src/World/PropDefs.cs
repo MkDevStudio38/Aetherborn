@@ -97,42 +97,57 @@ public static class SurfaceProps
 {
     public static List<PropInstance> Generate(WorldGen gen, int sx, int sz, float grassDensity)
     {
-        var list = new List<PropInstance>(120);
-        int size = World.SectorSize, index = 0;
+        var list = new List<PropInstance>(160);
+        const int Size = World.SectorSize;
         // Grille des grands éléments : une case de 4 m contient au plus un arbre ou un rocher.
-        for (int j = 0; j < size / 4; j++)
-        for (int i = 0; i < size / 4; i++)
-            Place(4f, sx * size + i * 4, sz * size + j * 4, 301, true, 1f);
+        for (int j = 0; j < Size / 4; j++)
+        for (int i = 0; i < Size / 4; i++)
+            if (Place(gen, sx, sz, i, j, true, 1f) is { } p) list.Add(p);
         // Grille fine : herbes, fleurs, cailloux.
-        for (int j = 0; j < size / 2; j++)
-        for (int i = 0; i < size / 2; i++)
-            Place(2f, sx * size + i * 2, sz * size + j * 2, 401, false, grassDensity);
+        for (int j = 0; j < Size / 2; j++)
+        for (int i = 0; i < Size / 2; i++)
+            if (Place(gen, sx, sz, i, j, false, grassDensity) is { } p) list.Add(p);
         return list;
+    }
 
-        void Place(float cell, int ox, int oz, int salt, bool large, float density)
+    /// <summary>Arbres dont le feuillage couvre un carré donné, marge comprise.</summary>
+    public static List<PropInstance> TreesAround(WorldGen gen, int x0, int z0, int size, int margin)
+    {
+        var list = new List<PropInstance>();
+        for (int cz = Mathf.FloorToInt((z0 - margin) / 4f); cz <= Mathf.FloorToInt((z0 + size + margin) / 4f); cz++)
+        for (int cx = Mathf.FloorToInt((x0 - margin) / 4f); cx <= Mathf.FloorToInt((x0 + size + margin) / 4f); cx++)
         {
-            int id = index++;                    // l'indice reste stable même si rien n'est placé
-            int seed = gen.Seed + salt;
-            float x = ox + Noise.Unit(ox, oz, seed + 1) * cell, z = oz + Noise.Unit(ox, oz, seed + 2) * cell;
-            float roll = Noise.Unit(ox, oz, seed + 3);
-            GroundSample s = gen.Sample(x, z);
-            if (s.Height < 0.25f) return;
-            Biome biome = gen.Classify(s, x, z);
-            PropType? type = large ? Large(biome, roll, s, Noise.Sample(x / 45f, z / 45f, seed)) : Small(biome, roll, Noise.Unit(ox, oz, seed + 6) < density);
-            if (type is not { } t) return;
-            float dx = gen.Height(x + 1, z) - s.Height, dz = gen.Height(x, z + 1) - s.Height;
-            float slope = MathF.Sqrt(dx * dx + dz * dz);
-            if (slope > (large ? 0.9f : 0.7f)) return;
-            // Rien ne flotte au-dessus d'une entrée de grotte.
-            if (gen.Entrance(x, z) > 0f && gen.CaveCarve(gen.TunnelA(x, s.Height - 1, z), gen.TunnelB(x, s.Height - 1, z), 1, s.Height, gen.Entrance(x, z)) > -1.2f) return;
-            list.Add(new PropInstance
-            {
-                Type = t, Key = new PropKey(false, sx, sz, id),
-                Position = new Vector3(x, s.Height - 0.08f - slope * 0.25f, z),
-                Yaw = Noise.Unit(ox, oz, seed + 4) * MathF.Tau,
-                Scale = 0.78f + 0.5f * Noise.Unit(ox, oz, seed + 5),
-            });
+            const int Cells = World.SectorSize / 4;
+            int sx = Mathf.FloorToInt(cx / (float)Cells), sz = Mathf.FloorToInt(cz / (float)Cells);
+            if (Place(gen, sx, sz, cx - sx * Cells, cz - sz * Cells, true, 1f) is { } p && p.Def.Prefers == ToolKind.Axe && p.Type is not (PropType.Cactus or PropType.DeadTree)) list.Add(p);
         }
+        return list;
+    }
+
+    private static PropInstance? Place(WorldGen gen, int sx, int sz, int i, int j, bool large, float density)
+    {
+        const int Size = World.SectorSize, LargeCount = Size / 4 * (Size / 4);
+        int cell = large ? 4 : 2, ox = sx * Size + i * cell, oz = sz * Size + j * cell, seed = gen.Seed + (large ? 301 : 401);
+        int id = large ? j * (Size / 4) + i : LargeCount + j * (Size / 2) + i;
+        float x = ox + Noise.Unit(ox, oz, seed + 1) * cell, z = oz + Noise.Unit(ox, oz, seed + 2) * cell;
+        float roll = Noise.Unit(ox, oz, seed + 3);
+        GroundSample s = gen.Sample(x, z);
+        if (s.Height < 0.25f) return null;
+        Biome biome = gen.Classify(s, x, z);
+        PropType? type = large ? Large(biome, roll, s, Noise.Sample(x / 45f, z / 45f, seed)) : Small(biome, roll, Noise.Unit(ox, oz, seed + 6) < density);
+        if (type is not { } t) return null;
+        float dx = gen.Height(x + 1, z) - s.Height, dz = gen.Height(x, z + 1) - s.Height;
+        float slope = MathF.Sqrt(dx * dx + dz * dz);
+        if (slope > (large ? 0.9f : 0.7f)) return null;
+        // Rien ne flotte au-dessus d'une entrée de grotte.
+        if (gen.Entrance(x, z) > 0f && gen.CaveCarve(gen.TunnelA(x, s.Height - 1, z), gen.TunnelB(x, s.Height - 1, z), 1, s.Height, gen.Entrance(x, z)) > -1.2f) return null;
+        return new PropInstance
+        {
+            Type = t, Key = new PropKey(false, sx, sz, id),
+            Position = new Vector3(x, s.Height - 0.08f - slope * 0.25f, z),
+            Yaw = Noise.Unit(ox, oz, seed + 4) * MathF.Tau,
+            Scale = 0.78f + 0.5f * Noise.Unit(ox, oz, seed + 5),
+        };
     }
 
     private static PropType? Large(Biome b, float r, in GroundSample s, float grove)
