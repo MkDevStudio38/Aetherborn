@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using Aetherborn.Core;
+using Aetherborn.Crafts;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
@@ -38,6 +39,7 @@ public static class UnitTests
         Places();
         Trading();
         Errands();
+        Trades();
         Chests();
         Heroes();
         Fluidity();
@@ -471,9 +473,54 @@ public static class UnitTests
     {
         var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
         for (int round = 0; round < 8; round++)
-            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
+            foreach ((string item, float count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count * (Jobs.CanDouble(r) ? 1 + Jobs.BestDouble : 1), r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, (float)b.Count, b.Cost))))
                 if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
         return cost;
+    }
+
+    private static void Trades()
+    {
+        string[] unsold = [.. Works.Items.Where(i => Market.Of(i.Id) == null).Select(i => i.Id)];
+        Check(unsold.Length == 0 && Catalog.Recipes.All(r => r.Job != Job.None || r is { Level: 0, Bench: Bench.None }) && Catalog.Recipes.GroupBy(r => r.Result).All(g => g.Count() == 1), "chaque ouvrage a son prix et sa recette son métier " + string.Join(", ", unsold));
+        Check(Catalog.Recipes.All(r => r.Level == 0 || r.Bench != Bench.None) && Catalog.Recipes.All(r => r.Level <= Jobs.MaxLevel), "les recettes avancées se font à un poste de travail");
+        Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
+        // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
+        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune"];
+        var made = new HashSet<string>(raw);
+        for (int l = 0; l <= Jobs.MaxLevel; l++) for (int again = 0; again < 3; again++) foreach (Recipe r in Catalog.Recipes.Where(r => r.Level <= l && r.Cost.All(c => made.Contains(c.Item)))) made.Add(r.Result);
+        Check(Catalog.Recipes.All(r => made.Contains(r.Result)), "toutes les recettes sont atteignables");
+
+        var save = new SaveData();
+        var jobs = new Jobs(save);
+        var rises = new List<int>();
+        jobs.Raised += (j, l) => { if (j == Job.Woodcutter) rises.Add(l); };
+        Check(jobs.Extra(PropType.Oak, 0) == 0 && jobs.Lucky(PropType.Oak, false, 0) == null && jobs.Vigour(PropType.Oak) == 1, "sans métier, la récolte ne change pas");
+        int trees = 0;
+        while (jobs.Level(Job.Woodcutter) < Jobs.MaxLevel) { (Job j, int xp) = Jobs.Lesson(PropType.Oak); jobs.Practice(j, xp); trees++; }
+        Check(rises.SequenceEqual(Enumerable.Range(1, Jobs.MaxLevel)) && trees is > 150 and < 350, $"on devient maître bûcheron en {trees} arbres, sans sauter de niveau");
+        jobs.Practice(Job.Woodcutter, 999);
+        Check(jobs.Progress(Job.Woodcutter) == (Jobs.MaxLevel, 0, 0) && jobs.Level(Job.Miner) == 0, "le niveau est plafonné et les métiers sont indépendants");
+        Check(jobs.Extra(PropType.Oak, 0.79f) == 1 && jobs.Extra(PropType.Oak, 0.81f) == 0 && jobs.Lucky(PropType.Oak, false, 0.49f) == "resine" && jobs.Lucky(PropType.Rock, false, 0) == null, "le maître bûcheron rapporte plus et trouve de la résine");
+        jobs.WriteTo(save);
+        var back = new Jobs(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(back.Level(Job.Woodcutter) == Jobs.MaxLevel && back.Level(Job.Cook) == 0, "les métiers se sauvegardent");
+        Check(new Jobs(JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Seed":5}""")!).Level(Job.Smith) == 0, "une partie d'avant les métiers se recharge");
+
+        Recipe steel = Catalog.Recipes.First(r => r.Result == "acier"), axe = Catalog.Recipes.First(r => r.Result == "hache");
+        Check(!back.Knows(steel) && back.Knows(axe), "l'acier demande un forgeron, la hache de pierre non");
+        while (back.Level(Job.Smith) < 4) back.Practice(Job.Smith, back.LessonOf(axe));
+        Check(back.Knows(steel) && back.LessonOf(steel) == steel.Xp && back.LessonOf(axe) == 1, "une recette trop facile n'apprend presque plus rien");
+        Check(!Jobs.CanDouble(steel) && Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "tarte")) && !Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "baton")), "seuls les ouvrages de la marmite et de l'alambic se doublent");
+        Check(Enum.GetValues<PropType>().All(t => Jobs.Lesson(t) is { Xp: > 0, Job: Job.Woodcutter or Job.Miner or Job.Gatherer }), "toute récolte apprend un métier");
+
+        var boons = new Boons(save);
+        boons.Grant(Boon.Force, 3); boons.Grant(Boon.Force, 3); boons.Pass(60);
+        boons.WriteTo(save);
+        var kept = new Boons(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(kept.If(Boon.Force, 5) == 5 && kept.If(Boon.Wind, 5) == 0 && kept.Active.Single().Left == 120, "deux potions identiques ne se cumulent pas, et le temps restant se sauvegarde");
+        kept.Pass(121);
+        Check(!kept.Has(Boon.Force), "un renfort finit par s'éteindre");
+        Check(Works.Items.All(i => i.Consumable || i.Slot != EquipSlot.None || i.Tool != ToolKind.None || Catalog.Recipes.Any(r => r.Cost.Any(c => c.Item == i.Id))), "chaque objet des métiers sert à quelque chose");
     }
 
     private static void Heroes()

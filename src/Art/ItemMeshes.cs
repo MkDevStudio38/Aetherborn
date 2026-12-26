@@ -18,7 +18,7 @@ public static class ItemMeshes
     private static ArrayMesh Build(string id)
     {
         var k = new MeshKit(id.Length * 31 + id[0]);
-        Color head = id.EndsWith("_fer") ? Iron : Stone;
+        Color head = id.EndsWith("_fer") ? Iron : id.EndsWith("_acier") ? CraftMeshes.Steel : Stone;
         switch (id)
         {
             case "bois":
@@ -81,15 +81,15 @@ public static class ItemMeshes
                 // L'icône garde une flamme dessinée ; la torche en main porte une vraie flamme animée.
                 if (id == "torche") k.Use(Tex.Plain).Taper(V(0, 0.48f, 0), V(0, 0.82f, 0), 0.095f, 0, 8, new Color("ffb23e"));
                 break;
-            case "hache" or "hache_fer":
+            case "hache" or "hache_fer" or "hache_acier":
                 Handle(k, 0.72f);
                 k.Use(Tex.Metal).Taper(V(0.04f, 0.6f, 0), V(0.3f, 0.6f, 0), 0.07f, 0.2f, 4, head, 0, 0.25f).Taper(V(-0.13f, 0.6f, 0), V(0.06f, 0.6f, 0), 0.06f, 0.075f, 4, head.Darkened(0.12f));
                 break;
-            case "pioche" or "pioche_fer":
+            case "pioche" or "pioche_fer" or "pioche_acier":
                 Handle(k, 0.74f);
                 k.Use(Tex.Metal).Taper(V(0, 0.68f, 0), V(0.44f, 0.54f, 0), 0.075f, 0.012f, 5, head).Taper(V(0, 0.68f, 0), V(-0.44f, 0.54f, 0), 0.075f, 0.012f, 5, head);
                 break;
-            case "epee" or "epee_fer":
+            case "epee" or "epee_fer" or "epee_acier":
                 k.Use(Tex.Leather).Taper(V(0, -0.14f, 0), V(0, 0.12f, 0), 0.03f, 0.03f, 5, new Color("5b3a28")).Use(Tex.Metal).Taper(V(-0.17f, 0.13f, 0), V(0.17f, 0.13f, 0), 0.035f, 0.035f, 5, id == "epee" ? Wood : Gold)
                  .Taper(V(0, 0.14f, 0), V(0, 0.82f, 0), 0.075f, 0.055f, 4, head, 0, 0.3f).Taper(V(0, 0.82f, 0), V(0, 1.0f, 0), 0.055f, 0, 4, head, 0, 0.3f)
                  .Blob(V(0, -0.17f, 0), Vector3.One * 0.05f, id == "epee" ? Stone : Gold, 0);
@@ -122,12 +122,12 @@ public static class ItemMeshes
                 k.Use(Tex.Plain).Blob(V(0, 0.22f, 0), V(0.2f, 0.21f, 0.2f), new Color("6f8ff0"), 0, 2).Taper(V(0, 0.38f, 0), V(0, 0.54f, 0), 0.07f, 0.065f, 12, new Color("b9cdf6")).Use(Tex.Wood).Taper(V(0, 0.52f, 0), V(0, 0.64f, 0), 0.075f, 0.065f, 12, Wood)
                  .Use(Tex.Leather).Taper(V(0, 0.36f, 0), V(0, 0.4f, 0), 0.1f, 0.09f, 12, new Color("5b3a28"));
                 break;
-            case "casque_fer" or "heaume_ancien" or "casque_fer#porte" or "heaume_ancien#porte": Helmet(k, id.StartsWith("heaume")); break;
-            case "plastron_fer" or "plastron_ancien" or "plastron_fer#porte" or "plastron_ancien#porte": Cuirass(k, id.StartsWith("plastron_ancien")); break;
-            case "bottes_fer" or "bottes_vent":
-                k.Place(V(-0.14f, 0.38f, 0), 0.3f); Boot(k, id == "bottes_vent"); k.Place(V(0.16f, 0.38f, 0.05f), 0.3f); Boot(k, id == "bottes_vent");
+            case "casque_fer" or "casque_acier" or "casque_acier#porte" or "heaume_ancien" or "casque_fer#porte" or "heaume_ancien#porte": Helmet(k, id.StartsWith("heaume"), id.StartsWith("casque_acier")); break;
+            case "plastron_fer" or "plastron_acier" or "plastron_acier#porte" or "plastron_ancien" or "plastron_fer#porte" or "plastron_ancien#porte": Cuirass(k, id.StartsWith("plastron_ancien"), id.StartsWith("plastron_acier")); break;
+            case "bottes_fer" or "bottes_acier" or "bottes_vent":
+                k.Place(V(-0.14f, 0.38f, 0), 0.3f); Boot(k, id == "bottes_vent", id == "bottes_acier"); k.Place(V(0.16f, 0.38f, 0.05f), 0.3f); Boot(k, id == "bottes_vent", id == "bottes_acier");
                 break;
-            case "bottes_fer#porte" or "bottes_vent#porte": Boot(k, id.StartsWith("bottes_vent")); break;
+            case "bottes_fer#porte" or "bottes_acier#porte" or "bottes_vent#porte": Boot(k, id.StartsWith("bottes_vent"), id.StartsWith("bottes_acier")); break;
             case "amulette_feu" or "amulette_eau" or "amulette_terre" or "amulette_air":
                 Color gem = Aetherborn.Items.Catalog.Items[id].Element.Tint();
                 for (int i = 0; i < 18; i++)
@@ -137,33 +137,35 @@ public static class ItemMeshes
                 }
                 k.Taper(V(0, 0.16f, -0.03f), V(0, 0.16f, 0.03f), 0.17f, 0.17f, 18, Gold).Use(Tex.Plain).Blob(V(0, 0.16f, 0.03f), V(0.115f, 0.115f, 0.07f), gem, 0, 2);
                 break;
-            default: k.Blob(V(0, 0.25f, 0), Vector3.One * 0.25f, Colors.Magenta); break;
+            default:
+                if (CraftMeshes.Draw(k, id)) break;
+                k.Blob(V(0, 0.25f, 0), Vector3.One * 0.25f, Colors.Magenta); break;
         }
-        return k.Build(id is "cristal" or "fiole_ether" ? PropMeshes.Glow : PropMeshes.Matte);
+        return k.Build(id is "cristal" or "fiole_ether" || CraftMeshes.Glows(id) ? PropMeshes.Glow : PropMeshes.Matte);
     }
 
     // Les pièces d'armure se posent telles quelles sur les articulations du héros (voir Humanoid.Wear).
-    private static void Helmet(MeshKit k, bool old)
+    private static void Helmet(MeshKit k, bool old, bool steel)
     {
-        Color m = old ? new Color("b8975a") : Iron, dark = m.Darkened(0.25f);
+        Color m = old ? new Color("b8975a") : steel ? CraftMeshes.Steel : Iron, dark = m.Darkened(0.25f);
         k.Use(Tex.Metal).Blob(V(0, 0.305f, 0.02f), V(0.225f, 0.2f, 0.225f), m, 0, 2).Taper(V(0, 0.2f, 0.015f), V(0, 0.275f, 0.015f), 0.232f, 0.236f, 20, dark)
          .Taper(V(0, 0.28f, -0.215f), V(0, 0.12f, -0.225f), 0.028f, 0.02f, 8, dark).Blob(V(0.185f, 0.17f, -0.02f), V(0.045f, 0.12f, 0.11f), m, 0).Blob(V(-0.185f, 0.17f, -0.02f), V(0.045f, 0.12f, 0.11f), m, 0);
         if (!old) { k.Taper(V(0, 0.48f, 0.02f), V(0, 0.56f, 0.02f), 0.04f, 0, 10, dark); return; }
         foreach (float s in new[] { -1f, 1f }) k.Use(Tex.Skin).Taper(V(0.19f * s, 0.34f, 0.02f), V(0.36f * s, 0.42f, 0), 0.055f, 0.04f, 10, new Color("e6dcc0")).Taper(V(0.36f * s, 0.42f, 0), V(0.4f * s, 0.6f, -0.06f), 0.04f, 0, 10, new Color("e6dcc0"));
     }
 
-    private static void Cuirass(MeshKit k, bool old)
+    private static void Cuirass(MeshKit k, bool old, bool steel)
     {
-        Color m = old ? new Color("b8975a") : Iron, dark = m.Darkened(0.25f);
+        Color m = old ? new Color("b8975a") : steel ? CraftMeshes.Steel : Iron, dark = m.Darkened(0.25f);
         k.Use(Tex.Metal).Taper(V(0, 0.1f, 0), V(0, 0.36f, 0), 0.232f, 0.283f, 20, m, 0, 0.75f).Taper(V(0, 0.36f, 0), V(0, 0.53f, 0), 0.283f, 0.285f, 20, m.Lightened(0.05f), 0, 0.75f).Taper(V(0, 0.53f, 0), V(0, 0.61f, 0), 0.285f, 0.16f, 20, m, 0, 0.8f)
          .Taper(V(0, 0.08f, 0), V(0, 0.13f, 0), 0.24f, 0.242f, 20, dark, 0, 0.76f).Taper(V(0, 0.14f, -0.185f), V(0, 0.5f, -0.222f), 0.018f, 0.018f, 8, dark);
         foreach (float s in new[] { -1f, 1f }) k.Blob(V(0.335f * s, 0.54f, 0), V(0.165f, 0.12f, 0.16f), old ? dark : m, 0, 2);
         if (old) k.Use(Tex.Plain).Blob(V(0, 0.42f, -0.215f), V(0.06f, 0.06f, 0.03f), new Color("8be6f2"), 0, 1);
     }
 
-    private static void Boot(MeshKit k, bool wind)
+    private static void Boot(MeshKit k, bool wind, bool steel)
     {
-        Color m = wind ? new Color("6f86b8") : Iron, dark = m.Darkened(0.25f);
+        Color m = wind ? new Color("6f86b8") : steel ? CraftMeshes.Steel : Iron, dark = m.Darkened(0.25f);
         k.Use(wind ? Tex.Leather : Tex.Metal).Taper(V(0, -0.05f, 0), V(0, -0.34f, 0), 0.115f, 0.096f, 16, m).Taper(V(0, -0.04f, 0), V(0, -0.09f, 0), 0.122f, 0.12f, 16, dark).Blob(V(0, -0.37f, -0.06f), V(0.105f, 0.08f, 0.17f), m, 0, 2);
         if (wind) for (int i = 0; i < 3; i++) k.Use(Tex.Plain).Taper(V(0.08f, -0.16f - i * 0.05f, 0.05f), V(0.16f, -0.06f - i * 0.06f, 0.24f - i * 0.04f), 0.035f, 0, 8, new Color("eef4ff"), 0, 0.3f);
     }

@@ -38,6 +38,7 @@ public partial class Game : Node
     private TradePanel? _trade;
     private QuestPanel? _journal;
     private TalkPanel? _talk;
+    private JobPanel? _jobs;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -102,7 +103,7 @@ public partial class Game : Node
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
         World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); _menuCamera?.QueueFree();
         World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _overlay = null; _loading = null; _menuVeil = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -167,6 +168,9 @@ public partial class Game : Node
         _journal.Setup(Quests, Player);
         AddUi(_talk = new TalkPanel());
         _talk.Setup(Quests, Player, ClosePanels);
+        AddUi(_jobs = new JobPanel());
+        _jobs.Setup(Player);
+        Villages!.Work = OpenBench;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
         ShowLoading();
@@ -239,6 +243,17 @@ public partial class Game : Node
         GetViewport().SetInputAsHandled();          // la même touche ferme le panneau : elle ne doit pas servir deux fois
     }
 
+    public void ToggleJobs() { _jobs!.At = Crafts.Bench.None; Toggle(_jobs); }
+
+    /// <summary>Le héros se met au travail à la forge, à la marmite ou à l'alambic d'un village.</summary>
+    private void OpenBench(Crafts.Bench bench)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _jobs!.Open(bench);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();
+    }
+
     /// <summary>Ouvre ou ferme un panneau ; les autres se ferment. Devant un étal, la touche referme simplement l'étal.</summary>
     private void Toggle(Control panel)
     {
@@ -249,9 +264,9 @@ public partial class Game : Node
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = false;
 
     private void ClosePanels()
     {
@@ -321,7 +336,8 @@ public partial class Game : Node
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Quests)) { ToggleJournal(); GetViewport().SetInputAsHandled(); }
-        else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible || _jobs!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {
             if (PanelOpen) ClosePanels();

@@ -37,14 +37,13 @@ public partial class Playtest
         Villager elder = v.People[3];
         await Approach(elder, 1.7f);
         await Shot("q02_ancien");
-        await Press(Key.E);
         Quest first = Q.Book.Tale[0];
+        await Address(elder, "Accepter la quête", first);
         Check(!P.Controllable && Shown().Contains(first.Title), "l'ancien raconte l'histoire");
         await Shot("q03_recit");
         await Click("Plus tard");
         Check(P.Controllable && Q.Journal.Active.Count == 0, "on peut refuser");
-        await Approach(elder, 1.7f);
-        await Press(Key.E);
+        await Address(elder, "Accepter la quête", first);
         await Click("Accepter la quête");
         await Frames(20);
         Check(P.Controllable && Q.Journal.Tracked?.Quest == first && Q.Guide != null, $"la quête est suivie ({Q.Guide?.Label})");
@@ -108,6 +107,7 @@ public partial class Playtest
     private async Task<Villager> Find(int village, int person)
     {
         VillageSite site = W.Gen.Villages[village];
+        if (P.Dead) { GD.Print("        le héros est tombé, il se relève"); await Frames(120); await Click("Se relever"); }
         Game.Sky!.Clock = Math.Floor(Game.Sky.Clock) + 0.4;
         if (P.GlobalPosition.DistanceTo(site.Position) > 40) await Arrive(site.ToWorld(new Vector2(0, 13), 0.4f), site.Position - site.ToWorld(new Vector2(0, 13)));
         Village v = await Raised(site);
@@ -137,6 +137,7 @@ public partial class Playtest
             if (Shown().Contains(q.Title) && Buttons(button).Count > 0) return;
             if (Buttons("Plus tard").Count > 0) await Click("Plus tard");
         }
+        GD.Print($"        {who.Title} introuvable : visible {who.Visible}, à {who.GlobalPosition.DistanceTo(P.GlobalPosition):0.0} m, près de {P.Near?.Prompt}, mort {P.Dead}, libre {P.Controllable}, à l'écran : {string.Join(" | ", Shown().Take(14))}");
     }
 
     private async Task Conclude(Quest q)
@@ -177,7 +178,11 @@ public partial class Playtest
                 case GoalKind.Talk:
                     Villager who = await Find(g.Village, g.Person);
                     Check(who.Mark == "?", $"{who.Who.Name} attend le héros");
-                    for (int t = 0; t < 3 && !Q.Journal.Reached(a, i); t++) { await Approach(who, 1.6f); await Press(Key.E); }
+                    for (int t = 0; t < 12 && !Q.Journal.Reached(a, i); t++)
+                    {
+                        await Approach(who, 1.6f);
+                        if (P.Near?.Prompt.Contains(who.Who.Name) == true) await Press(Key.E); else await Frames(40);
+                    }
                     await Frames(10);
                     await Shot(shot);
                     if (Buttons("Plus tard").Count > 0) await Click("Plus tard");
@@ -208,6 +213,8 @@ public partial class Playtest
                         }
                         foreach (Monster m in place.Guards.ToArray()) { m.TakeDamage(9999, Vector3.Forward); await Physics(2); }
                     }
+                    // Le camp peut avoir eu raison du robot, qui ne se défend pas pendant les photos.
+                    if (P.Dead) { await Frames(120); await Click("Se relever"); await Arrive(at + new Vector3(0, W.Gen.Height(at.X, at.Z + 17) - at.Y + 0.6f, 17), Vector3.Forward); }
                     if (g.Kind == GoalKind.Chief) break;
                     Vector3 thing = g.Kind == GoalKind.Free ? place.Captive!.GlobalPosition : place.ToGlobal(g.Guards > 0 ? new Vector3(1.9f, 0, -4.0f) : Vector3.Zero);
                     thing.Y = W.Gen.Height(thing.X, thing.Z);
@@ -223,6 +230,41 @@ public partial class Playtest
             await Frames(3);
         }
         Check(Q.Journal.Ready(a), $"« {a.Quest.Title} » est prête à conclure");
+    }
+
+    /// <summary>Le héros, épée et armure de fer, face au camp du premier chef : il frappe et recule, comme un joueur prudent.</summary>
+    private async Task Brawl(int seed)
+    {
+        int won = 0;
+        for (int round = 0; round < 5; round++)
+        {
+            await Load(new SaveData { Name = "Mêlée", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1)], Worn = new() { ["Head"] = "casque_fer", ["Chest"] = "plastron_fer", ["Feet"] = "bottes_fer" } });
+            Quest q = Arg("roi") != null ? Q.Book.Tale[2] : Q.Book.Side.First(s => s.Id.EndsWith(":pillards"));
+            Q.Accept(q);
+            Goal g = q.Goals[0];
+            await Arrive(new Vector3(g.X, W.Gen.Height(g.X, g.Z + 22) + 0.5f, g.Z + 22), Vector3.Forward);
+            float lowest = P.Health;
+            int t = 0;
+            for (; t < 60 * 90 && !P.Dead; t++)
+            {
+                QuestPlace? camp = Q.Places.FirstOrDefault();
+                Monster? foe = camp?.Guards.MinBy(m => m.GlobalPosition.DistanceTo(P.GlobalPosition));
+                if (camp != null && foe == null) break;
+                Vector3 to = foe?.GlobalPosition ?? new Vector3(g.X, P.GlobalPosition.Y, g.Z);
+                P.LookAtPoint(to + Vector3.Up * 0.9f);
+                float d = to.DistanceTo(P.GlobalPosition);
+                bool back = t % 75 > 45;
+                void Set(string key, bool on) { if (on) Input.ActionPress(key); else Input.ActionRelease(key); }
+                Set(Controls.Forward, d > 1.9f && !back); Set(Controls.Back, back && d < 5); Set(Controls.Attack, d < 2.5f && t % 12 < 6);
+                await Physics(1);
+                lowest = MathF.Min(lowest, P.Health);
+            }
+            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Attack }) Input.ActionRelease(key);
+            if (!P.Dead) won++;
+            GD.Print($"        {(P.Dead ? "défaite" : "victoire")} en {t / 60} s, vie la plus basse {lowest:0}, restent {Q.Places.Sum(p => p.Guards.Count())}");
+        }
+        Check(won >= 2, $"un héros en fer peut vaincre un camp seul ({won}/5)");
+        foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Mêlée")) SaveStore.Delete(s.Id);
     }
 
     private GameEvents _eventsOf() => (GameEvents)typeof(Spawner).GetField("_events", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Game.Spawner)!;

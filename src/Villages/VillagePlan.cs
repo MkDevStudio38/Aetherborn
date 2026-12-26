@@ -25,7 +25,7 @@ public sealed record Building(BuildingKind Kind, Vector2 At, float Yaw, float Wi
     }
 }
 
-public enum ThingKind { Stall, HerbStall, Well, Lantern, Barrel, Crate, Hay, Cart, WoodPile, Fence, Sign, Bench, Notices }
+public enum ThingKind { Stall, HerbStall, Well, Lantern, Barrel, Crate, Hay, Cart, WoodPile, Fence, Sign, Bench, Notices, Cauldron, Alembic }
 
 public sealed record Thing(ThingKind Kind, Vector2 At, float Yaw);
 
@@ -52,6 +52,8 @@ public sealed class VillagePlan
     public Thing Stall => Things.First(t => t.Kind == ThingKind.Stall);
     /// <summary>Panneau d'annonces, à l'entrée de la place.</summary>
     public Thing Notices => Things.First(t => t.Kind == ThingKind.Notices);
+    public Thing Cauldron => Things.First(t => t.Kind == ThingKind.Cauldron);
+    public Thing Alembic => Things.First(t => t.Kind == ThingKind.Alembic);
     public Thing HerbStall => Things.First(t => t.Kind == ThingKind.HerbStall);
 
     public VillagePlan(int seed)
@@ -95,6 +97,13 @@ public sealed class VillagePlan
             foreach (float side in new[] { -1f, 1f })
                 if (i > 0 || side > 0) Things.Add(new Thing(ThingKind.Fence, new Vector2(side * 2.7f, 16f + i * 2.2f), MathF.PI / 2));
         Things.Add(new Thing(ThingKind.Sign, new Vector2(2.9f, 27.4f), 0));
+
+        // Postes de travail : la marmite devant la taverne, l'alambic au bord de la place, entre la grange et sa voisine.
+        Building inn = Buildings[3];
+        Vector2 ahead = inn.Front, aside = new(ahead.Y, -ahead.X);
+        Things.Add(new Thing(ThingKind.Cauldron, inn.At + ahead * (inn.Depth / 2 + 1.7f) + aside * 2.9f, inn.Yaw));
+        Things.Add(new Thing(ThingKind.Alembic, Dir(6.72f * Slot) * 9.6f, Facing(-Dir(6.72f * Slot))));
+        foreach (Thing bench in new[] { Cauldron, Alembic }) Paths.Add((bench.At.Normalized() * (Plaza - 1), bench.At, 1.3f));
 
         foreach (float at in new[] { 1.5f, 2.5f, 4.55f, 6.5f })
         {

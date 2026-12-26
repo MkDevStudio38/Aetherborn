@@ -19,6 +19,8 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | E | Ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
+| K | Métiers et recettes |
+| J | Journal des quêtes |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
 | Avancer contre une paroi | Grimper |
@@ -39,12 +41,18 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
+- Six métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste.
+- Une forge, une marmite et un alambic dans chaque village, pour vingt recettes avancées : acier, plats et potions qui renforcent quelques minutes.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
+- Une histoire en trois étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village.
+- Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
+- Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
+- Un journal, et un repère sur la boussole pour la quête suivie.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
-À venir : métiers, quêtes, puis le château.
+À venir : le château.
 
 ## Limites du creusage
 
@@ -67,6 +75,8 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
+| `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
+| `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Items` | Objets, recettes, sac, équipement |
 | `src/Art` | Modèles 3D construits par code |
@@ -95,6 +105,22 @@ L'île est découpée en cases de 110 m, calculées à la demande : chacune cach
 Emplacement et butin se déduisent de la graine, et la sauvegarde ne retient que les coffres vidés. Le butin s'améliore vers les côtes. Ses règles sont dans `src/Treasures/Loot.cs`.
 `--essai --coffres` ouvre un coffre de chaque sorte.
 
+### Fonctionnement des quêtes
+
+Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quêtes d'habitants et les annonces du jour. Ajouter une quête d'habitant = une entrée dans `Tales`.
+`Journal` contient les règles (accepter, avancer, conclure), sans affichage. `QuestKeeper` les relie au monde, et `QuestPlace` installe un camp ou un objet à l'approche du héros.
+Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
+Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
+`Journal.Finished("histoire:3")` indique que la carte du château est retrouvée : c'est le point de départ de l'étape du château.
+`--essai --quetes` joue toutes les quêtes d'une île, et `--essai --melee` livre de vrais combats contre un camp.
+
+### Fonctionnement des métiers
+
+Chaque récolte et chaque fabrication exerce un métier, du niveau 0 au niveau 10 (`src/Crafts/Jobs.cs`). Il n'y a rien à choisir : on peut tous les monter.
+Les métiers de récolte frappent plus fort, rapportent plus et trouvent une matière rare : résine, gemme, herbe de lune. Les métiers de fabrication ouvrent des recettes.
+Une recette dépassée de quatre niveaux n'apprend presque plus rien. Objets et recettes sont dans `src/Crafts/Works.cs`, leurs prix dans `Market.cs`, leurs modèles dans `src/Art/CraftMeshes.cs`.
+`--essai --metiers` les exerce tous, et photographie objets et postes de travail avec `--images=dossier`.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -102,7 +128,7 @@ Il est détaillé et creusable autour du joueur. Au loin, un relief simplifié l
 Une sauvegarde ne contient que la graine, les trous creusés et les éléments récoltés.
 
 `GameEvents` annonce ce qui se passe (objet gagné, monstre vaincu, biome atteint).
-Les quêtes et les métiers pourront s'y brancher.
+Les quêtes pourront s'y brancher. `JobRaised` signale chaque niveau de métier.
 
 ## Licences
 

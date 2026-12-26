@@ -82,7 +82,7 @@ public sealed class QuestBook
         string road = far == home ? "ici même, au village" : $"à {far.Name}, {Gossip.Way(home.Position, far.Position)}, à {Gossip.Far(home.Position, far.Position)}";
         Element[] elements = [.. Elements.All.Where(e => _gen.Dungeons.Any(d => d.Element == e))];
         Vector3 lair = QuestSites.Spot(_gen, home, 150, 340, 901) ?? QuestSites.Spot(_gen, home, 90, 700, 902) ?? home.ToWorld(new Vector2(0, 70));
-        Goal den = new() { Placed = true, X = lair.X, Z = lair.Z, Guards = 5, Level = 4 };
+        Goal den = new() { Placed = true, X = lair.X, Z = lair.Z, Guards = 4, Level = 4 };
         return
         [
             new Quest
@@ -193,9 +193,9 @@ public sealed class QuestBook
         (1, t =>
         {
             if (t.Spot(4, 110, 300, true) is not { } p) return null;
-            return t.Make("lune", "L'herbe de lune", $"L'herbe de lune ne pousse que sur les hauteurs. J'en ai vu briller {t.Way(p)}, tout là-haut. Une seule tige suffit pour une année de fioles.",
+            return t.Make("cimes", "L'étoile des cimes", $"L'étoile des cimes est une fleur qui ne pousse que sur les hauteurs. J'en ai vu briller {t.Way(p)}, tout là-haut. Une seule tige suffit pour une année de fioles.",
                 "Elle luit encore ! Attends, je t'en prépare trois tout de suite.", 34, Pack(("fiole_ether", 3)),
-                t.At(p, GoalKind.Find, "herbe", "Cueille l'herbe de lune sur les hauteurs", "La tige est froide comme l'eau d'un puits. Elle luit au creux de ta main."));
+                t.At(p, GoalKind.Find, "herbe", "Cueille l'étoile des cimes sur les hauteurs", "La tige est froide comme l'eau d'un puits. Elle luit au creux de ta main."));
         }),
 
         (1, t =>
@@ -251,7 +251,7 @@ public sealed class QuestBook
 
         (2, t => Camp(t, 8, (p, who) => t.Make("borgne", "Le compte du Borgne", $"Le Borgne a brûlé ma ferme. Il commande aujourd'hui une grosse troupe, {t.Way(p)}. J'ai gardé les bottes de ma jeunesse, celles qui couraient plus vite que le vent. Elles seront à toi quand il ne fera plus peur à personne.",
             "C'est fini, alors. Je croyais que je rirais. Tiens, les bottes. Cours pour moi.", 75, Pack(("bottes_vent", 1)),
-            t.At(p, GoalKind.Chief, "Le Borgne", "Vaincs le Borgne", guards: 5) with { Level = t.Rank + 2 }))),
+            t.At(p, GoalKind.Chief, "Le Borgne", "Vaincs le Borgne", guards: 4) with { Level = t.Rank + 2 }))),
     ];
 
     private static Quest? Camp(Teller t, int salt, Func<Vector3, Person, Quest> tell) => t.Spot(salt, 110, 260) is { } p ? tell(p, t.Stranger(salt)) : null;

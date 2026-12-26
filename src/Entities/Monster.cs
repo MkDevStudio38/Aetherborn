@@ -191,7 +191,7 @@ public partial class Monster : CharacterBody3D
                 if (_stun > 0) break;
                 if (Def.Boss && _slam <= 0 && dist < 4.2f && height < 2.5f) { Prepare(Attack.Slam, 1.15f); SpellFx.Warning((Node3D)GetParent(), GlobalPosition, SlamRadius, 1.15f, _element); }
                 else if (Def.Boss && _volley <= 0 && dist > 4.5f && CanSee()) Prepare(Attack.Volley, 0.8f);
-                else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f)) Prepare(Attack.Swing, Def.Windup);
+                else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f) && MyTurn()) Prepare(Attack.Swing, Def.Windup);
                 break;
             case State.Windup:
                 if (_stun > 0) { _state = State.Chase; _timer = 0.3f; break; }
@@ -230,6 +230,9 @@ public partial class Monster : CharacterBody3D
         if (_body != null && face.LengthSquared() > 0.05f && !(_state == State.Windup && _attack == Attack.Slam))
             _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (Def.Boss ? 5 : 9))), 0);
     }
+
+    /// <summary>Dans un camp, deux frappent pendant que les autres guettent : on peut tenir seul contre une bande.</summary>
+    private bool MyTurn() => Leash <= 0 || Alive(GetTree()).Count(m => m != this && m.Leash > 0 && m._state is (State.Windup or State.Recover) && m.GlobalPosition.DistanceTo(_player.GlobalPosition) < 4) < 2;
 
     private float _windup = 1;
 

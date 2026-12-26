@@ -82,10 +82,12 @@ public partial class Village : Node3D
     }
 
     /// <summary>Fait venir les habitants, une fois la partie lancée.</summary>
-    public void Settle(Action<Villager, Village> spoken, int quality, bool night)
+    public void Settle(Action<Villager, Village> spoken, Action<Crafts.Bench> work, int quality, bool night)
     {
         _quality = quality;
         if (People.Count > 0) return;
+        foreach ((Crafts.Bench bench, string prompt, Vector3 at) in VillageArt.Benches(Site.Plan))
+            AddChild(new Interactable(prompt, () => work(bench)) { Position = at, Reach = 2.1f });
         Person[] who = Person.Of(Site, 3 + Walkers);
         int[] homes = [0, 2, 4, 6];
         for (int i = 0; i < who.Length; i++)

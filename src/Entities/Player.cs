@@ -54,6 +54,7 @@ public partial class Player : CharacterBody3D
         Slot = Math.Clamp(save.Slot, 0, Inventory.HotbarSize - 1);
         Health = save.Health;
         Hunger = save.Hunger;
+        SetupCrafts(save);
         SetupMagic(save);
         Position = save.Position is { Length: 3 } p ? new Vector3(p[0], p[1], p[2]) : world.Spawn + Vector3.Up * 0.3f;
         _startYaw = save.Yaw;
@@ -90,6 +91,7 @@ public partial class Player : CharacterBody3D
         Vector3 at = Shelter ?? Position;
         s.Position = [at.X, at.Y, at.Z];
         WriteMagic(s);
+        WriteCrafts(s);
         s.Yaw = Yaw;
         s.Health = Health;
         s.Hunger = Hunger;
@@ -176,6 +178,7 @@ public partial class Player : CharacterBody3D
         float dt = (float)delta;
         if (!_world.HasGround(Position)) return;            // le terrain sous nos pieds arrive
         Survive(dt);
+        PassBoons(dt);
         UpdateMagic(dt);
         Move(dt);
         UpdateSwing(dt);
@@ -353,13 +356,13 @@ public partial class Player : CharacterBody3D
             return;
         }
         bool right = kind == def.Needs || kind == def.Prefers;
-        p.Damage += kind != ToolKind.None && right ? (tier >= 2 ? 7.5f : 4f) : 1.8f;
+        p.Damage += kind != ToolKind.None && right ? (tier >= 3 ? 14f : tier >= 2 ? 7.5f : 4f) * Jobs.Vigour(p.Type) : 1.8f;
         Sfx.Play(def.Pickable ? "ramasser" : def.Needs == ToolKind.Pickaxe ? "pierre" : "bois");
         Effects.Burst(_world, at + (GlobalPosition - p.Position).Normalized() * def.Radius, def.ChipColor, def.Pickable ? 5 : 10);
         if (p.Damage < def.Health) return;
         Effects.Fell(_world, p, p.Position - GlobalPosition);
         _world.RemoveProp(p);
-        foreach (Drop d in def.Drops) Gain(d.Item, (int)GD.RandRange(d.Min, d.Max));
+        Reap(p.Type);
     }
 
     private void PickUp()
@@ -394,6 +397,7 @@ public partial class Player : CharacterBody3D
         }
         int amount = (int)MathF.Round(volume * 0.6f);
         if (amount > 0) Gain(stone ? "pierre" : "terre", amount);
+        if (amount > 0 && stone) Jobs.Practice(Crafts.Job.Miner, 1);
     }
 
     /// <summary>Point du terrain visé par le réticule, à portée de bras.</summary>
@@ -433,19 +437,12 @@ public partial class Player : CharacterBody3D
         if (left > 0) _events.OnMessage("Ton sac est plein.");
     }
 
-    public bool Craft(Recipe r)
-    {
-        if (!Bag.Craft(r)) return false;
-        Sfx.Play("fabriquer");
-        _events.OnItemCrafted(r.Result);
-        return true;
-    }
-
     public void Consume(int slot)
     {
         if (Dead || Bag.Slots[slot] is not { Def: { Consumable: true } def }) return;
         bool hungry = def.Food > 0 && Hunger <= 97, hurt = def.Heal > 0 && Health <= MaxHealth - 3, drained = def.Ether > 0 && Ether <= MaxEther - 3;
-        if (!hungry && !hurt && !drained) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        if (!hungry && !hurt && !drained && def.Boon == Crafts.Boon.None) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        Boons.Grant(def.Boon, def.Minutes);           // avant la vie rendue : la vigueur relève le maximum
         Hunger = MathF.Min(100, Hunger + def.Food);
         Health = MathF.Min(MaxHealth, Health + def.Heal);
         Ether = MathF.Min(MaxEther, Ether + def.Ether);
@@ -475,6 +472,7 @@ public partial class Player : CharacterBody3D
     public void Respawn()
     {
         Dead = false;
+        Boons.Clear();
         Health = MaxHealth;
         Ether = MaxEther;
         Hunger = MathF.Max(Hunger, 60);

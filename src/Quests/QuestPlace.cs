@@ -126,7 +126,7 @@ public partial class QuestPlace : Node3D
         beam.Position = Vector3.Up * 8.6f;
         spot.AddChild(beam);
         _things[goal] = spot;
-        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'herbe de lune", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", _ => "ramasser l'anneau" };
+        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'étoile des cimes", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", _ => "ramasser l'anneau" };
         Interactable touch = null!;
         touch = new Interactable(prompt, () =>
         {
@@ -156,7 +156,7 @@ public partial class QuestPlace : Node3D
         AddChild(_captive);
         _bonds = new Interactable($"délivrer {who.Name}", () =>
         {
-            if (Guards.Any()) { _events.OnMessage("Des gobelins tiennent encore le camp."); return; }
+            if (Guards.Any(m => m.GlobalPosition.DistanceTo(GlobalPosition) < 25)) { _events.OnMessage("Des gobelins tiennent encore le camp."); return; }
             _bonds!.Enabled = false;
             _way = ((home.Position - GlobalPosition) with { Y = 0 }).Normalized();
             _flee = 0;
