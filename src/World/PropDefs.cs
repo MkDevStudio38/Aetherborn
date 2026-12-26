@@ -135,6 +135,7 @@ public static class SurfaceProps
         float roll = Noise.Unit(ox, oz, seed + 3);
         if (gen.DungeonNear(x, z, large ? 11f : 6.5f) != null) return null;
         if (gen.VillageNear(x, z, Villages.VillageSites.Blend) is { } village && village.Plan.Clears(village.ToLocal(x, z), large)) return null;
+        if (gen.CastleNear(x, z, Castle.CastleSite.Blend + 6)?.Clears(x, z, large) == true) return null;
         GroundSample s = gen.Sample(x, z);
         if (s.Height < 0.25f) return null;
         Biome biome = gen.Classify(s, x, z);

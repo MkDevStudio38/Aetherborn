@@ -12,3 +12,4 @@ godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --metiers
 godot --headless --fixed-fps 60 -- --essai --coffres
 godot --headless --fixed-fps 60 -- --essai --quetes
+godot --headless --fixed-fps 60 -- --essai --chateau

@@ -58,8 +58,46 @@ public partial class Humanoid
         (_torso, _head, _armR, _foreR, _armL, _foreL, _legR, _shinR, _legL, _shinL) =
             (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
         _hips = _torso.Position.Y;
+        if (_look.Crown) Joint(_head, V(0, 0.185f, -0.004f), Diadem);
+        if (_look.Gown is { } gown)
+        {
+            Joint(_head, Vector3.Zero, k => LongHair(k, _look.Locks));
+            Joint(_torso, V(0, 0.02f, 0.01f), k => k.Use(Tex.Cloth).Taper(V(0, 0, 0), V(0, -0.30f, 0), 0.11f, 0.155f, 18, gown).Taper(V(0, -0.30f, 0), V(0, -0.88f, 0), 0.155f, 0.31f, 18, gown));
+        }
         if (_look.Cape is not { } cape) return;
         _cape = Joint(_torso, V(0, 0.5f, 0.09f), k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, cape));
+    }
+
+    /// <summary>De longues mèches, de la nuque au milieu du dos et par-dessus les épaules.</summary>
+    private static void LongHair(MeshKit k, Color hair)
+    {
+        k.Use(Tex.Plain);
+        for (int i = 0; i < 17; i++)
+        {
+            // D'une tempe à l'autre en passant par l'arrière.
+            float u = i / 8f - 1, a = u * 1.75f, side = Mathf.Sin(a), back = Mathf.Cos(a);
+            float length = 0.40f - 0.12f * Mathf.Abs(u) + (i * 7 % 5) * 0.012f;
+            Color tint = hair.Darkened(0.05f * (i * 5 % 4));
+            Vector3 top = V(side * 0.070f, 0.185f, back * 0.088f), ear = V(side * 0.090f, 0.06f, back * 0.112f + 0.004f);
+            Vector3 nape = V(side * 0.112f, -0.09f, back * 0.105f + 0.022f), tip = V(side * 0.125f, -0.09f - length, back * 0.075f + 0.065f);
+            k.Taper(top, ear, 0.016f, 0.024f, 6, tint).Taper(ear, nape, 0.024f, 0.027f, 6, tint).Taper(nape, tip, 0.027f, 0.006f, 6, tint);
+        }
+    }
+
+    private static void Diadem(MeshKit k)
+    {
+        var gold = new Color("e8c25a");
+        k.Use(Tex.Metal);
+        for (int i = 0; i < 22; i++)
+        {
+            float a = i * Mathf.Tau / 22, b = (i + 1) * Mathf.Tau / 22;
+            Vector3 P(float t) => V(Mathf.Sin(t) * 0.088f, -0.012f * Mathf.Cos(t), Mathf.Cos(t) * 0.106f);
+            k.Taper(P(a), P(b), 0.0075f, 0.0075f, 6, gold);
+            // Cinq pointes, la plus haute sur le front.
+            int from = System.Math.Abs(i - 11);
+            if (from <= 4 && from % 2 == 0) k.Taper(P(a), P(a) + V(0, 0.052f - from * 0.007f, 0), 0.0085f, 0.002f, 6, gold);
+        }
+        k.Use(Tex.Plain).Blob(V(0, 0.022f, -0.110f), V(0.009f, 0.012f, 0.007f), new Color("7fb4ff"), 0, 1);
     }
 
     private void Dress(string name)

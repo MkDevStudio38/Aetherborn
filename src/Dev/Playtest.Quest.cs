@@ -98,13 +98,14 @@ public partial class Playtest
             await Do(Q.Journal.Find(q.Id)!);
             await Conclude(q);
         }
-        foreach (Quest q in only >= 0 ? [] : Q.Book.Tale.Skip(1))
+        // La dernière étape se joue au château : --essai --chateau.
+        foreach (Quest q in only >= 0 ? [] : Q.Book.Tale.Skip(1).Where(q => q.EndPerson != Quest.Captive))
         {
             if (Q.Journal.Find(q.Id) == null) await Take(q);
             await Do(Q.Journal.Find(q.Id)!);
             await Conclude(q);
         }
-        if (only < 0) Check(Q.Journal.Finished($"histoire:{QuestBook.StorySteps}") && Q.Book.Side.All(q => Q.Journal.Finished(q.Id)), $"toutes les quêtes sont accomplies ({Q.Journal.FinishedCount})");
+        if (only < 0) Check(Q.Journal.Finished($"histoire:{QuestBook.StorySteps - 1}") && Q.Book.Side.All(q => Q.Journal.Finished(q.Id)), $"toutes les quêtes sont accomplies ({Q.Journal.FinishedCount})");
         await Press(Key.J);
         await Shot("q99_journal");
         await Press(Key.J);
@@ -138,12 +139,12 @@ public partial class Playtest
         Check(Q.Journal.Find(q.Id) != null, $"accepte « {q.Title} »");
     }
 
-    /// <summary>Aborde quelqu'un jusqu'à entendre cette quête. Un passant plus proche peut prendre la parole : on recommence.</summary>
+    /// <summary>Aborde quelqu'un jusqu'à entendre cette quête. Un passant plus proche peut prendre la parole : on recommence, d'un autre côté.</summary>
     private async Task Address(Villager who, string button, Quest q)
     {
         for (int i = 0; i < 12; i++)
         {
-            await Approach(who, 1.6f);
+            await Approach(who, 1.6f, i * 0.9f);
             if (P.Near?.Prompt.Contains(who.Who.Name) != true) { await Frames(40); continue; }
             await Press(Key.E);
             if (Shown().Contains(q.Title) && Buttons(button).Count > 0) return;

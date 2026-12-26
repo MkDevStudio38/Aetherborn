@@ -15,7 +15,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-PHOTOS = sys.argv[1]
+PHOTOS = sys.argv[1] if len(sys.argv) > 1 else ""
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "corps")
 rng = np.random.default_rng(5)
 
@@ -242,7 +242,7 @@ def rag():
     return v, n, np.array(uv), np.ones((len(v), 3)), f
 
 
-def write(parts):
+def write(parts, body="squelette"):
     views, accessors, meshes, nodes, data = [], [], [], [], b""
     for name, (v, n, uv, tint, f) in parts.items():
         ref = []
@@ -256,11 +256,11 @@ def write(parts):
             data += array.tobytes()
         meshes.append({"name": name, "primitives": [{"attributes": dict(zip(("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"), ref)), "indices": ref[4]}]})
         nodes.append({"name": name, "mesh": len(meshes) - 1})
-        print("squelette", name, len(v), "sommets,", len(f), "triangles")
-    js = json.dumps({"asset": {"version": "2.0", "generator": "tools/squelette.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
+        print(body, name, len(v), "sommets,", len(f), "triangles")
+    js = json.dumps({"asset": {"version": "2.0", "generator": f"tools/{body}.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
                      "nodes": nodes, "meshes": meshes, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}]}).encode()
     js += b" " * (-len(js) % 4)
-    with open(os.path.join(OUT, "squelette.glb"), "wb") as out:
+    with open(os.path.join(OUT, body + ".glb"), "wb") as out:
         out.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(data)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(data), 0x004E4942) + data)
 
 

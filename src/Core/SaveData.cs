@@ -43,6 +43,7 @@ public sealed class SaveData
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
     public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
     public Quests.QuestLog Quests { get; set; } = new();
+    public Castle.CastleState Castle { get; set; } = new();
 
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>
     public Dictionary<string, int> Jobs { get; set; } = [];

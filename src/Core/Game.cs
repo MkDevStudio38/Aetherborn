@@ -25,6 +25,7 @@ public partial class Game : Node
     public VillageKeeper? Villages { get; private set; }
     public Treasures.TreasureKeeper? Treasures { get; private set; }
     public QuestKeeper? Quests { get; private set; }
+    public Castle.CastleKeeper? Castle { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -101,8 +102,8 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; _menuCamera = null; _menu = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; _menuCamera = null; _menu = null;
         _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
@@ -124,6 +125,7 @@ public partial class Game : Node
         Magic.SpellFx.Lights = Settings.Quality > 0;
         if (Villages != null) Villages.Quality = Settings.Quality;
         if (Treasures != null) Treasures.Lights = Settings.Quality > 0;
+        if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
 
@@ -156,7 +158,11 @@ public partial class Game : Node
         Quests = new QuestKeeper { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(Quests);
         Quests.Setup(World, Player, Sky, events, save, Villages!, Cleared, _hud.Banner, _hud.Say, OpenTalk);
-        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests);
+        Quests.Concluded += Epilogue;
+        Castle = new Castle.CastleKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 };
+        AddChild(Castle);
+        Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say);
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -327,7 +333,37 @@ public partial class Game : Node
         if (Player != who || !who.Dead || _overlay != null) return;
         _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
         AddUi(_overlay);
-        _overlay.Display(Overlay.DeathScreen(who.Shelter != null, () => { who.Respawn(); Resume(); }, Leave));
+        _overlay.Display(Overlay.DeathScreen(who.Shelter == null ? null : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
+    }
+
+    /// <summary>La dernière étape de l'histoire vient d'être conclue : l'écran de fin s'affiche, puis la partie continue.</summary>
+    private async void Epilogue(Quest q)
+    {
+        if (q.Id != $"histoire:{QuestBook.StorySteps}") return;
+        Player who = Player!;
+        SaveData save = _save!;
+        Save();
+        await ToSignal(GetTree().CreateTimer(1.6, false), SceneTreeTimer.SignalName.Timeout);
+        if (Player != who || who.Dead || !Playing) return;
+        ClosePanels();
+        _overlay?.QueueFree();
+        _overlay = new Overlay(new Color(0.03f, 0.045f, 0.075f, 0.84f));
+        AddUi(_overlay);
+        GetTree().Paused = true;
+        SetMenuOpen(true);
+        Sfx.Play("voix", 0.7f);
+        VillageSite home = World!.Gen.Villages[0];
+        var played = TimeSpan.FromSeconds(save.PlaySeconds);
+        int slain = 0, cleared = 0;
+        foreach ((string key, int n) in save.Achievements) if (key.StartsWith("kill:")) slain += n;
+        foreach (DungeonState d in save.Dungeons.Values) if (d.Cleared) cleared++;
+        _overlay.Display(Overlay.EndingScreen(
+            $"La nouvelle court plus vite que vous. À {home.Name}, {Quests!.Book.Who(0, QuestBook.FirstWalker).Name} attend déjà sur la place, et pour une fois ne trouve rien à raconter. Aélis choisit d'y rester quelque temps : tu la croiseras près du puits. "
+            + "La Bête n'aura jamais eu de nom. L'île, elle, connaît maintenant le tien.",
+            [("de jeu", $"{(int)played.TotalHours} h {played.Minutes:00}"), ("jours passés", $"{(int)Sky!.Clock + 1}"), ("ennemis vaincus", $"{slain}"), ("donjons conquis", $"{cleared} sur {World.Gen.Dungeons.Length}"), ("quêtes accomplies", $"{Quests.Journal.FinishedCount}"), ("coffres ouverts", $"{save.Treasures.Count}")],
+            Resume, Leave));
+        Control screen = _overlay;
+        screen.CreateTween().TweenProperty(screen, "modulate:a", 1f, 1.2f).From(0f);
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -373,17 +409,18 @@ public partial class Game : Node
                 t.TweenCallback(Callable.From(veil.QueueFree));
             }
             Sky.Advance(0, eye0, 0);
-            Sky.Animate(eye0, (float)delta, Biome.Plains);
+            Sky.Animate(eye0, (float)delta, Biome.Plains, Castle?.Roofed == true);
             return;
         }
         if (Player == null) return;
         World.Day = Sky.Clock;
         World.Stream(Keeper!.Viewer, _loading != null ? 30 : 3);
         Villages!.Stream(Keeper.Viewer);
+        Castle!.Stream(Keeper.Viewer);
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
-        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome);
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true);
         if (_loading != null)
         {
             float ready = World.Readiness(Player.GlobalPosition);

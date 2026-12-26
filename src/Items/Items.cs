@@ -106,6 +106,7 @@ public static class Catalog
             new("lame_eau", "Lame de givre", "Ralentit ceux qu'elle touche.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 31, Element = Element.Water },
             new("lame_terre", "Masse de granit", "Lourde, et sans pitié pour les os.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 38, Element = Element.Earth },
             new("lame_air", "Rapière d'orage", "L'air crépite autour de la pointe.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 32, Element = Element.Air },
+            new("lame_aube", "Lame de l'aube", "Forgée au premier matin de l'île. Aucune ombre ne lui résiste.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 46, SpellPower = 20 },
             new("casque_fer", "Casque de fer", "Simple et solide.") { MaxStack = 1, Slot = EquipSlot.Head, Armor = 6 },
             new("plastron_fer", "Plastron de fer", "Il a déjà vu quelques gobelins.") { MaxStack = 1, Slot = EquipSlot.Chest, Armor = 12 },
             new("bottes_fer", "Bottes ferrées", "Lourdes, mais rassurantes.") { MaxStack = 1, Slot = EquipSlot.Feet, Armor = 4 },

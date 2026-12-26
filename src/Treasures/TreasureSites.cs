@@ -55,7 +55,7 @@ public static class TreasureSites
         for (int t = 0; t < 10; t++)
         {
             float x = (i + Noise.Unit(t, 1, seed)) * Cell, z = (j + Noise.Unit(t, 2, seed)) * Cell, h = gen.Height(x, z);
-            if (h < 1.2f || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.Entrance(x, z) > 0) continue;
+            if (h < 1.2f || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend) != null || gen.Entrance(x, z) > 0) continue;
             if (MathF.Abs(gen.Height(x + 2, z) - gen.Height(x - 2, z)) > 1.4f || MathF.Abs(gen.Height(x, z + 2) - gen.Height(x, z - 2)) > 1.4f) continue;
             bool camp = Noise.Unit(3, 4, seed) < 0.28f;
             float room = camp ? 4.2f : 1.3f;

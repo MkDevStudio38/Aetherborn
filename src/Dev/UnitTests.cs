@@ -39,6 +39,7 @@ public static class UnitTests
         Places();
         Trading();
         Errands();
+        Strongholds();
         Trades();
         Chests();
         Heroes();
@@ -476,6 +477,50 @@ public static class UnitTests
             foreach ((string item, float count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count * (Jobs.CanDouble(r) ? 1 + Jobs.BestDouble : 1), r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, (float)b.Count, b.Cost))))
                 if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
         return cost;
+    }
+
+    /// <summary>Le château : toujours là, à l'écart, au sec, entouré de sa douve.</summary>
+    private static void Strongholds()
+    {
+        int clash = 0, wet = 0, slow = 0, steep = 0;
+        float near = 9999, far = 0;
+        bool same = true;
+        foreach (int seed in new[] { 1, 2, 3, 77, 2615, 20260, 991234, 1234567, 2000000000, -5, 31337, 424242 })
+        {
+            var g = new WorldGen(seed);
+            Vector3 home = g.FindSpawn();
+            _ = g.Villages;
+            var clock = Stopwatch.StartNew();
+            Castle.CastleSite c = g.Castle;
+            slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
+            float d = new Vector2(c.Position.X - home.X, c.Position.Z - home.Z).Length();
+            (near, far) = (MathF.Min(near, d), MathF.Max(far, d));
+            same &= new WorldGen(seed).Castle == c;
+            if (g.VillageNear(c.Position.X, c.Position.Z, Castle.CastleSite.Blend + VillageSites.Blend) != null || g.DungeonNear(c.Position.X, c.Position.Z, Castle.CastleSite.Blend + DungeonSites.Blend) != null) clash++;
+            for (int i = 0; i < 64; i++)
+            {
+                float a = i * MathF.Tau / 64;
+                float H(float r) => g.Height(c.Position.X + MathF.Sin(a) * r, c.Position.Z + MathF.Cos(a) * r);
+                if (MathF.Abs(H(12) - c.Position.Y) > 0.01f || MathF.Abs(H(26) - c.Position.Y) > 0.01f || H(33) > c.Position.Y - 4.5f) clash++;
+                if (H(33) < 1) wet++;
+                if (g.Entrance(c.Position.X + MathF.Sin(a) * 40, c.Position.Z + MathF.Cos(a) * 40) > 0) clash++;
+            }
+            for (float r = Castle.CastleSite.Flat; r < Castle.CastleSite.Blend + 10; r += 2)
+            {
+                Vector3 p = c.ToWorld(0, r), q = c.ToWorld(0, r + 2);
+                if (MathF.Abs(g.Height(p.X, p.Z) - g.Height(q.X, q.Z)) > 2.4f) steep++;
+            }
+            GD.Print($"        graine {seed} : château à {d:0} m, {c.Biome}, altitude {c.Position.Y:0}");
+        }
+        Check(clash == 0 && wet == 0, $"le château a sa place, loin des villages et des donjons, douve au sec ({clash}, {wet})");
+        Check(steep == 0, $"la route du pont se monte à pied ({steep})");
+        Check(same && slow < 1500, $"la même graine redonne le même château (recherche en {slow} ms au plus)");
+        Check(near > 200, $"il se mérite : entre {near:0} et {far:0} m du départ");
+        var state = JsonSerializer.Deserialize<SaveData>("{\"Version\":1,\"Seed\":4}")!;
+        Check(state.Castle is { Open: false, Braziers.Count: 0 }, "une partie d'avant le château se recharge");
+        state.Castle.Braziers.Add(2);
+        state.Castle.Open = true;
+        Check(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(state))!.Castle is { Open: true, Slain: false } again && again.Count("brasiers") == 1 && again.Count("voile") == 1 && again.Count("princesse") == 0, "la sauvegarde retient où en est le château");
     }
 
     private static void Trades()

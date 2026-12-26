@@ -1,4 +1,5 @@
 using System;
+using Aetherborn.Castle;
 using Aetherborn.Dungeons;
 using Aetherborn.Villages;
 using Godot;
@@ -33,6 +34,7 @@ public sealed class WorldGen
         _dz = Noise.Unit(2, 0, seed) * 4000f;
         _dungeons = new Lazy<DungeonSite[]>(() => DungeonSites.Find(this));
         _villages = new Lazy<VillageSite[]>(() => VillageSites.Find(this));
+        _castle = new Lazy<CastleSite>(() => CastleSite.Find(this));
     }
 
     private readonly Lazy<VillageSite[]> _villages;
@@ -50,6 +52,18 @@ public sealed class WorldGen
         return null;
     }
 
+    private readonly Lazy<CastleSite> _castle;
+    /// <summary>Le château, choisi en dernier : il laisse villages et donjons où ils sont.</summary>
+    public CastleSite Castle => _castle.Value;
+
+    /// <summary>Le château, si son centre est à moins de cette distance.</summary>
+    public CastleSite? CastleNear(float x, float z, float radius)
+    {
+        CastleSite c = Castle;
+        float dx = c.Position.X - x, dz = c.Position.Z - z;
+        return dx * dx + dz * dz < radius * radius ? c : null;
+    }
+
     private readonly Lazy<DungeonSite[]> _dungeons;
     /// <summary>Entrées des donjons, de la plus proche du départ à la plus lointaine.</summary>
     public DungeonSite[] Dungeons => _dungeons.Value;
@@ -65,7 +79,7 @@ public sealed class WorldGen
         return null;
     }
 
-    /// <summary>Relief final : celui de la nature, aplani devant les donjons et sous les villages.</summary>
+    /// <summary>Relief final : celui de la nature, aplani devant les donjons, sous les villages et sous le château.</summary>
     public GroundSample Sample(float x, float z)
     {
         GroundSample s = Natural(x, z);
@@ -74,6 +88,7 @@ public sealed class WorldGen
             float far = new Vector2(x - village.Position.X, z - village.Position.Z).Length();
             return s with { Height = Mathf.Lerp(village.Position.Y, s.Height, Noise.SmoothStep(VillageSites.Flat, VillageSites.Blend, far)) };
         }
+        if (CastleNear(x, z, CastleSite.Blend) is { } castle) return s with { Height = castle.Shape(s.Height, castle.Far(x, z)) };
         if (DungeonNear(x, z, DungeonSites.Blend) is not { } site) return s;
         float d = new Vector2(x - site.Position.X, z - site.Position.Z).Length();
         return s with { Height = Mathf.Lerp(site.Position.Y, s.Height, Noise.SmoothStep(DungeonSites.Flat, DungeonSites.Blend, d)) };
@@ -156,11 +171,13 @@ public sealed class WorldGen
     /// <summary>Endroits où les galeries percent la surface, avant l'aménagement des villages.</summary>
     public float NaturalEntrance(float x, float z) => Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
 
-    /// <summary>Ouverture des grottes à la surface : aucune ne débouche dans un village.</summary>
+    /// <summary>Ouverture des grottes à la surface : aucune ne débouche dans un village ni au château.</summary>
     public float Entrance(float x, float z)
     {
         float open = NaturalEntrance(x, z);
-        if (open <= 0 || VillageNear(x, z, VillageSites.Blend) is not { } v) return open;
+        if (open <= 0) return open;
+        if (CastleNear(x, z, CastleSite.Blend) is { } castle) return open * Noise.SmoothStep(CastleSite.Refuge, CastleSite.Blend, castle.Far(x, z));
+        if (VillageNear(x, z, VillageSites.Blend) is not { } v) return open;
         return open * Noise.SmoothStep(VillageSites.Flat + 8, VillageSites.Blend, new Vector2(x - v.Position.X, z - v.Position.Z).Length());
     }
 
@@ -213,6 +230,13 @@ public sealed class WorldGen
                 Color track = b switch { Biome.Desert => new Color("9a7c56"), Biome.Tundra => Dirt.Lerp(Snow, 0.35f), _ => Dirt.Lightened(0.12f) };
                 c = c.Lerp(track, worn * 0.9f);
                 if (matter == Grass || b is Biome.Tundra or Biome.Desert) matter = Mix(matter, Soil, worn);
+            }
+            // Cour du château et route du pont : terre cendreuse et pierraille.
+            else if (CastleNear(x, z, CastleSite.Blend + 6) is { } castle && castle.Worn(x, z) is > 0.02f and var trod)
+            {
+                bool yard = castle.Far(x, z) < CastleSite.MoatTo + 1;
+                c = c.Lerp(yard ? Stone.Lerp(Dirt, 0.3f).Darkened(0.12f) : Dirt.Lightened(0.05f), trod * 0.9f);
+                matter = Mix(matter, yard ? 0x8080u << 8 : Soil, trod);
             }
         }
         float grain = Noise.Unit(Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f + y * 31f), Seed) - 0.5f;

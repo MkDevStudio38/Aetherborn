@@ -113,6 +113,13 @@ public static class ItemMeshes
                  .Taper(V(0, 0.14f, 0), V(0, rapier ? 0.95f : 0.85f, 0), rapier ? 0.045f : 0.095f, rapier ? 0.028f : 0.075f, 4, steel, 0, 0.28f).Taper(V(0, rapier ? 0.95f : 0.85f, 0), V(0, rapier ? 1.22f : 1.08f, 0), rapier ? 0.028f : 0.075f, 0, 4, glow, 0, 0.28f)
                  .Use(Tex.Plain).Taper(V(0, 0.18f, 0), V(0, 0.84f, 0), 0.03f, 0.016f, 4, glow.Lightened(0.35f), 0, 1.15f);
                 break;
+            case "lame_aube":
+                Color dawn = new("ffe6a8"), rose = new("ff9f7a");
+                k.Use(Tex.Leather).Taper(V(0, -0.16f, 0), V(0, 0.12f, 0), 0.03f, 0.03f, 9, new Color("f0e6d6")).Use(Tex.Metal).Blob(V(0, -0.2f, 0), Vector3.One * 0.055f, Gold, 0)
+                 .Taper(V(0, 0.14f, 0), V(0.24f, 0.26f, 0), 0.04f, 0.012f, 8, Gold).Taper(V(0, 0.14f, 0), V(-0.24f, 0.26f, 0), 0.04f, 0.012f, 8, Gold)
+                 .Taper(V(0, 0.14f, 0), V(0, 0.95f, 0), 0.085f, 0.06f, 4, new Color("f4f1ea"), 0, 0.26f).Taper(V(0, 0.95f, 0), V(0, 1.2f, 0), 0.06f, 0, 4, dawn, 0, 0.26f)
+                 .Use(Tex.Plain).Taper(V(0, 0.18f, 0), V(0, 0.98f, 0), 0.026f, 0.010f, 4, rose, 0, 1.15f, dawn).Blob(V(0, 0.15f, 0.03f), V(0.04f, 0.04f, 0.03f), rose, 0, 1).Blob(V(0, 0.15f, -0.03f), V(0.04f, 0.04f, 0.03f), rose, 0, 1);
+                break;
             case "lame_terre":
                 k.Use(Tex.Wood).Taper(V(0, -0.25f, 0), V(0, 0.7f, 0), 0.036f, 0.04f, 10, new Color("8a6446")).Use(Tex.Rock).Blob(V(0, 0.84f, 0), V(0.27f, 0.23f, 0.2f), new Color("6f6a62"), 0.16f, 3, 10)
                  .Use(Tex.Metal).Taper(V(0, 0.62f, 0), V(0, 0.72f, 0), 0.07f, 0.09f, 12, Gold).Use(Tex.Plain).Facets();
