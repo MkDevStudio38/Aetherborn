@@ -42,12 +42,7 @@ public partial class Villager : Node3D
 
     public override void _Ready()
     {
-        Color skin = new Color("ffffff").Lerp(new Color("c89878"), who(3) * who(4) * 1.1f);
-        AddChild(_body = new Humanoid(new Look(skin, Cloths[(int)(who(1) * 7.99f)], Colors.White, Colors.White, Hairs[(int)(who(2) * 5.99f)])
-        {
-            Folk = Who.Woman ? "villageoise" : "villageois", Hairdo = 1 + (int)(who(5) * 1.99f),
-            Apron = Trade switch { Merchant.Smith => new Color("6a4630"), Merchant.Herbalist => new Color("a8b094"), Merchant.General => new Color("b89a6a"), _ => who(6) < 0.35f ? new Color("a89878") : null },
-        }) { Scale = Vector3.One * (0.96f + who(7) * 0.09f) });
+        AddChild(_body = Dress(Who, Trade));
         AddChild(_solid = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 });
         _solid.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = 1.7f }, Position = Vector3.Up * 0.85f });
         AddChild(_talk = new Interactable(Trade == null ? $"parler à {Who.Name}" : $"commercer avec {Title}", () => { _patience = 8; Spoken?.Invoke(this); }) { Reach = Trade == null ? 2.3f : 3.1f });
@@ -59,6 +54,34 @@ public partial class Villager : Node3D
 
         float who(int k) => Who.Roll(k);
     }
+
+    /// <summary>Corps et habits d'une personne, toujours les mêmes.</summary>
+    public static Humanoid Dress(Person p, Merchant? trade = null)
+    {
+        Color skin = new Color("ffffff").Lerp(new Color("c89878"), p.Roll(3) * p.Roll(4) * 1.1f);
+        return new Humanoid(new Look(skin, Cloths[(int)(p.Roll(1) * 7.99f)], Colors.White, Colors.White, Hairs[(int)(p.Roll(2) * 5.99f)])
+        {
+            Folk = p.Woman ? "villageoise" : "villageois", Hairdo = 1 + (int)(p.Roll(5) * 1.99f),
+            Apron = trade switch { Merchant.Smith => new Color("6a4630"), Merchant.Herbalist => new Color("a8b094"), Merchant.General => new Color("b89a6a"), _ => p.Roll(6) < 0.35f ? new Color("a89878") : null },
+        }) { Scale = Vector3.One * (0.96f + p.Roll(7) * 0.09f) };
+    }
+
+    private Label3D? _mark;
+
+    /// <summary>Signe au-dessus de la tête : « ! » pour une quête à proposer, « ? » pour une quête à conclure, vide pour rien.</summary>
+    public string Mark
+    {
+        get => _mark?.Text ?? "";
+        set
+        {
+            if (value == Mark) return;
+            if (_mark == null) AddChild(_mark = new Label3D { Position = Vector3.Up * 2.2f, FontSize = 96, PixelSize = 0.0052f, OutlineSize = 18, Modulate = UI.UiKit.Gold, OutlineModulate = new Color(0.08f, 0.06f, 0.02f, 0.9f), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, Font = UI.UiKit.Bold, VisibilityRangeEnd = 60 });
+            _mark.Text = value;
+        }
+    }
+
+    /// <summary>Le héros a affaire à lui : il l'attend dehors, même la nuit.</summary>
+    public bool Waiting { get; set; }
 
     public void Fade(float distance, float detail) => _body.Fade(distance, detail);
 
@@ -90,7 +113,7 @@ public partial class Villager : Node3D
         _patience = close ? _patience - dt : 6;
         bool greeting = close && (Trade != null || _patience > 0);
         float speed = 0;
-        if (Trade == null && !greeting) speed = Stroll(dt, night);
+        if (Trade == null && !greeting) speed = Stroll(dt, night && !Waiting);
         if (Trade == Merchant.Smith) Hammer(dt, greeting, dist);
         if (greeting) Turn(MathF.Atan2(-to.X, -to.Z), dt); else if (Trade != null) Turn(_yaw, dt);
         _body.Swing = _swing;

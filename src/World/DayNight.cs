@@ -71,7 +71,8 @@ public partial class DayNight : Node3D
     public void ShowDome(bool on) { _dome.Visible = on && _indoor == null; _ambience.Visible = on; }
 
     /// <summary>Feuilles, insectes, neige et oiseaux autour du héros.</summary>
-    public void Animate(Vector3 hero, float dt, Biome biome) => _ambience.Update(hero, dt, biome, IsNight, Underground, _daylight);
+    /// <param name="roofed">Sous un toit bâti : rien ne tombe du ciel.</param>
+    public void Animate(Vector3 hero, float dt, Biome biome, bool roofed = false) => _ambience.Update(hero, roofed ? dt * 4 : dt, biome, IsNight, roofed ? 1 : Underground, _daylight);
 
     public float Hour => (float)(Clock % 1.0 * 24.0);
     public bool IsNight => Hour is < 5.5f or > 19.5f;

@@ -5,6 +5,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Quests;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -21,10 +22,14 @@ public partial class Hud : Control
     private readonly SlotView[] _slots = new SlotView[Inventory.HotbarSize];
     private ProgressBar _health = null!, _hunger = null!, _stamina = null!, _ether = null!, _foe = null!;
     private Control _etherBox = null!, _foeBox = null!;
-    private Label _foeName = null!, _points = null!;
+    private Label _foeName = null!, _points = null!, _boons = null!;
     private SpellView _spell = null!;
     private DungeonKeeper _keeper = null!;
     private VillageKeeper _villages = null!;
+    private QuestKeeper _quests = null!;
+    private Castle.CastleKeeper _castle = null!;
+    private Label _questHead = null!, _quest = null!;
+    private double _questTimer;
     private PanelContainer _speech = null!;
     private Label _speaker = null!, _words = null!;
     private Tween? _speechTween;
@@ -35,11 +40,12 @@ public partial class Hud : Control
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
-    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages)
+    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle)
     {
+        _castle = castle;
         (_player, _world, _sky, _objectives) = (player, world, sky, objectives);
         _scaler = scaler;
-        (_keeper, _villages) = (keeper, villages);
+        (_keeper, _villages, _quests) = (keeper, villages, quests);
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
@@ -99,11 +105,11 @@ public partial class Hud : Control
         _foe.AddThemeStyleboxOverride("background", UiKit.Box(new Color(UiKit.Ink, 0.78f), UiKit.Line, 0, 3));
         _foe.AddThemeStyleboxOverride("fill", UiKit.Box(UiKit.Red, null, 0, 3));
         _foeBox = foe.With(_foeName, _foe);
-        Place(_foeBox, 0.5f, 0, new Vector2(0, 62), GrowDirection.Both);
+        Place(_foeBox, 0.5f, 0, new Vector2(0, 100), GrowDirection.Both);
         var left = UiKit.Column(2);
         left.MouseFilter = MouseFilterEnum.Ignore;
         left.Position = new Vector2(22, 16);
-        left.With(_place = UiKit.Overlay("", 16, UiKit.Muted), UiKit.Overlay("Objectif", 14, UiKit.Gold), _objective = UiKit.Overlay("", 19), _points = UiKit.Overlay("", 16, UiKit.Gold), _stats = UiKit.Overlay("", 14, UiKit.Muted));
+        left.With(_place = UiKit.Overlay("", 16, UiKit.Muted), UiKit.Overlay("Objectif", 14, UiKit.Gold), _objective = UiKit.Overlay("", 19), _questHead = UiKit.Overlay("", 14, UiKit.Gold), _quest = UiKit.Overlay("", 19), _points = UiKit.Overlay("", 16, UiKit.Gold), _boons = UiKit.Overlay("", 16, UiKit.Green.Lightened(0.35f)), _stats = UiKit.Overlay("", 14, UiKit.Muted));
         _stats.Visible = false;
         AddChild(left);
         _toasts = UiKit.Column(4);
@@ -220,10 +226,15 @@ public partial class Hud : Control
         int points = _player.Skills.Points;
         _points.Visible = points > 0;
         if (points > 0) _points.Text = $"{points} point{(points > 1 ? "s" : "")} de compétence à dépenser [{Controls.Label(Controls.Skills)}]";
+        string boons = string.Join("\n", _player.Boons.Active.Select(b => $"{Crafts.Boons.Name(b.Boon)}  {(int)b.Left / 60}:{(int)b.Left % 60:00}"));
+        _boons.Visible = boons != "";
+        if (_boons.Text != boons) _boons.Text = boons;
         Monster? boss = _keeper.Inside?.Guardian;
         if (boss != null && (!IsInstanceValid(boss) || boss.Dead || !boss.Angry)) boss = null;
+        string foeName = _keeper.Inside?.GuardianName ?? "";
+        if (boss == null && (_castle.Foe ?? _quests.Foe) is { } chief) (boss, foeName) = chief;
         _foeBox.Visible = boss != null;
-        if (boss != null) { _foeName.Text = _keeper.Inside!.GuardianName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
+        if (boss != null) { _foeName.Text = foeName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
         // Sans la boussole des donjons, la bande ne montre que les directions et le point de départ.
         DungeonSite? guide = _player.HasCompass ? _keeper.Guide : null;
         _health.Value = _player.Health;
@@ -231,11 +242,24 @@ public partial class Hud : Control
         _stamina.Value = _player.Stamina;
         _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
         if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
+        (Vector3 To, string Label)? errand = _quests.Guide;
+        // Deux repères au même endroit se gêneraient : celui de la quête l'emporte.
+        bool Shared(Vector3 at) => errand is { } e && new Vector2(e.To.X - at.X, e.To.Z - at.Z).Length() < 30;
+        if (guide != null && Shared(guide.Position)) guide = null;
+        if ((_questTimer -= delta) <= 0)
+        {
+            _questTimer = 0.25;
+            (string title, string lines) = _quests.Tracker();
+            (_questHead.Text, _quest.Text) = (title == "" ? "" : $"Quête : {title}", lines);
+            _questHead.Visible = _quest.Visible = title != "";
+        }
+        _compass.Quest(errand?.To - _player.GlobalPosition, errand is { } way ? $"{way.Label}, {new Vector2(way.To.X - _player.GlobalPosition.X, way.To.Z - _player.GlobalPosition.Z).Length():0} m" : "");
         VillageSite? village = _villages.Current == null ? _villages.Guide(_player.GlobalPosition) : null;
+        if (village != null && Shared(village.Position)) village = null;
         _compass.Village(village == null ? null : village.Position - _player.GlobalPosition, village == null ? "" : $"{(_villages.State(village).Found ? village.Name : "Village")}, {village.Position.DistanceTo(_player.GlobalPosition):0} m");
         _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
-        _place.Text = $"{_keeper.Inside?.Site.Name ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
+        _place.Text = $"{_keeper.Inside?.Site.Name ?? (_castle.Within ? Castle.CastleSite.Name : null) ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
         if (_stats.Visible)
         {
@@ -274,7 +298,18 @@ public partial class Compass : Control
     private Color _doorTint;
     private string _doorLabel = "";
 
-    private Vector3? _toVillage;
+    private Vector3? _toVillage, _toQuest;
+    private string _questLabel = "";
+    private static readonly Color QuestTint = new("7fe0d0");
+
+    /// <summary>Direction de la quête suivie, ou null pour ne rien montrer.</summary>
+    public void Quest(Vector3? to, string label)
+    {
+        if (label == _questLabel) return;
+        (_toQuest, _questLabel) = (to, label);
+        QueueRedraw();
+    }
+
     private string _villageLabel = "";
 
     /// <summary>Direction du village le plus proche, ou null pour ne rien montrer.</summary>
@@ -316,6 +351,24 @@ public partial class Compass : Control
                 DrawStringOutline(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, 5, new Color(0, 0, 0, 0.7f * a));
                 DrawString(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, new Color(UiKit.Text, a));
             });
+        // La quête suivie : une goutte claire, sinon une flèche du côté où se tourner. Son nom passe avant les autres.
+        float row = 70;
+        if (_toQuest is { } quest)
+        {
+            float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(quest.X, -quest.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
+            Vector2[] pin = MathF.Abs(d) < Span ? [new(x, 52), new(x - 6, 42), new(x - 7, 37), new(x - 4, 32), new(x, 30), new(x + 4, 32), new(x + 7, 37), new(x + 6, 42)] : [new(x + side * 40, 41), new(x + side * 26, 32), new(x + side * 26, 50)];
+            DrawColoredPolygon(pin, QuestTint);
+            DrawPolyline([.. pin, pin[0]], new Color(0, 0, 0, 0.65f), 1.5f, true);
+            if (MathF.Abs(d) < Span) DrawCircle(new Vector2(x, 38), 2.6f, new Color(0.05f, 0.12f, 0.12f));
+            Caption(Math.Clamp(x, -Half + 60, Half - 60), _questLabel, QuestTint.Lightened(0.3f));
+        }
+        void Caption(float x, string text, Color color)
+        {
+            var at = new Vector2(x - 170, row);
+            row += 18;
+            DrawStringOutline(UiKit.Bold, at, text, HorizontalAlignment.Center, 340, 15, 5, new Color(0, 0, 0, 0.75f));
+            DrawString(UiKit.Bold, at, text, HorizontalAlignment.Center, 340, 15, color);
+        }
         // Une petite arche, à la couleur de l'élément, mène au donjon. Hors du champ, une flèche dit de quel côté se tourner.
         if (_toDoor is { } door)
         {
@@ -333,9 +386,7 @@ public partial class Compass : Control
                 DrawPolyline([.. arrow, arrow[0]], new Color(0, 0, 0, 0.6f), 1.5f, true);
             }
             // Le nom et la distance suivent le repère, sans sortir de la bande.
-            var at = new Vector2(Math.Clamp(x, -Half + 60, Half - 60) - 130, 70);
-            DrawStringOutline(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, 5, new Color(0, 0, 0, 0.75f));
-            DrawString(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, _doorTint.Lightened(0.45f));
+            Caption(Math.Clamp(x, -Half + 60, Half - 60), _doorLabel, _doorTint.Lightened(0.45f));
         }
         // Une petite maison mène au village. Son nom ne s'affiche que si l'on regarde vers lui, pour ne pas charger la bande.
         if (_toVillage is { } house)
@@ -345,9 +396,7 @@ public partial class Compass : Control
                 DrawColoredPolygon(shape, new Color(UiKit.Text, a));
                 DrawPolyline([.. shape, shape[0]], new Color(0, 0, 0, 0.6f * a), 1.5f, true);
                 if (MathF.Abs(x) > 45) return;
-                var at = new Vector2(x - 130, _toDoor == null ? 70 : 88);
-                DrawStringOutline(UiKit.Bold, at, _villageLabel, HorizontalAlignment.Center, 260, 15, 5, new Color(0, 0, 0, 0.75f));
-                DrawString(UiKit.Bold, at, _villageLabel, HorizontalAlignment.Center, 260, 15, UiKit.Text);
+                Caption(x, _villageLabel, UiKit.Text);
             });
         if (new Vector2(_toSpawn.X, _toSpawn.Z).Length() > 12)
             Mark(Mathf.RadToDeg(MathF.Atan2(_toSpawn.X, -_toSpawn.Z)), (x, a) => DrawColoredPolygon([new(x, 33), new(x + 6, 40), new(x, 47), new(x - 6, 40)], new Color(UiKit.Gold, a)));

@@ -83,9 +83,10 @@ public partial class World : Node3D
         Spawn = Gen.FindSpawn();
         if (save != null)
         {
-            // Une partie commencée avant les villages peut avoir un trou là où se dresse maintenant une maison.
+            // Une partie commencée avant les villages ou le château peut avoir un trou là où ils se dressent maintenant.
             foreach (float[] d in save.Digs)
-                if (Gen.VillageNear(d[0], d[2], Villages.VillageSites.Refuge) is not { } v || v.Position.Y - d[1] > 12) Remember(new Dig(d[0], d[1], d[2], d[3]));
+                if (Gen.VillageNear(d[0], d[2], Villages.VillageSites.Refuge) is not { } v || v.Position.Y - d[1] > 12)
+                    if (Gen.CastleNear(d[0], d[2], Castle.CastleSite.Refuge) is not { } c || c.Position.Y - d[1] > 18) Remember(new Dig(d[0], d[1], d[2], d[3]));
             foreach ((string key, double day) in save.Removed) _removed[PropKey.Parse(key)] = day;
         }
         _mask = Image.CreateEmpty(MaskHalf * 2, MaskHalf * 2, false, Image.Format.R8);
@@ -622,6 +623,7 @@ public partial class World : Node3D
         if (!_columns.TryGetValue(Cell(center, VoxelColumn.Size), out Column? home) || home == null) return DigResult.NotLoaded;
         if (Indoors(center) || (Gen.DungeonNear(center.X, center.Z, 9f + radius) != null && DepthBelowSurface(center) < 12f)) return DigResult.Protected;
         if (Gen.VillageNear(center.X, center.Z, Villages.VillageSites.Refuge + radius) != null && DepthBelowSurface(center) < 12f) return DigResult.Village;
+        if (Gen.CastleNear(center.X, center.Z, Castle.CastleSite.Refuge + radius) is { } castle && castle.Position.Y - center.Y < 18f) return DigResult.Protected;
         if (center.Y - radius * 0.5f < WorldGen.BedrockY) return DigResult.Bedrock;
         // Pas de creusage au bord de l'eau : l'eau ne coule pas, une brèche ferait un trou absurde.
         for (int i = 0; i < 4; i++)

@@ -34,6 +34,11 @@ public partial class VillageKeeper : Node3D
     private float _lit = -1;
 
     public int Quality { get; set; }
+    /// <summary>Consulté avant de bavarder avec un promeneur ; vrai si la conversation est prise en charge (quêtes).</summary>
+    public Func<Villager, Village, bool>? Errand { get; set; }
+    public IEnumerable<Village> Raised => _shown.Values.OfType<Village>();
+    /// <summary>Le héros veut se servir d'un poste de travail.</summary>
+    public Action<Crafts.Bench> Work { get; set; } = _ => { };
 
     /// <summary>Le village où se trouve le héros, s'il y est.</summary>
     public Village? Current => _inside < 0 ? null : _shown.GetValueOrDefault(_inside);
@@ -103,7 +108,7 @@ public partial class VillageKeeper : Node3D
         {
             if (v == null) continue;
             float far = new Vector2(hero.X - v.GlobalPosition.X, hero.Z - v.GlobalPosition.Z).Length();
-            if (far < 100 && !World.World.Indoors(hero)) v.Settle(Speak, Quality, _sky.IsNight);
+            if (far < 100 && !World.World.Indoors(hero)) v.Settle(Speak, b => Work(b), Quality, _sky.IsNight);
             if (far < VillageSites.Refuge && MathF.Abs(hero.Y - v.GlobalPosition.Y) < 12) inside = index;
             if (!World.World.Indoors(hero)) v.Live((float)delta, hero, _sky.IsNight);
         }
@@ -126,6 +131,7 @@ public partial class VillageKeeper : Node3D
             _trade(stall, who);
             return;
         }
+        if (Errand?.Invoke(who, where) == true) return;
         _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++));
         Sfx.Play("clic", 0.5f);
     }

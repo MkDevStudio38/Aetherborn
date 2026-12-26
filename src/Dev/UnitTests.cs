@@ -5,10 +5,12 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using Aetherborn.Core;
+using Aetherborn.Crafts;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Quests;
 using Aetherborn.Treasures;
 using Aetherborn.Villages;
 using Aetherborn.World;
@@ -36,6 +38,9 @@ public static class UnitTests
         Dungeons();
         Places();
         Trading();
+        Errands();
+        Strongholds();
+        Trades();
         Chests();
         Heroes();
         Fluidity();
@@ -153,11 +158,11 @@ public static class UnitTests
         Check(full.Add("hache", 40) == 8, "un sac plein refuse le surplus");
         // Une partie de la 0.4.1 arrêtée après son premier donjon retombe sur la bonne étape malgré celle ajoutée pour la boussole.
         var events = new GameEvents();
-        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
-        Check(old.Index == 14 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
-        var fresh = new Objectives(events, 12, []);
+        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["item:fer"] = 5, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
+        Check(old.Index == 15 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
+        var fresh = new Objectives(events, 13, []);
         events.OnItemGained("boussole", 1);
-        Check(fresh.Index == 13, "objectifs : une boussole achetée compte comme fabriquée");
+        Check(fresh.Index == 14, "objectifs : une boussole achetée compte comme fabriquée");
         Check(Catalog.Recipes.All(r => Catalog.Items.ContainsKey(r.Result) && r.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "toutes les recettes utilisent des objets connus");
         Check(Enum.GetValues<PropType>().All(t => PropDefs.Of(t).Drops.All(d => Catalog.Items.ContainsKey(d.Item))), "tout ce qui se récolte donne des objets connus");
     }
@@ -298,11 +303,7 @@ public static class UnitTests
         Check(Market.All.All(w => Catalog.Items.ContainsKey(w.Item) && w.Lot <= Catalog.Items[w.Item].MaxStack)
             && Market.Barters.Values.SelectMany(b => b).All(b => Catalog.Items.ContainsKey(b.Result) && b.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "le commerce ne porte que sur des objets connus");
 
-        // Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.
-        var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
-        for (int round = 0; round < 8; round++)
-            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
-                if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
+        var cost = Costs();
         string[] leaks = [.. from w in Market.All from m in kinds where Market.Wants(m, w.Item) && Market.Offer(m, w) >= cost[w.Item] * w.Lot select $"{w.Item} chez {m} ({cost[w.Item] * w.Lot:0.0} contre {Market.Offer(m, w)})"];
         Check(leaks.Length == 0, "acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or " + string.Join(", ", leaks));
 
@@ -393,6 +394,180 @@ public static class UnitTests
         Check(blocked == 0, $"les coffres des villages sont accessibles et tous les butins sont valables ({blocked})");
         Check(same && unique, "la même graine redonne les mêmes coffres, chacun avec sa clé");
         Check(slowest < 60, $"une case se calcule vite (au pire {slowest:0} ms)");
+    }
+
+    private static void Errands()
+    {
+        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0;
+        bool same = true, told = true;
+        foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
+        {
+            var g = new WorldGen(seed);
+            _ = g.Villages; _ = g.Dungeons;
+            var clock = Stopwatch.StartNew();
+            var book = new QuestBook(g);
+            slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
+            Quest[] all = [.. book.Tale, .. book.Side];
+            fewest = Math.Min(fewest, book.Side.Count());
+            same &= JsonSerializer.Serialize(all) == JsonSerializer.Serialize((Quest[])[.. new QuestBook(g).Tale, .. new QuestBook(g).Side]);
+            told &= book.Tale.Count == QuestBook.StorySteps && all.Select(q => q.Id).Distinct().Count() == all.Length && all.Select(q => q.Title).Distinct().Count() == all.Length;
+            foreach (Quest q in all.Concat(g.Villages.SelectMany(v => Enumerable.Range(0, 4).SelectMany(d => book.Notices(v.Index, d)))))
+            {
+                if (q.Goals.Count == 0 || q.Items.Any(i => !Catalog.Items.ContainsKey(i.Id) || i.Count > Catalog.Items[i.Id].MaxStack) || q.Goals.Any(o => o.Kind == GoalKind.Bring && !Catalog.Items.ContainsKey(o.Target) || o.Kind == GoalKind.Talk && (o.Village >= g.Villages.Length || o.Person < 3)) || q.EndVillage >= g.Villages.Length) lost++;
+                foreach (Goal o in q.Goals.Where(o => o.Placed && o.Kind != GoalKind.Clear))
+                {
+                    if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0) bad++;
+                    far = Math.Max(far, (int)new Vector2(o.X - g.Villages[q.Village].Position.X, o.Z - g.Villages[q.Village].Position.Z).Length());
+                }
+            }
+            GD.Print($"        graine {seed} : {book.Side.Count()} quêtes d'habitants en {clock.ElapsedMilliseconds} ms");
+        }
+        Check(fewest >= 9 && told, $"chaque île a son histoire et ses quêtes, toutes différentes (minimum {fewest})");
+        Check(lost == 0, $"buts et récompenses existent ({lost})");
+        Check(bad == 0, $"les lieux de quête sont au sec, loin des villages et des donjons ({bad}, au plus à {far} m)");
+        Check(same, "la même graine redonne les mêmes quêtes");
+
+        // Les annonces reviennent chaque jour : acheter la marchandise ne doit jamais rapporter.
+        var cost = Costs();
+        string[] leaks = [.. QuestBook.Fees.Where(f => f.Gold >= cost[f.Item] * f.Count).Select(f => $"{f.Item} ({cost[f.Item] * f.Count:0.0} contre {f.Gold})")];
+        Check(leaks.Length == 0, "remplir une annonce en achetant la marchandise ne rapporte jamais d'or " + string.Join(", ", leaks));
+        string[] dull = [.. QuestBook.Fees.Where(f => f.Gold <= Enum.GetValues<Merchant>().Where(m => Market.Wants(m, f.Item)).Max(m => Market.Offer(m, Market.Of(f.Item)!) * f.Count / Market.Of(f.Item)!.Lot)).Select(f => f.Item)];
+        Check(dull.Length == 0, "une annonce paie mieux que les étals " + string.Join(", ", dull));
+
+        var log = new QuestLog();
+        var bag = new Inventory();
+        int cleared = 0;
+        var journal = new Journal(log, bag, _ => cleared);
+        Quest fetch = new() { Id = "a", Goals = [new Goal { Kind = GoalKind.Bring, Target = "bois", Count = 5 }, new Goal { Kind = GoalKind.Slay, Target = "gobelin", Count = 2 }], Gold = 10, Items = [new SavedStack(0, "epee_fer", 1)] };
+        Check(journal.Accept(fetch) && !journal.Accept(fetch) && journal.Tracked?.Quest == fetch, "une quête s'accepte une seule fois et se suit aussitôt");
+        ActiveQuest mine = journal.Active[0];
+        bag.Add("bois", 7);
+        journal.Slain("squelette"); journal.Slain("gobelin");
+        Check(!journal.Ready(mine) && !journal.Finish(mine) && bag.CountOf("bois") == 7, "elle ne se conclut pas avant l'heure");
+        journal.Slain("chef_gobelin"); journal.Slain("gobelin");
+        Check(journal.Ready(mine) && journal.Progress(mine, 1) == 2, "un chef gobelin compte comme un gobelin, sans dépasser le but");
+        while (bag.Add("hache", 1) == 0) { }
+        Check(!journal.Finish(mine) && bag.CountOf("bois") == 7 && bag.CountOf("or") == 0 && journal.Active.Count == 1, "sac plein : rien ne se perd et la quête attend");
+        for (int i = 20; i < 24; i++) bag.Discard(i);
+        QuestLog reload = JsonSerializer.Deserialize<QuestLog>(JsonSerializer.Serialize(log))!;
+        var again = new Journal(reload, bag, _ => 0);
+        Check(again.Ready(again.Active[0]) && again.Tracked != null, "la sauvegarde retient l'avancement");
+        Check(journal.Finish(mine) && bag.CountOf("bois") == 2 && bag.CountOf("or") == 10 && bag.CountOf("epee_fer") == 1 && journal.Finished("a") && journal.Tracked == null && !journal.Accept(fetch), "conclure prend les objets et donne la récompense, une fois");
+        Quest seal = new() { Id = "b", Kind = QuestKind.Story, Goals = [new Goal { Kind = GoalKind.Seal, Target = "feu" }] };
+        cleared = 1;
+        journal.Accept(seal);
+        Check(journal.Ready(journal.Active[0]), "un donjon déjà vaincu compte");
+        journal.Abandon(journal.Active[0]);
+        Check(journal.Active.Count == 1, "l'histoire ne s'abandonne pas");
+        for (int i = 0; i < 5; i++) journal.Accept(new Quest { Id = $"annonce:0:{i}:0", Kind = QuestKind.Notice, Goals = [new Goal { Kind = GoalKind.Bring, Target = "terre", Count = 99 }] });
+        Check(journal.Active.Count == 1 + Journal.MaxNotices, "trois annonces à la fois, pas plus");
+        journal.Abandon(journal.Active[1]);
+        Check(journal.Active.Count == Journal.MaxNotices && journal.Open(new Quest { Id = "annonce:0:0:0" }), "une annonce abandonnée peut se reprendre");
+        log.Done.AddRange(["annonce:0:1:2", "annonce:0:4:0"]);
+        journal.Forget(4);
+        Check(!journal.Finished("annonce:0:1:2") && journal.Finished("annonce:0:4:0") && journal.Finished("a"), "les vieilles annonces s'oublient, pas les quêtes");
+        Check(JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Seed":5}""")!.Quests.Active.Count == 0, "une partie d'avant les quêtes se recharge");
+    }
+
+    /// <summary>Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.</summary>
+    private static Dictionary<string, double> Costs()
+    {
+        var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
+        for (int round = 0; round < 8; round++)
+            foreach ((string item, float count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count * (Jobs.CanDouble(r) ? 1 + Jobs.BestDouble : 1), r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, (float)b.Count, b.Cost))))
+                if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
+        return cost;
+    }
+
+    /// <summary>Le château : toujours là, à l'écart, au sec, entouré de sa douve.</summary>
+    private static void Strongholds()
+    {
+        int clash = 0, wet = 0, slow = 0, steep = 0;
+        float near = 9999, far = 0;
+        bool same = true;
+        foreach (int seed in new[] { 1, 2, 3, 77, 2615, 20260, 991234, 1234567, 2000000000, -5, 31337, 424242 })
+        {
+            var g = new WorldGen(seed);
+            Vector3 home = g.FindSpawn();
+            _ = g.Villages;
+            var clock = Stopwatch.StartNew();
+            Castle.CastleSite c = g.Castle;
+            slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
+            float d = new Vector2(c.Position.X - home.X, c.Position.Z - home.Z).Length();
+            (near, far) = (MathF.Min(near, d), MathF.Max(far, d));
+            same &= new WorldGen(seed).Castle == c;
+            if (g.VillageNear(c.Position.X, c.Position.Z, Castle.CastleSite.Blend + VillageSites.Blend) != null || g.DungeonNear(c.Position.X, c.Position.Z, Castle.CastleSite.Blend + DungeonSites.Blend) != null) clash++;
+            for (int i = 0; i < 64; i++)
+            {
+                float a = i * MathF.Tau / 64;
+                float H(float r) => g.Height(c.Position.X + MathF.Sin(a) * r, c.Position.Z + MathF.Cos(a) * r);
+                if (MathF.Abs(H(12) - c.Position.Y) > 0.01f || MathF.Abs(H(26) - c.Position.Y) > 0.01f || H(33) > c.Position.Y - 4.5f) clash++;
+                if (H(33) < 1) wet++;
+                if (g.Entrance(c.Position.X + MathF.Sin(a) * 40, c.Position.Z + MathF.Cos(a) * 40) > 0) clash++;
+            }
+            for (float r = Castle.CastleSite.Flat; r < Castle.CastleSite.Blend + 10; r += 2)
+            {
+                Vector3 p = c.ToWorld(0, r), q = c.ToWorld(0, r + 2);
+                if (MathF.Abs(g.Height(p.X, p.Z) - g.Height(q.X, q.Z)) > 2.4f) steep++;
+            }
+            GD.Print($"        graine {seed} : château à {d:0} m, {c.Biome}, altitude {c.Position.Y:0}");
+        }
+        Check(clash == 0 && wet == 0, $"le château a sa place, loin des villages et des donjons, douve au sec ({clash}, {wet})");
+        Check(steep == 0, $"la route du pont se monte à pied ({steep})");
+        Check(same && slow < 1500, $"la même graine redonne le même château (recherche en {slow} ms au plus)");
+        Check(near > 200, $"il se mérite : entre {near:0} et {far:0} m du départ");
+        var state = JsonSerializer.Deserialize<SaveData>("{\"Version\":1,\"Seed\":4}")!;
+        Check(state.Castle is { Open: false, Braziers.Count: 0 }, "une partie d'avant le château se recharge");
+        state.Castle.Braziers.Add(2);
+        state.Castle.Open = true;
+        Check(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(state))!.Castle is { Open: true, Slain: false } again && again.Count("brasiers") == 1 && again.Count("voile") == 1 && again.Count("princesse") == 0, "la sauvegarde retient où en est le château");
+    }
+
+    private static void Trades()
+    {
+        string[] unsold = [.. Works.Items.Where(i => Market.Of(i.Id) == null).Select(i => i.Id)];
+        Check(unsold.Length == 0 && Catalog.Recipes.All(r => r.Job != Job.None || r is { Level: 0, Bench: Bench.None }) && Catalog.Recipes.GroupBy(r => r.Result).All(g => g.Count() == 1), "chaque ouvrage a son prix et sa recette son métier " + string.Join(", ", unsold));
+        Check(Catalog.Recipes.All(r => r.Level == 0 || r.Bench != Bench.None) && Catalog.Recipes.All(r => r.Level <= Jobs.MaxLevel), "les recettes avancées se font à un poste de travail");
+        string[] lost = [.. Catalog.Recipes.SelectMany(r => r.Cost).Select(c => c.Item).Distinct().Where(i => Sources.Of(i).Count == 0 && Catalog.Recipes.All(r => r.Result != i))];
+        Check(lost.Length == 0, "le livre dit où trouver chaque ingrédient " + string.Join(", ", lost));
+        Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
+        // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
+        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune"];
+        var made = new HashSet<string>(raw);
+        for (int l = 0; l <= Jobs.MaxLevel; l++) for (int again = 0; again < 3; again++) foreach (Recipe r in Catalog.Recipes.Where(r => r.Level <= l && r.Cost.All(c => made.Contains(c.Item)))) made.Add(r.Result);
+        Check(Catalog.Recipes.All(r => made.Contains(r.Result)), "toutes les recettes sont atteignables");
+
+        var save = new SaveData();
+        var jobs = new Jobs(save);
+        var rises = new List<int>();
+        jobs.Raised += (j, l) => { if (j == Job.Woodcutter) rises.Add(l); };
+        Check(jobs.Extra(PropType.Oak, 0) == 0 && jobs.Lucky(PropType.Oak, false, 0) == null && jobs.Vigour(PropType.Oak) == 1, "sans métier, la récolte ne change pas");
+        int trees = 0;
+        while (jobs.Level(Job.Woodcutter) < Jobs.MaxLevel) { (Job j, int xp) = Jobs.Lesson(PropType.Oak); jobs.Practice(j, xp); trees++; }
+        Check(rises.SequenceEqual(Enumerable.Range(1, Jobs.MaxLevel)) && trees is > 150 and < 350, $"on devient maître bûcheron en {trees} arbres, sans sauter de niveau");
+        jobs.Practice(Job.Woodcutter, 999);
+        Check(jobs.Progress(Job.Woodcutter) == (Jobs.MaxLevel, 0, 0) && jobs.Level(Job.Miner) == 0, "le niveau est plafonné et les métiers sont indépendants");
+        Check(jobs.Extra(PropType.Oak, 0.79f) == 1 && jobs.Extra(PropType.Oak, 0.81f) == 0 && jobs.Lucky(PropType.Oak, false, 0.49f) == "resine" && jobs.Lucky(PropType.Rock, false, 0) == null, "le maître bûcheron rapporte plus et trouve de la résine");
+        jobs.WriteTo(save);
+        var back = new Jobs(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(back.Level(Job.Woodcutter) == Jobs.MaxLevel && back.Level(Job.Cook) == 0, "les métiers se sauvegardent");
+        Check(new Jobs(JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Seed":5}""")!).Level(Job.Smith) == 0, "une partie d'avant les métiers se recharge");
+
+        Recipe steel = Catalog.Recipes.First(r => r.Result == "acier"), axe = Catalog.Recipes.First(r => r.Result == "hache");
+        Check(!back.Knows(steel) && back.Knows(axe), "l'acier demande un forgeron, la hache de pierre non");
+        while (back.Level(Job.Smith) < 4) back.Practice(Job.Smith, back.LessonOf(axe));
+        Check(back.Knows(steel) && back.LessonOf(steel) == steel.Xp && back.LessonOf(axe) == 1, "une recette trop facile n'apprend presque plus rien");
+        Check(!Jobs.CanDouble(steel) && Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "tarte")) && !Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "baton")), "seuls les ouvrages de la marmite et de l'alambic se doublent");
+        Check(Enum.GetValues<PropType>().All(t => Jobs.Lesson(t) is { Xp: > 0, Job: Job.Woodcutter or Job.Miner or Job.Gatherer }), "toute récolte apprend un métier");
+
+        var boons = new Boons(save);
+        boons.Grant(Boon.Force, 3); boons.Grant(Boon.Force, 3); boons.Pass(60);
+        boons.WriteTo(save);
+        var kept = new Boons(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(kept.If(Boon.Force, 5) == 5 && kept.If(Boon.Wind, 5) == 0 && kept.Active.Single().Left == 120, "deux potions identiques ne se cumulent pas, et le temps restant se sauvegarde");
+        kept.Pass(121);
+        Check(!kept.Has(Boon.Force), "un renfort finit par s'éteindre");
+        Check(Works.Items.All(i => i.Consumable || i.Slot != EquipSlot.None || i.Tool != ToolKind.None || Catalog.Recipes.Any(r => r.Cost.Any(c => c.Item == i.Id))), "chaque objet des métiers sert à quelque chose");
     }
 
     private static void Heroes()

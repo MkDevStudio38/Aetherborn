@@ -28,9 +28,12 @@ public static class TreasureSites
     {
         if (Math.Max(Math.Abs(i), Math.Abs(j)) * Cell > WorldGen.IslandRadius + Cell) yield break;
         int key = (j + 50) * 100 + i + 50;
-        if (Noise.Unit(i, j, gen.Seed + 901) < 0.65f && Surface(gen, i, j, key) is { } above) yield return above;
+        if (Above(gen, i, j) is { } above) yield return above;
         if (Noise.Unit(i, j, gen.Seed + 903) < 0.55f && Cave(gen, i, j, key + Under) is { } below) yield return below;
     }
+
+    /// <summary>Coffre en surface d'une case, s'il y en a un.</summary>
+    public static Treasure? Above(WorldGen gen, int i, int j) => Noise.Unit(i, j, gen.Seed + 901) < 0.65f ? Surface(gen, i, j, (j + 50) * 100 + i + 50) : null;
 
     /// <summary>Coffres d'un village, adossés à l'arrière des maisons : il faut en faire le tour pour les trouver.</summary>
     public static IEnumerable<Treasure> In(VillageSite site)
@@ -52,7 +55,7 @@ public static class TreasureSites
         for (int t = 0; t < 10; t++)
         {
             float x = (i + Noise.Unit(t, 1, seed)) * Cell, z = (j + Noise.Unit(t, 2, seed)) * Cell, h = gen.Height(x, z);
-            if (h < 1.2f || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.Entrance(x, z) > 0) continue;
+            if (h < 1.2f || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend) != null || gen.Entrance(x, z) > 0) continue;
             if (MathF.Abs(gen.Height(x + 2, z) - gen.Height(x - 2, z)) > 1.4f || MathF.Abs(gen.Height(x, z + 2) - gen.Height(x, z - 2)) > 1.4f) continue;
             bool camp = Noise.Unit(3, 4, seed) < 0.28f;
             float room = camp ? 4.2f : 1.3f;

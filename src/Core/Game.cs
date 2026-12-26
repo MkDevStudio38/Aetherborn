@@ -1,6 +1,7 @@
 using System;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
+using Aetherborn.Quests;
 using Aetherborn.UI;
 using Aetherborn.Villages;
 using Aetherborn.World;
@@ -23,6 +24,8 @@ public partial class Game : Node
     public DungeonKeeper? Keeper { get; private set; }
     public VillageKeeper? Villages { get; private set; }
     public Treasures.TreasureKeeper? Treasures { get; private set; }
+    public QuestKeeper? Quests { get; private set; }
+    public Castle.CastleKeeper? Castle { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -34,6 +37,10 @@ public partial class Game : Node
     private BagPanel? _bag;
     private SkillPanel? _skills;
     private TradePanel? _trade;
+    private QuestPanel? _journal;
+    private TalkPanel? _talk;
+    private JobPanel? _jobs;
+    private RecipeBook? _book;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -96,9 +103,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -119,6 +126,7 @@ public partial class Game : Node
         Magic.SpellFx.Lights = Settings.Quality > 0;
         if (Villages != null) Villages.Quality = Settings.Quality;
         if (Treasures != null) Treasures.Lights = Settings.Quality > 0;
+        if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
 
@@ -147,7 +155,15 @@ public partial class Game : Node
         Magic.SpellFx.Lights = Settings.Quality > 0;
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);
-        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!);
+        bool Cleared(DungeonSite site) => save.Dungeons.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
+        Quests = new QuestKeeper { ProcessMode = ProcessModeEnum.Pausable };
+        AddChild(Quests);
+        Quests.Setup(World, Player, Sky, events, save, Villages!, Cleared, _hud.Banner, _hud.Say, OpenTalk);
+        Quests.Concluded += Epilogue;
+        Castle = new Castle.CastleKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 };
+        AddChild(Castle);
+        Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say);
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -155,7 +171,17 @@ public partial class Game : Node
         _skills.Setup(Player, events);
         AddUi(_trade = new TradePanel());
         _trade.Setup(Player, events);
-        Villages!.Join(Player, events, save, site => save.Dungeons.TryGetValue(site.Index, out DungeonState? s) && s.Cleared, _hud.Banner, _hud.Say, OpenTrade);
+        AddUi(_journal = new QuestPanel());
+        _journal.Setup(Quests, Player);
+        AddUi(_talk = new TalkPanel());
+        _talk.Setup(Quests, Player, ClosePanels);
+        AddUi(_jobs = new JobPanel());
+        _jobs.Setup(Player);
+        AddUi(_book = new RecipeBook());
+        _book.Setup(Player);
+        _bag.Browse = ToggleBook;
+        Villages!.Work = OpenBench;
+        Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
         ShowLoading();
     }
@@ -209,6 +235,15 @@ public partial class Game : Node
 
     public void ToggleBag() => Toggle(_bag!);
     public void ToggleSkills() => Toggle(_skills!);
+    public void ToggleJournal() => Toggle(_journal!);
+
+    private void OpenTalk(QuestTalk talk)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _talk!.Open(talk);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();
+    }
 
     private void OpenTrade(Stall stall, Villager who)
     {
@@ -218,21 +253,35 @@ public partial class Game : Node
         GetViewport().SetInputAsHandled();          // la même touche ferme le panneau : elle ne doit pas servir deux fois
     }
 
+    public void ToggleBook() => Toggle(_book!);
+    public void ToggleJobs() { _jobs!.At = Crafts.Bench.None; Toggle(_jobs); }
+
+    /// <summary>Le héros se met au travail à la forge, à la marmite ou à l'alambic d'un village.</summary>
+    private void OpenBench(Crafts.Bench bench)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _jobs!.Open(bench);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();
+    }
+
     /// <summary>Ouvre ou ferme un panneau ; les autres se ferment. Devant un étal, la touche referme simplement l'étal.</summary>
     private void Toggle(Control panel)
     {
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
-        bool show = !panel.Visible && !_trade!.Visible;
-        _bag!.Visible = _skills!.Visible = _trade!.Visible = false;
+        bool show = !panel.Visible && !_trade!.Visible && !_talk!.Visible;
+        HidePanels();
         panel.Visible = show;
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible;
+
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = false;
 
     private void ClosePanels()
     {
-        _bag!.Visible = _skills!.Visible = _trade!.Visible = false;
+        HidePanels();
         SetMenuOpen(false);
     }
 
@@ -289,7 +338,37 @@ public partial class Game : Node
         if (Player != who || !who.Dead || _overlay != null) return;
         _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
         AddUi(_overlay);
-        _overlay.Display(Overlay.DeathScreen(who.Shelter != null, () => { who.Respawn(); Resume(); }, Leave));
+        _overlay.Display(Overlay.DeathScreen(who.Shelter == null ? null : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
+    }
+
+    /// <summary>La dernière étape de l'histoire vient d'être conclue : l'écran de fin s'affiche, puis la partie continue.</summary>
+    private async void Epilogue(Quest q)
+    {
+        if (q.Id != $"histoire:{QuestBook.StorySteps}") return;
+        Player who = Player!;
+        SaveData save = _save!;
+        Save();
+        await ToSignal(GetTree().CreateTimer(1.6, false), SceneTreeTimer.SignalName.Timeout);
+        if (Player != who || who.Dead || !Playing) return;
+        ClosePanels();
+        _overlay?.QueueFree();
+        _overlay = new Overlay(new Color(0.03f, 0.045f, 0.075f, 0.84f));
+        AddUi(_overlay);
+        GetTree().Paused = true;
+        SetMenuOpen(true);
+        Sfx.Play("voix", 0.7f);
+        VillageSite home = World!.Gen.Villages[0];
+        var played = TimeSpan.FromSeconds(save.PlaySeconds);
+        int slain = 0, cleared = 0;
+        foreach ((string key, int n) in save.Achievements) if (key.StartsWith("kill:")) slain += n;
+        foreach (DungeonState d in save.Dungeons.Values) if (d.Cleared) cleared++;
+        _overlay.Display(Overlay.EndingScreen(
+            $"La nouvelle court plus vite que vous. À {home.Name}, {Quests!.Book.Who(0, QuestBook.FirstWalker).Name} attend déjà sur la place, et pour une fois ne trouve rien à raconter. Aélis choisit d'y rester quelque temps : tu la croiseras près du puits. "
+            + "La Bête n'aura jamais eu de nom. L'île, elle, connaît maintenant le tien.",
+            [("de jeu", $"{(int)played.TotalHours} h {played.Minutes:00}"), ("jours passés", $"{(int)Sky!.Clock + 1}"), ("ennemis vaincus", $"{slain}"), ("donjons conquis", $"{cleared} sur {World.Gen.Dungeons.Length}"), ("quêtes accomplies", $"{Quests.Journal.FinishedCount}"), ("coffres ouverts", $"{save.Treasures.Count}")],
+            Resume, Leave));
+        Control screen = _overlay;
+        screen.CreateTween().TweenProperty(screen, "modulate:a", 1f, 1.2f).From(0f);
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -297,7 +376,10 @@ public partial class Game : Node
         if (!Playing || Player == null || Diagnosing) return;
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
-        else if (e.IsActionPressed(Controls.Interact) && _trade!.Visible) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Quests)) { ToggleJournal(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible || _jobs!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Recipes)) { ToggleBook(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {
             if (PanelOpen) ClosePanels();
@@ -333,17 +415,18 @@ public partial class Game : Node
                 t.TweenCallback(Callable.From(veil.QueueFree));
             }
             Sky.Advance(0, eye0, 0);
-            Sky.Animate(eye0, (float)delta, Biome.Plains);
+            Sky.Animate(eye0, (float)delta, Biome.Plains, Castle?.Roofed == true);
             return;
         }
         if (Player == null) return;
         World.Day = Sky.Clock;
         World.Stream(Keeper!.Viewer, _loading != null ? 30 : 3);
         Villages!.Stream(Keeper.Viewer);
+        Castle!.Stream(Keeper.Viewer);
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
-        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome);
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true);
         if (_loading != null)
         {
             float ready = World.Readiness(Player.GlobalPosition);

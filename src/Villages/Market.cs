@@ -30,13 +30,18 @@ public static class Market
         new("baies", 4, 3, Merchant.Herbalist), new("champignon", 3, 3, Merchant.Herbalist), new("pain", 1, 3, Merchant.Herbalist), new("salade", 1, 6, Merchant.Herbalist), new("ragout", 1, 9, Merchant.Herbalist), new("bandage", 1, 7, Merchant.Herbalist),
         new("cristal", 1, 12, Merchant.Herbalist), new("fiole_ether", 1, 16, Merchant.Herbalist), new("baton", 1, 44, Merchant.Herbalist),
         new("amulette_feu", 1, 150, Merchant.Herbalist), new("amulette_eau", 1, 150, Merchant.Herbalist), new("amulette_terre", 1, 150, Merchant.Herbalist), new("amulette_air", 1, 150, Merchant.Herbalist),
+        // Matières et ouvrages des métiers.
+        new("resine", 1, 5, Merchant.General), new("gemme", 1, 26, Merchant.Smith), new("herbe_lune", 1, 9, Merchant.Herbalist), new("acier", 1, 13, Merchant.Smith),
+        new("epee_acier", 1, 78, Merchant.Smith), new("hache_acier", 1, 56, Merchant.Smith), new("pioche_acier", 1, 76, Merchant.Smith), new("bottes_acier", 1, 56, Merchant.Smith), new("casque_acier", 1, 70, Merchant.Smith), new("plastron_acier", 1, 140, Merchant.Smith), new("medaillon", 1, 150, Merchant.Smith), new("lame_maitre", 1, 240, Merchant.Smith),
+        new("brochette", 1, 4, Merchant.Herbalist), new("confiture", 1, 6, Merchant.Herbalist), new("tarte", 1, 12, Merchant.Herbalist), new("soupe_lune", 1, 17, Merchant.Herbalist), new("festin", 1, 34, Merchant.Herbalist),
+        new("onguent", 1, 10, Merchant.Herbalist), new("potion_force", 1, 16, Merchant.Herbalist), new("potion_pierre", 1, 20, Merchant.Herbalist), new("potion_vent", 1, 24, Merchant.Herbalist), new("grande_fiole", 1, 31, Merchant.Herbalist), new("elixir", 1, 72, Merchant.Herbalist),
     }.ToDictionary(w => w.Item);
 
     private static readonly Dictionary<Merchant, (string Item, int Lots)[]> Shelves = new()
     {
-        [Merchant.General] = [("bois", 8), ("pierre", 8), ("fibre", 6), ("tissu", 4), ("torche", 2), ("boussole", 1), ("charbon", 3), ("pain", 5)],
+        [Merchant.General] = [("bois", 8), ("pierre", 8), ("fibre", 6), ("tissu", 4), ("torche", 2), ("boussole", 1), ("charbon", 3), ("pain", 5), ("resine", 2)],
         [Merchant.Smith] = [("fer", 6), ("charbon", 5), ("hache", 1), ("pioche", 1), ("epee", 1), ("hache_fer", 1), ("pioche_fer", 1), ("epee_fer", 1), ("casque_fer", 1), ("plastron_fer", 1), ("bottes_fer", 1)],
-        [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1)],
+        [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1), ("herbe_lune", 2)],
     };
 
     /// <summary>Pièces rares : une par marchand, différente d'un village et d'un arrivage à l'autre.</summary>
@@ -53,6 +58,9 @@ public static class Market
         [Merchant.Smith] = [new("casque_fer", 1, ("fer", 6), ("charbon", 3)), new("plastron_fer", 1, ("fer", 12), ("tissu", 4)), new("pioche_fer", 1, ("fer", 8), ("bois", 10)), new("charbon", 6, ("bois", 15)), new("fer", 3, ("pierre", 20)), new("epee_fer", 1, ("cristal", 4))],
         [Merchant.Herbalist] = [new("ragout", 1, ("baies", 8), ("champignon", 3)), new("fiole_ether", 1, ("cristal", 1), ("fibre", 5)), new("bandage", 2, ("tissu", 4)), new("pain", 3, ("champignon", 9)), new("salade", 1, ("fibre", 15)), new("cristal", 4, ("fiole_ether", 3))],
     };
+
+    /// <summary>Marchands qui ont toujours cet objet à leur étal.</summary>
+    public static IEnumerable<Merchant> Sellers(string item) => Shelves.Where(s => s.Value.Any(w => w.Item == item)).Select(s => s.Key);
 
     public static Ware? Of(string item) => Prices.GetValueOrDefault(item);
     public static IEnumerable<Ware> All => Prices.Values;

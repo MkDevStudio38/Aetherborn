@@ -17,6 +17,8 @@ public partial class BagPanel : Control
     private readonly List<Action> _recipeRefresh = [];
     private readonly WornView[] _worn = new WornView[Equipment.Slots.Length];
     private Label _sum = null!;
+    /// <summary>Ouvre le livre des recettes.</summary>
+    public Action Browse { get; set; } = () => { };
 
     public void Setup(Player player)
     {
@@ -46,9 +48,14 @@ public partial class BagPanel : Control
         craft.AddChild(UiKit.Label("Fabrication", 24, UiKit.Gold, true));
         var list = UiKit.Column(8);
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        foreach (Recipe r in Catalog.Recipes) list.AddChild(RecipeRow(r));
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 440), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        craft.AddChild(scroll.With(list));
+        foreach (Recipe r in Catalog.Recipes.Where(r => r.Bench == Crafts.Bench.None))
+        {
+            var view = new RecipeView(player, r, () => Crafts.Bench.None);
+            _recipeRefresh.Add(view.Refresh);
+            list.AddChild(view);
+        }
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 386), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        craft.With(scroll.With(list), UiKit.Button($"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]", () => Browse()));
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));
@@ -63,39 +70,6 @@ public partial class BagPanel : Control
     }
 
     private SlotView Slot(int i) => _slots[i] = new SlotView(58) { Index = i, Bag = _player.Bag, Used = _player.UseSlot };
-
-    private Control RecipeRow(Recipe r)
-    {
-        ItemDef def = Catalog.Items[r.Result];
-        var icon = new TextureRect { Texture = UiKit.Icon(r.Result), CustomMinimumSize = new Vector2(52, 52), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, TooltipText = $"{def.Info}\n{def.Stats}" };
-        var cost = UiKit.Row(12);
-        var parts = new List<(Label, string, int)>();
-        foreach ((string item, int count) in r.Cost)
-        {
-            var l = UiKit.Label("", 16);
-            parts.Add((l, item, count));
-            var pair = UiKit.Row(3);
-            pair.TooltipText = Catalog.Items[item].Name;
-            cost.AddChild(pair.With(new TextureRect { Texture = UiKit.Icon(item), CustomMinimumSize = new Vector2(24, 24), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore }, l));
-        }
-        var text = UiKit.Column(2);
-        text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        text.With(UiKit.Label(def.Name, 18, null, false, true), cost);
-        var make = new Button { Text = "Fabriquer", CustomMinimumSize = new Vector2(110, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        make.Pressed += () => _player.Craft(r);
-        _recipeRefresh.Add(() =>
-        {
-            make.Disabled = !_player.Bag.CanCraft(r);
-            foreach ((Label l, string item, int count) in parts)
-            {
-                int have = _player.Bag.CountOf(item);
-                l.Text = $"{Math.Min(have, count)}/{count}";
-                l.AddThemeColorOverride("font_color", have >= count ? UiKit.Green : UiKit.Muted);
-            }
-        });
-        var gap = new Control { CustomMinimumSize = new Vector2(6, 0) };
-        return UiKit.Row(12).With(icon, text, make, gap);
-    }
 
     private void Refresh()
     {
