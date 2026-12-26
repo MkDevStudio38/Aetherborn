@@ -46,6 +46,13 @@ public sealed class Jobs
         [Job.Woodcutter] = new("resine", 2, 0.05f), [Job.Miner] = new("gemme", 3, 0.02f), [Job.Gatherer] = new("herbe_lune", 2, 0.02f),
     };
 
+    /// <summary>Métier qui trouve cet objet, et dès quel niveau.</summary>
+    public static (Job Job, int Level)? Finder(string item)
+    {
+        foreach ((Job j, Find f) in Finds) if (f.Item == item) return (j, f.FromLevel);
+        return null;
+    }
+
     private static string Rare(Job j, int level) => Finds[j] is var f && level >= f.FromLevel
         ? $", {level * f.PerLevel * 100:0} % de trouver : {Catalog.Items[f.Item].Name.ToLower()}" : $". Au niveau {f.FromLevel}, tu trouveras : {Catalog.Items[f.Item].Name.ToLower()}";
 

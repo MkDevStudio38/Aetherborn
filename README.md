@@ -19,7 +19,8 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | E | Ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
-| K | Métiers et recettes |
+| K | Métiers |
+| L | Toutes les recettes, leurs ingrédients et où les trouver |
 | J | Journal des quêtes |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
@@ -120,6 +121,11 @@ Chaque récolte et chaque fabrication exerce un métier, du niveau 0 au niveau 1
 Les métiers de récolte frappent plus fort, rapportent plus et trouvent une matière rare : résine, gemme, herbe de lune. Les métiers de fabrication ouvrent des recettes.
 Une recette dépassée de quatre niveaux n'apprend presque plus rien. Objets et recettes sont dans `src/Crafts/Works.cs`, leurs prix dans `Market.cs`, leurs modèles dans `src/Art/CraftMeshes.cs`.
 `--essai --metiers` les exerce tous, et photographie objets et postes de travail avec `--images=dossier`.
+
+### Livre des recettes
+
+Il lit `Catalog.Recipes` : une recette ajoutée y apparaît seule. `src/Items/Sources.cs` déduit où trouver chaque ingrédient des récoltes, des monstres et des étals. Pour toute autre provenance, ajouter une ligne dans `Sources.Extra` ; un test refuse un ingrédient sans provenance.
+`--essai --recettes` le parcourt.
 
 ### Fonctionnement du terrain
 

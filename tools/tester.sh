@@ -10,5 +10,6 @@ godot --headless --fixed-fps 60 -- --essai --escalade --graine=1234
 godot --headless --fixed-fps 60 -- --essai --donjon
 godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --metiers
+godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --coffres
 godot --headless --fixed-fps 60 -- --essai --quetes
