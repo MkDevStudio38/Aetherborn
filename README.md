@@ -46,14 +46,13 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une forge, une marmite et un alambic dans chaque village, pour vingt recettes avancées : acier, plats et potions qui renforcent quelques minutes.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
-- Une histoire en trois étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village.
+- Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village.
+- Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
-
-À venir : le château.
 
 ## Limites du creusage
 
@@ -77,6 +76,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
+| `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Items` | Objets, recettes, sac, équipement |
@@ -112,8 +112,15 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 `Journal` contient les règles (accepter, avancer, conclure), sans affichage. `QuestKeeper` les relie au monde, et `QuestPlace` installe un camp ou un objet à l'approche du héros.
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
-`Journal.Finished("histoire:3")` indique que la carte du château est retrouvée : c'est le point de départ de l'étape du château.
-`--essai --quetes` joue toutes les quêtes d'une île, et `--essai --melee` livre de vrais combats contre un camp.
+`--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
+
+### Fonctionnement du château
+
+`CastleSite` déduit l'emplacement de la graine, loin des villages et des donjons, et aplanit le terrain. `CastleArt` construit les murs, et `CastleKeeper` déroule l'aventure.
+La brume ne se lève qu'avec la carte retrouvée et la dernière quête acceptée. Les quatre brasiers et leurs gardes ouvrent le donjon.
+La Bête change d'élément à chaque quart de vie. Elle charge tout droit : si elle percute un mur, elle reste assommée et prend plus de dégâts. Une défaite ramène devant le pont, et la Bête retrouve toute sa vie.
+La sauvegarde (`CastleState`) retient la brume, les brasiers, la Bête, la princesse et le coffre.
+`--essai --chateau` joue l'aventure jusqu'à l'écran de fin avec des combats abrégés, et `--essai --fauve` livre de vrais duels contre la Bête. `--galerie-chateau` et `--galerie-bete` photographient.
 
 ### Fonctionnement des métiers
 
@@ -151,6 +158,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
 | `tools/squelette.py PHOTOS` | Squelette |
+| `tools/bete.py` | Bête du château, sans photo |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.

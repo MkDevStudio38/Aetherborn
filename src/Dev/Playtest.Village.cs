@@ -149,11 +149,12 @@ public partial class Playtest
     private List<Button> Buttons(string text) => [.. GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Where(b => b.IsVisibleInTree() && !b.IsQueuedForDeletion() && b.Text == text)];
 
     /// <summary>Se place devant un villageois, du côté de la place.</summary>
-    private async Task Approach(Villager who, float far)
+    private async Task Approach(Villager who, float far, float around = 0)
     {
         Vector3 at = who.GlobalPosition, c = ((Village)who.GetParent()).GlobalPosition;
         Vector3 way = (c - at) with { Y = 0 };
-        P.Teleport(at + (way.LengthSquared() < 0.5f ? Vector3.Back : way.Normalized()) * far + Vector3.Up * 0.2f, at - c);
+        Vector3 side = (way.LengthSquared() < 0.5f ? Vector3.Back : way.Normalized()).Rotated(Vector3.Up, around);
+        P.Teleport(at + side * far + Vector3.Up * 0.2f, -side);
         for (int i = 0; i < 3; i++) { P.LookAtPoint(who.GlobalPosition + Vector3.Up * 1.4f); await Physics(8); await Frames(3); }
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aetherborn.Dungeons;
+using Aetherborn.Castle;
 using Aetherborn.Items;
 using Aetherborn.Magic;
 using Aetherborn.Villages;
@@ -19,7 +20,7 @@ public sealed class QuestBook
 {
     /// <summary>Les habitants numéro 3 et suivants se promènent ; les trois premiers tiennent les étals.</summary>
     public const int FirstWalker = 3, Walkers = 4;
-    public const int StorySteps = 3, NoticesPerDay = 3;
+    public const int StorySteps = 4, NoticesPerDay = 3;
 
     private readonly WorldGen _gen;
     private readonly Dictionary<(int Village, int Person), Quest> _side = [];
@@ -82,6 +83,8 @@ public sealed class QuestBook
         string road = far == home ? "ici même, au village" : $"à {far.Name}, {Gossip.Way(home.Position, far.Position)}, à {Gossip.Far(home.Position, far.Position)}";
         Element[] elements = [.. Elements.All.Where(e => _gen.Dungeons.Any(d => d.Element == e))];
         Vector3 lair = QuestSites.Spot(_gen, home, 150, 340, 901) ?? QuestSites.Spot(_gen, home, 90, 700, 902) ?? home.ToWorld(new Vector2(0, 70));
+        CastleSite castle = _gen.Castle;
+        Goal gate = new() { Kind = GoalKind.Castle, Placed = true, X = castle.Doorstep.X, Z = castle.Doorstep.Z };
         Goal den = new() { Placed = true, X = lair.X, Z = lair.Z, Guards = 4, Level = 4 };
         return
         [
@@ -108,13 +111,28 @@ public sealed class QuestBook
                 Id = "histoire:3", Kind = QuestKind.Story, Title = "La carte volée", Village = v2, Person = p2, EndVillage = 0, EndPerson = FirstWalker,
                 Pitch = $"Une seule carte montre la route du château. Les gobelins l'ont prise dans nos coffres, et leur roi, Gorrak, s'en sert de nappe. Son repaire est {Gossip.Way(home.Position, lair)} {De(home.Name)}, à {Gossip.Far(home.Position, lair)}. "
                     + $"Reprends la carte et porte-la à {elder.Name}, {(far == home ? "au village" : "à " + home.Name)}.",
-                Thanks = "La carte… Les mains m'en tremblent. Vois, là : les tours, le pont, et cette ombre que nul n'a osé nommer. Le voile s'amincit de jour en jour. Repose-toi, affûte ta lame. Quand la route s'ouvrira, c'est toi qui la prendras.",
+                Thanks = "La carte… Les mains m'en tremblent. Vois, là : les tours, le pont, et cette ombre que nul n'a osé nommer. Le voile s'amincit de jour en jour. Repose-toi, affûte ta lame, puis reviens m'écouter : la route est ouverte, et c'est toi qui la prendras.",
                 Goals =
                 [
                     den with { Kind = GoalKind.Chief, Target = "Gorrak, roi des gobelins", Text = "Vaincs Gorrak, le roi des gobelins" },
                     den with { Kind = GoalKind.Find, Target = "carte", Text = "Reprends la carte du château", Speech = "Le parchemin est taché de graisse, mais le tracé tient bon : des tours, un pont, un nom effacé." },
                 ],
                 Gold = 120, Items = Pack(("plastron_ancien", 1)),
+            },
+            new Quest
+            {
+                Id = "histoire:4", Kind = QuestKind.Story, Title = "Le château de Mornebrume", Village = 0, Person = FirstWalker, EndVillage = 0, EndPerson = Quest.Captive,
+                Pitch = $"Mornebrume. Voilà le nom effacé. Le château se dresse {Gossip.Way(home.Position, castle.Position)}, à {Gossip.Far(home.Position, castle.Position)}. Déploie la carte devant le pont, et la brume s'ouvrira. "
+                    + "Quatre brasiers tiennent la porte du donjon, et leurs gardes ne dorment qu'à moitié. Derrière, il y a la Bête. Elle change d'élément comme d'humeur : emporte tous tes sorts. Et si elle charge, qu'elle trouve un mur plutôt que toi.",
+                Thanks = "Dix hivers à compter les pierres. J'avais fini par croire que personne ne chanterait jamais la fin de cette histoire, et te voilà. Cette lame était à ma mère, forgée au premier matin de l'île. Elle a attendu assez longtemps, elle aussi. Prends-la. Et maintenant, rentrons.",
+                Goals =
+                [
+                    gate with { Target = CastleState.TheVeil, Text = "Lève la brume devant le pont du château" },
+                    gate with { Target = CastleState.TheBraziers, Count = 4, Text = "Éteins les brasiers de la cour" },
+                    gate with { Target = CastleState.TheBeast, Text = "Vaincs la Bête sans nom" },
+                    gate with { Target = CastleState.TheCaptive, Text = "Délivre la princesse Aélis" },
+                ],
+                Gold = 300, Points = 3, Items = Pack(("lame_aube", 1)),
             },
         ];
     }

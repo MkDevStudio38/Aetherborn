@@ -51,7 +51,7 @@ public static partial class QuestView
         if (q.Gold > 0) Add(Icon("or", 26), q.Gold.ToString(), "Pièces d'or");
         foreach (SavedStack s in q.Items)
             if (Catalog.Items.TryGetValue(s.Id, out ItemDef? d)) Add(Icon(s.Id, 32), s.Count > 1 ? $"{d.Name} ×{s.Count}" : d.Name, $"{d.Info}\n{d.Stats}".Trim());
-        if (q.Points > 0) row.AddChild(UiKit.Label($"+{q.Points} point de compétence", 17, UiKit.Gold, false, true));
+        if (q.Points > 0) row.AddChild(UiKit.Label($"+{q.Points} point{(q.Points > 1 ? "s" : "")} de compétence", 17, UiKit.Gold, false, true));
         return row;
     }
 
@@ -253,7 +253,7 @@ public partial class QuestPanel : Control
     private string StoryHint()
     {
         Quest? next = _quests.Book.Tale.FirstOrDefault(q => !_quests.Journal.Finished(q.Id));
-        if (next == null) return _quests.Book.Tale.Count == 0 ? "Cette île garde ses secrets." : "La carte est retrouvée. Le voile du château s'amincit : la suite de l'histoire viendra bientôt.";
+        if (next == null) return _quests.Book.Tale.Count == 0 ? "Cette île garde ses secrets." : "Aélis est libre et la brume est levée. L'histoire est finie, l'aventure continue.";
         return $"{_quests.Book.Who(next.Village, next.Person).Name} a quelque chose à te raconter, {_quests.VillageName(next.Village)}.";
     }
 }

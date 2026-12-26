@@ -14,6 +14,12 @@ public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, 
     /// <summary>Numéro de coiffure, 0 pour un crâne nu.</summary>
     public int Hairdo { get; init; } = 1;
     public Color? Apron { get; init; }
+    /// <summary>Porte un diadème.</summary>
+    public bool Crown { get; init; }
+    /// <summary>Jupon long de cette couleur, avec de longs cheveux.</summary>
+    public Color? Gown { get; init; }
+    /// <summary>Couleur des longs cheveux ; Hair ne teinte que ceux du crâne, déjà bruns.</summary>
+    public Color Locks { get; init; }
     /// <summary>Couleur des yeux et des cristaux (monstres de donjon).</summary>
     public Color Glow { get; init; }
 }

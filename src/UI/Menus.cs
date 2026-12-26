@@ -203,9 +203,30 @@ public partial class Overlay : Control
         return new PanelContainer().With(UiKit.Column(16).With(UiKit.Label("Commandes", 28, UiKit.Gold, true), grid, UiKit.Button("Retour", back)));
     }
 
-    public static Control DeathScreen(bool dungeon, Action respawn, Action leave)
+    /// <summary>Fin de l'histoire : ce qu'elle devient, ce que l'on a accompli, puis l'île reste ouverte.</summary>
+    public static Control EndingScreen(string tale, IReadOnlyList<(string What, string Value)> deeds, Action stay, Action leave)
     {
-        Label title = UiKit.Label("Tu es tombé au combat", 34, UiKit.Text, true), sub = UiKit.Label($"Ton sac est intact. Tu te relèves {(dungeon ? "devant le donjon" : "au point de départ")}.", 18, UiKit.Muted);
+        Label title = UiKit.Label("La brume est levée", 40, UiKit.Gold, true), text = QuestView.Text(tale, 20, null, 720);
+        title.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center;
+        var grid = new GridContainer { Columns = deeds.Count, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        grid.AddThemeConstantOverride("h_separation", 34);
+        foreach ((_, string value) in deeds) Add(value, 28, UiKit.Text, true);
+        foreach ((string what, _) in deeds) Add(what, 15, UiKit.Muted, false);
+        var buttons = UiKit.Row(14).With(UiKit.Button("Continuer l'aventure", stay, 240), UiKit.Button("Revenir au menu", leave, 200));
+        buttons.Alignment = BoxContainer.AlignmentMode.Center;
+        return UiKit.Column(26).With(title, text, grid, buttons);
+
+        void Add(string t, int size, Color color, bool big)
+        {
+            Label l = UiKit.Label(t, size, color, big);
+            l.HorizontalAlignment = HorizontalAlignment.Center;
+            grid.AddChild(l);
+        }
+    }
+
+    public static Control DeathScreen(string? shelter, Action respawn, Action leave)
+    {
+        Label title = UiKit.Label("Tu es tombé au combat", 34, UiKit.Text, true), sub = UiKit.Label($"Ton sac est intact. Tu te relèves {shelter ?? "au point de départ"}.", 18, UiKit.Muted);
         title.HorizontalAlignment = sub.HorizontalAlignment = HorizontalAlignment.Center;
         var buttons = UiKit.Row().With(UiKit.Button("Se relever", respawn, 200), UiKit.Button("Sauvegarder et quitter", leave, 240));
         buttons.Alignment = BoxContainer.AlignmentMode.Center;

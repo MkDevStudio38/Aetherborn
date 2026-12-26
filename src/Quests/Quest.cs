@@ -22,6 +22,8 @@ public enum GoalKind
     Clear,
     /// <summary>Vaincre le gardien d'un donjon de cet élément, au choix.</summary>
     Seal,
+    /// <summary>Une étape du château : sa brume, ses brasiers, sa Bête, sa prisonnière.</summary>
+    Castle,
 }
 
 /// <summary>Un but de quête. Tous les buts d'une quête se poursuivent en même temps.</summary>
@@ -53,6 +55,8 @@ public sealed record Quest
 {
     /// <summary>Numéro donné au panneau d'annonces, là où l'on attend un habitant.</summary>
     public const int Board = -1;
+    /// <summary>De même pour Aélis, qui conclut l'histoire au château.</summary>
+    public const int Captive = -2;
 
     public string Id { get; init; } = "";
     public QuestKind Kind { get; init; }

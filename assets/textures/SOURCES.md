@@ -22,3 +22,4 @@ L'herbe, les feuillages et le bouleau sont dessinés par `tools/textures.py`.
 Le corps, la peau, les yeux, les cheveux et les habits du héros, du gobelin et des villageois (`assets/corps`) viennent de MakeHuman (http://www.makehumancommunity.org), publié sous CC0 1.0 par Data Collection AB, Joel Palmius et Jonas Hauquier.
 Copie utilisée : dossier `assets/` du paquet npm `ara3d-data` 1.4.0, mis en forme par `tools/corps.py`.
 Le squelette est sculpté par `tools/squelette.py`.
+La Bête du château est entièrement sculptée et peinte par `tools/bete.py`, sans photo ni modèle extérieur.

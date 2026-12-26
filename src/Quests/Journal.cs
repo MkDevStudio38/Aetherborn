@@ -5,7 +5,7 @@ using Aetherborn.Items;
 
 namespace Aetherborn.Quests;
 
-/// <summary>Règles des quêtes : accepter, avancer, conclure. Sans affichage ni monde : <paramref name="cleared"/> dit combien de donjons répondent à un but.</summary>
+/// <summary>Règles des quêtes : accepter, avancer, conclure. Sans affichage ni monde : <paramref name="cleared"/> dit où en sont les buts liés aux donjons et au château.</summary>
 public sealed class Journal(QuestLog log, Inventory bag, Func<Goal, int> cleared)
 {
     /// <summary>Nombre d'annonces que l'on peut mener de front.</summary>
@@ -54,7 +54,7 @@ public sealed class Journal(QuestLog log, Inventory bag, Func<Goal, int> cleared
     public int Progress(ActiveQuest a, int goal)
     {
         Goal g = a.Quest.Goals[goal];
-        int have = g.Kind switch { GoalKind.Bring => bag.CountOf(g.Target), GoalKind.Clear or GoalKind.Seal => cleared(g), _ => goal < a.Counts.Count ? a.Counts[goal] : 0 };
+        int have = g.Kind switch { GoalKind.Bring => bag.CountOf(g.Target), GoalKind.Clear or GoalKind.Seal or GoalKind.Castle => cleared(g), _ => goal < a.Counts.Count ? a.Counts[goal] : 0 };
         return Math.Min(g.Count, have);
     }
 

@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
     /// <summary>Un métier gagne un niveau : son identifiant (« bucheron », « forgeron »…) et le niveau atteint.</summary>
@@ -60,6 +60,7 @@ public sealed class Objectives
         new("Dépense un point de compétence", "feat", "competence", 1),
         new("Apprends les quatre sorts élémentaires", "feat", "autel", 4),
         new("Forge un lingot d'acier dans un village (forgeron niveau 2)", "craft", "acier", 1),
+        new("Suis l'histoire de la princesse jusqu'au château, et délivre-la", "feat", "princesse", 1),
     ];
 
     private readonly GameEvents _events;

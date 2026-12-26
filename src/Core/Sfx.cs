@@ -40,6 +40,27 @@ public partial class Sfx : Node
         Add("sort_impact", 0.5f, t => ((wind += (Noise() - wind) * 0.2f) * 1.8f + Sin(88 - t * 70, t) * 0.5f) * MathF.Exp(-t * 8));
         Add("secousse", 0.8f, t => ((rumble += (Noise() - rumble) * 0.05f) * 4.5f + Sin(46 - t * 14, t) * 0.7f) * MathF.Exp(-t * 4.5f));
         Add("grondement", 1.1f, t => MathF.Sign(Sin(58 + 9 * Sin(11, t), t)) * 0.2f * MathF.Sin(MathF.PI * t / 1.1f) + (rumble += (Noise() - rumble) * 0.06f) * 1.6f * MathF.Sin(MathF.PI * t / 1.1f));
+        // La Bête : un râle grave qui monte puis retombe.
+        float growl = 0, throat = 0;
+        Add("rugissement", 1.7f, t =>
+        {
+            float env = MathF.Min(1, t * 9) * MathF.Exp(-MathF.Max(0, t - 0.7f) * 3.2f), pitch = 74 + 46 * MathF.Sin(MathF.PI * MathF.Min(1, t / 1.2f));
+            throat += pitch / Rate;
+            growl += (Noise() - growl) * 0.22f;
+            return ((throat % 1 * 2 - 1) * 0.34f * (0.6f + 0.4f * Sin(27, t)) + growl * 0.9f) * env;
+        });
+        // Une voix de femme, au loin : quelques notes tenues, avec un léger vibrato.
+        float[] song = [440, 523.25f, 493.88f, 392, 440];
+        float breath = 0, sung = 0;
+        Add("voix", 5.2f, t =>
+        {
+            int i = Math.Min(4, (int)(t / 1.02f));
+            float into = t - i * 1.02f, slide = MathF.Min(1, into * 9), f = i == 0 ? song[0] : song[i - 1] + (song[i] - song[i - 1]) * slide;
+            sung += f * (1 + 0.006f * Sin(5.4f, t)) / Rate;
+            breath += (Noise() - breath) * 0.3f;
+            float a = MathF.Tau * (sung % 1000), swell = MathF.Min(1, t * 2.5f) * MathF.Min(1, (5.2f - t) * 1.6f) * (0.75f + 0.25f * MathF.Sin(MathF.PI * MathF.Min(1, into)));
+            return (MathF.Sin(a) * 0.30f + MathF.Sin(a * 2) * 0.13f + MathF.Sin(a * 3) * 0.05f + breath * 0.03f) * swell * 0.6f;
+        });
         Add("os", 0.28f, t => (Sin(1250, t) * 0.2f + Sin(1710, t) * 0.14f + Noise() * 0.16f) * MathF.Exp(-(t % 0.085f) * 60) * (1 - t * 2.4f));
         Add("rune", 0.9f, t => (Sin(392, t) + Sin(588, t) * 0.6f + Sin(787, t) * 0.35f) * 0.17f * MathF.Exp(-t * 3.4f));
         Add("autel", 1.4f, t => (Sin(330, t) + (t > 0.16f ? Sin(440, t) : 0) + (t > 0.32f ? Sin(554, t) : 0) + (t > 0.48f ? Sin(659, t) : 0)) * 0.13f * MathF.Exp(-t * 1.9f));

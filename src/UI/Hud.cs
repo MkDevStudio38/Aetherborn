@@ -27,6 +27,7 @@ public partial class Hud : Control
     private DungeonKeeper _keeper = null!;
     private VillageKeeper _villages = null!;
     private QuestKeeper _quests = null!;
+    private Castle.CastleKeeper _castle = null!;
     private Label _questHead = null!, _quest = null!;
     private double _questTimer;
     private PanelContainer _speech = null!;
@@ -39,8 +40,9 @@ public partial class Hud : Control
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
-    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests)
+    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle)
     {
+        _castle = castle;
         (_player, _world, _sky, _objectives) = (player, world, sky, objectives);
         _scaler = scaler;
         (_keeper, _villages, _quests) = (keeper, villages, quests);
@@ -230,7 +232,7 @@ public partial class Hud : Control
         Monster? boss = _keeper.Inside?.Guardian;
         if (boss != null && (!IsInstanceValid(boss) || boss.Dead || !boss.Angry)) boss = null;
         string foeName = _keeper.Inside?.GuardianName ?? "";
-        if (boss == null && _quests.Foe is { } chief) (boss, foeName) = chief;
+        if (boss == null && (_castle.Foe ?? _quests.Foe) is { } chief) (boss, foeName) = chief;
         _foeBox.Visible = boss != null;
         if (boss != null) { _foeName.Text = foeName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
         // Sans la boussole des donjons, la bande ne montre que les directions et le point de départ.
@@ -257,7 +259,7 @@ public partial class Hud : Control
         _compass.Village(village == null ? null : village.Position - _player.GlobalPosition, village == null ? "" : $"{(_villages.State(village).Found ? village.Name : "Village")}, {village.Position.DistanceTo(_player.GlobalPosition):0} m");
         _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
-        _place.Text = $"{_keeper.Inside?.Site.Name ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
+        _place.Text = $"{_keeper.Inside?.Site.Name ?? (_castle.Within ? Castle.CastleSite.Name : null) ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
         if (_stats.Visible)
         {

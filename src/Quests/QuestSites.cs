@@ -24,7 +24,7 @@ public static class QuestSites
             if (s.Height < 3 || s.Height > (high ? 48 : 34) || gen.Classify(s, x, z) is Biome.Ocean or Biome.Beach) continue;
             float rough = Rough(gen, x, z, s.Height, 7);
             if (rough > (high ? 5f : 2.6f) || gen.NaturalEntrance(x, z) > 0) continue;
-            if (gen.VillageNear(x, z, VillageSites.Blend + 22) != null || gen.DungeonNear(x, z, 32) != null) continue;
+            if (gen.VillageNear(x, z, VillageSites.Blend + 22) != null || gen.DungeonNear(x, z, 32) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend + 26) != null) continue;
             if (Rough(gen, x, z, s.Height, 13) > 8 || Chest(gen, x, z)) continue;
             good++;
             float k = high ? -s.Height : rough;

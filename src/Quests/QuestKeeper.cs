@@ -29,6 +29,10 @@ public partial class QuestKeeper : Node3D
     private readonly Dictionary<string, QuestPlace> _places = [];
     private readonly HashSet<ulong> _boards = [];
     private double _timer;
+    private Castle.CastleState _castle = null!;
+
+    /// <summary>Une quête vient d'être conclue.</summary>
+    public event Action<Quest>? Concluded;
 
     public QuestBook Book { get; private set; } = null!;
     public Journal Journal { get; private set; } = null!;
@@ -40,6 +44,7 @@ public partial class QuestKeeper : Node3D
     public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save, VillageKeeper villages, Func<DungeonSite, bool> cleared, Action<string> announce, Action<string, string> say, Action<QuestTalk> open)
     {
         (_world, _player, _sky, _events, _villages, _cleared, _announce, _say, _open) = (world, player, sky, events, villages, cleared, announce, say, open);
+        _castle = save.Castle;
         Book = new QuestBook(world.Gen);
         Journal = new Journal(save.Quests, player.Bag, Count);
         Journal.Advanced += (a, g) => events.OnMessage(g.Count > 1 ? $"{g.Text} : {Journal.Progress(a, a.Quest.Goals.IndexOf(g))}/{g.Count}" : $"Fait : {g.Text}");
@@ -48,7 +53,7 @@ public partial class QuestKeeper : Node3D
         villages.Errand = Meet;
     }
 
-    private int Count(Goal g) => g.Kind == GoalKind.Clear
+    private int Count(Goal g) => g.Kind == GoalKind.Castle ? _castle.Count(g.Target) : g.Kind == GoalKind.Clear
         ? _world.Gen.Dungeons.Count(d => d.Index.ToString() == g.Target && _cleared(d))
         : _world.Gen.Dungeons.Count(d => d.Element.Id() == g.Target && _cleared(d));
 
@@ -77,6 +82,14 @@ public partial class QuestKeeper : Node3D
             return true;
         }
         return false;
+    }
+
+    /// <summary>Aélis est abordée. Vrai si elle a de quoi conclure l'histoire.</summary>
+    public bool MeetCaptive()
+    {
+        if (Journal.Active.FirstOrDefault(a => a.Quest.EndPerson == Quest.Captive && Journal.Ready(a)) is not { } done) return false;
+        _open(new QuestTalk("Aélis", "", [(done.Quest, done)]));
+        return true;
     }
 
     private IEnumerable<ActiveQuest> Ending(int village, int person) => Journal.Active.Where(a => (a.Quest.EndVillage, a.Quest.EndPerson) == (village, person) && Journal.Ready(a)).OrderBy(a => a.Quest.Kind);
@@ -111,11 +124,12 @@ public partial class QuestKeeper : Node3D
         if (q.Points > 0)
         {
             _player.Skills.Award(q.Points);
-            _events.OnMessage($"+{q.Points} point de compétence");
+            _events.OnMessage($"+{q.Points} point{(q.Points > 1 ? "s" : "")} de compétence");
         }
         Sfx.Play("niveau");
         _announce(q.Kind == QuestKind.Notice ? "Prime touchée" : "Quête accomplie");
         _events.OnFeat("quete_finie");
+        Concluded?.Invoke(q);
         return true;
     }
 
@@ -133,6 +147,7 @@ public partial class QuestKeeper : Node3D
 
     public string EndName(Quest q)
     {
+        if (q.EndPerson == Quest.Captive) return "la princesse Aélis, au château";
         VillageSite? v = q.EndVillage < _world.Gen.Villages.Length ? _world.Gen.Villages[q.EndVillage] : null;
         return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{Book.Who(q.EndVillage, q.EndPerson).Name}, à {v.Name}";
     }
@@ -151,7 +166,10 @@ public partial class QuestKeeper : Node3D
     {
         if (Journal.Tracked is not { } a || World.World.Indoors(_player.GlobalPosition)) return null;
         Vector3 me = _player.GlobalPosition;
-        if (Journal.Ready(a)) return Person(a.Quest.EndVillage, a.Quest.EndPerson);
+        // Dans l'enceinte du château, plus besoin de repère.
+        Castle.CastleSite castle = _world.Gen.Castle;
+        if (castle.Far(me.X, me.Z) < Castle.CastleSite.Veil && a.Quest.Goals.Any(g => g.Kind == GoalKind.Castle)) return null;
+        if (Journal.Ready(a)) return a.Quest.EndPerson == Quest.Captive ? (castle.Position, "Aélis") : Person(a.Quest.EndVillage, a.Quest.EndPerson);
         var ways = new List<(Vector3 To, string Label)>();
         for (int i = 0; i < a.Quest.Goals.Count; i++)
         {
