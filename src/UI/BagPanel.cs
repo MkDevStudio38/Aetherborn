@@ -17,6 +17,8 @@ public partial class BagPanel : Control
     private readonly List<Action> _recipeRefresh = [];
     private readonly WornView[] _worn = new WornView[Equipment.Slots.Length];
     private Label _sum = null!;
+    /// <summary>Ouvre le livre des recettes.</summary>
+    public Action Browse { get; set; } = () => { };
 
     public void Setup(Player player)
     {
@@ -52,11 +54,8 @@ public partial class BagPanel : Control
             _recipeRefresh.Add(view.Refresh);
             list.AddChild(view);
         }
-        Label more = UiKit.Label($"Les métiers ouvrent d'autres recettes, à la forge, à la marmite et à l'alambic des villages. {Controls.Label(Controls.Jobs)} pour les voir.", 15, UiKit.Muted);
-        more.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        list.AddChild(more);
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 440), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        craft.AddChild(scroll.With(list));
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 386), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        craft.With(scroll.With(list), UiKit.Button($"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]", () => Browse()));
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));

@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --coffres (coffres de l'île), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --coffres (coffres de l'île), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -71,6 +71,7 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--coffres")) await Treasures(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--melee")) await Brawl(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--quetes")) await Adventure(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--recettes")) await Reading(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--metiers")) await Working(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--village")) await Visit(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);

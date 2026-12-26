@@ -42,6 +42,8 @@ public partial class Monster : CharacterBody3D
         [MonsterKind.Beast] = new("bete", "Bête", 1100, 4.3f, 24, 3.7f, 0.8f, 0.8f) { Radius = 1.0f, Height = 2.4f, Boss = true, Sight = 17, Slam = 6, Gold = (90, 130), Loot = [("cristal", 1f)] },
     };
 
+    public static MonsterDef DefOf(MonsterKind k) => Table[k];
+
     private const string Group = "monstres";
     /// <summary>Durée et vitesse d'une charge, puis temps où la Bête reste assommée si elle finit contre un mur.</summary>
     private const float RushTime = 1.15f, RushSpeed = 15f, DazeTime = 2.8f;

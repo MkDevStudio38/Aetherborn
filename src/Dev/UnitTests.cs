@@ -528,6 +528,8 @@ public static class UnitTests
         string[] unsold = [.. Works.Items.Where(i => Market.Of(i.Id) == null).Select(i => i.Id)];
         Check(unsold.Length == 0 && Catalog.Recipes.All(r => r.Job != Job.None || r is { Level: 0, Bench: Bench.None }) && Catalog.Recipes.GroupBy(r => r.Result).All(g => g.Count() == 1), "chaque ouvrage a son prix et sa recette son métier " + string.Join(", ", unsold));
         Check(Catalog.Recipes.All(r => r.Level == 0 || r.Bench != Bench.None) && Catalog.Recipes.All(r => r.Level <= Jobs.MaxLevel), "les recettes avancées se font à un poste de travail");
+        string[] lost = [.. Catalog.Recipes.SelectMany(r => r.Cost).Select(c => c.Item).Distinct().Where(i => Sources.Of(i).Count == 0 && Catalog.Recipes.All(r => r.Result != i))];
+        Check(lost.Length == 0, "le livre dit où trouver chaque ingrédient " + string.Join(", ", lost));
         Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
         // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
         string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune"];
