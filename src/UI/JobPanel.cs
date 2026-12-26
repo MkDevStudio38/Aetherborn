@@ -5,6 +5,7 @@ using Aetherborn.Core;
 using Aetherborn.Crafts;
 using Aetherborn.Entities;
 using Aetherborn.Items;
+using Aetherborn.World;
 using Godot;
 
 namespace Aetherborn.UI;
@@ -104,8 +105,24 @@ public partial class JobPanel : Control
             _recipes.Add(view);
             _list.AddChild(view);
         }
+        if (_recipes.Count == 0) foreach (Control c in Harvests(job)) _list.AddChild(c);
         _scroll.ScrollVertical = 0;
         Refresh();
+    }
+
+    /// <summary>Ce qui se récolte dans ce métier, du plus instructif au plus courant.</summary>
+    private static IEnumerable<Control> Harvests(Job job)
+    {
+        var kinds = Enum.GetValues<PropType>().Where(t => Jobs.Lesson(t).Job == job).GroupBy(t => (PropDefs.Of(t).Drops[0].Item, Jobs.Lesson(t).Xp)).OrderByDescending(g => g.Key.Xp);
+        foreach (var g in kinds)
+        {
+            Label names = UiKit.Label(string.Join(", ", g.Select(t => PropDefs.Of(t).Name)), 17);
+            names.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            var icon = new TextureRect { Texture = UiKit.Icon(g.Key.Item), CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+            yield return UiKit.Row(12).With(icon, names, UiKit.Label($"+{g.Key.Xp} expérience", 16, UiKit.Gold), new Control { CustomMinimumSize = new Vector2(6, 0) });
+        }
     }
 
     private void Refresh()
@@ -126,7 +143,6 @@ public partial class JobPanel : Control
         }
         _where.Text = At == Bench.None ? "" : $"Tu es devant {(At == Bench.Alembic ? "l'" : "la ")}{Jobs.BenchName(At)}.";
         _where.Visible = At != Bench.None && Jobs.JobOf(At) == _shown;
-        _scroll.Visible = _recipes.Count > 0;
         foreach (RecipeView r in _recipes) r.Refresh();
     }
 }

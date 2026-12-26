@@ -22,6 +22,7 @@ public partial class Game : Node
     public Objectives? Objectives { get; private set; }
     public DungeonKeeper? Keeper { get; private set; }
     public VillageKeeper? Villages { get; private set; }
+    public Treasures.TreasureKeeper? Treasures { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -96,8 +97,8 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
         _hud = null; _bag = null; _skills = null; _trade = null; _jobs = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
@@ -118,6 +119,7 @@ public partial class Game : Node
         World?.ApplySettings(Settings);
         Magic.SpellFx.Lights = Settings.Quality > 0;
         if (Villages != null) Villages.Quality = Settings.Quality;
+        if (Treasures != null) Treasures.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
 
@@ -141,6 +143,8 @@ public partial class Game : Node
         Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(Keeper);
         Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text));
+        AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 });
+        Treasures.Setup(World, Player, Spawner, events, save, Save);
         Magic.SpellFx.Lights = Settings.Quality > 0;
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);

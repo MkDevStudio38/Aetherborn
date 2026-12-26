@@ -46,6 +46,8 @@ public sealed class SaveData
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>
     public Dictionary<string, int> Jobs { get; set; } = [];
     public Dictionary<string, float> Boons { get; set; } = [];
+    /// <summary>Coffres de l'île déjà vidés, par clé.</summary>
+    public HashSet<int> Treasures { get; set; } = [];
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>

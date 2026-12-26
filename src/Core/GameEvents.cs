@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « metier ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « metier », « coffre ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
     /// <summary>Un métier gagne un niveau : son identifiant (« bucheron », « forgeron »…) et le niveau atteint.</summary>

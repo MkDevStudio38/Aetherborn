@@ -34,7 +34,7 @@ public static class Market
         new("resine", 1, 5, Merchant.General), new("gemme", 1, 26, Merchant.Smith), new("herbe_lune", 1, 9, Merchant.Herbalist), new("acier", 1, 13, Merchant.Smith),
         new("epee_acier", 1, 78, Merchant.Smith), new("hache_acier", 1, 56, Merchant.Smith), new("pioche_acier", 1, 76, Merchant.Smith), new("bottes_acier", 1, 56, Merchant.Smith), new("casque_acier", 1, 70, Merchant.Smith), new("plastron_acier", 1, 140, Merchant.Smith), new("medaillon", 1, 150, Merchant.Smith), new("lame_maitre", 1, 240, Merchant.Smith),
         new("brochette", 1, 4, Merchant.Herbalist), new("confiture", 1, 6, Merchant.Herbalist), new("tarte", 1, 12, Merchant.Herbalist), new("soupe_lune", 1, 17, Merchant.Herbalist), new("festin", 1, 34, Merchant.Herbalist),
-        new("onguent", 1, 10, Merchant.Herbalist), new("potion_force", 1, 16, Merchant.Herbalist), new("potion_pierre", 1, 20, Merchant.Herbalist), new("potion_vent", 1, 24, Merchant.Herbalist), new("grande_fiole", 1, 34, Merchant.Herbalist), new("elixir", 1, 72, Merchant.Herbalist),
+        new("onguent", 1, 10, Merchant.Herbalist), new("potion_force", 1, 16, Merchant.Herbalist), new("potion_pierre", 1, 20, Merchant.Herbalist), new("potion_vent", 1, 24, Merchant.Herbalist), new("grande_fiole", 1, 31, Merchant.Herbalist), new("elixir", 1, 72, Merchant.Herbalist),
     }.ToDictionary(w => w.Item);
 
     private static readonly Dictionary<Merchant, (string Item, int Lots)[]> Shelves = new()

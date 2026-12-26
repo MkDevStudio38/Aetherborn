@@ -276,29 +276,16 @@ public partial class Dungeon : Node3D
 
     private void AddChest(int index, Vector3 at, Vector3 outward)
     {
-        bool grand = index < 0, open = _state.Chests.Contains(index);
-        var (box, lid) = DungeonArt.Chest(_decor, Lit(at + Vector3.Up * 0.5f).Max(new Vector2(0.3f, 0)), grand);
-        var node = new Node3D { Transform = new Transform3D(Facing(outward).Scaled(Vector3.One * (grand ? 1.25f : 1)), at) };
-        node.AddChild(new MeshInstance3D { Mesh = box, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        var cover = new MeshInstance3D { Mesh = lid, Position = new Vector3(0, 0.5f, -0.32f), RotationDegrees = new Vector3(open ? -105 : 0, 0, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        node.AddChild(cover);
-        AddChild(node);
-        if (open) return;
-        Interactable point = null!;
-        point = new Interactable("ouvrir le coffre", () =>
+        AddChild(new Treasures.Chest(_decor, Lit(at + Vector3.Up * 0.5f).Max(new Vector2(0.3f, 0)), index < 0, _state.Chests.Contains(index), () =>
         {
             // Le butin ne doit jamais se perdre faute de place.
-            if (_player.Bag.Slots.Count(s => s == null) < 4) { _events.OnMessage("Libère d'abord quatre cases dans ton sac."); return; }
-            point.Enabled = false;
+            if (_player.Bag.Slots.Count(s => s == null) < 4) { _events.OnMessage("Libère d'abord quatre cases dans ton sac."); return false; }
             _state.Chests.Add(index);
-            Sfx.Play("coffre");
-            Tween t = cover.CreateTween();
-            t.TweenProperty(cover, "rotation_degrees:x", -105f, 0.6f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-            SpellFx.Sparks(this, node.GlobalPosition + Vector3.Up * 0.7f, new Color("ffd772"), grand ? 40 : 18, 3.5f);
             foreach ((string id, int count) in Loot(index)) _player.Gain(id, count);
+            _events.OnFeat("coffre");
             _save();
-        }) { Position = at + outward * 0.3f };
-        AddChild(point);
+            return true;
+        }) { Transform = new Transform3D(Facing(outward), at) });
     }
 
     /// <summary>Un objet d'équipement que le héros n'a pas encore, plus quelques provisions.</summary>

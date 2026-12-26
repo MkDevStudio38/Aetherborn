@@ -5,10 +5,12 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using Aetherborn.Core;
+using Aetherborn.Crafts;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Treasures;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -35,6 +37,8 @@ public static class UnitTests
         Dungeons();
         Places();
         Trading();
+        Trades();
+        Chests();
         Heroes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
@@ -299,7 +303,7 @@ public static class UnitTests
         // Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.
         var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
         for (int round = 0; round < 8; round++)
-            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
+            foreach ((string item, float count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count * (Jobs.CanDouble(r) ? 1 + Jobs.BestDouble : 1), r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, (float)b.Count, b.Cost))))
                 if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
         string[] leaks = [.. from w in Market.All from m in kinds where Market.Wants(m, w.Item) && Market.Offer(m, w) >= cost[w.Item] * w.Lot select $"{w.Item} chez {m} ({cost[w.Item] * w.Lot:0.0} contre {Market.Offer(m, w)})"];
         Check(leaks.Length == 0, "acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or " + string.Join(", ", leaks));
@@ -337,6 +341,105 @@ public static class UnitTests
         Check(Gossip.Way(Vector3.Zero, Vector3.Forward) == "au nord" && Gossip.Way(Vector3.Zero, Vector3.Right) == "à l'est" && Gossip.Way(Vector3.Zero, new Vector3(-1, 0, 1)) == "au sud-ouest", "les villageois connaissent les points cardinaux");
         Person[] folk = Person.Of(site, 7);
         Check(folk.Select(p => p.Name).Distinct().Count() == 7 && Enumerable.Range(0, 12).Select(i => Gossip.Line(folk[4], site, new WorldGen(77), _ => false, i)).Distinct().Count() >= 6, "les habitants ont des noms différents et plusieurs choses à dire");
+    }
+
+    private static void Chests()
+    {
+        int clash = 0, blocked = 0, fewest = 999, fewestCaves = 999, floating = 0;
+        bool same = true, unique = true, near = true;
+        var watch = Stopwatch.StartNew();
+        double slowest = 0;
+        int[] seeds = [1, 77, 20260, 2000000000];
+        foreach (int seed in seeds)
+        {
+            var g = new WorldGen(seed);
+            _ = g.Villages;
+            var all = new List<Treasure>();
+            for (int j = -11; j <= 11; j++) for (int i = -11; i <= 11; i++)
+            {
+                watch.Restart();
+                all.AddRange(TreasureSites.In(g, i, j));
+                slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+            }
+            Vector3 home = g.FindSpawn();
+            List<Treasure> wild = [.. all.Where(t => t.Kind is TreasureKind.Wild or TreasureKind.Camp)], caves = [.. all.Where(t => t.Kind == TreasureKind.Cave)];
+            fewest = Math.Min(fewest, wild.Count);
+            fewestCaves = Math.Min(fewestCaves, caves.Count);
+            near &= wild.Any(t => t.Position.DistanceTo(home) < 200);
+            foreach (Treasure t in wild)
+            {
+                if (t.Position.Y < 1 || g.VillageNear(t.Position.X, t.Position.Z, VillageSites.Blend) != null || g.DungeonNear(t.Position.X, t.Position.Z, 14) != null) clash++;
+                if (MathF.Abs(g.Height(t.Position.X, t.Position.Z) - t.Position.Y) > 0.01f) floating++;
+            }
+            clash += caves.Count(t => g.Height(t.Position.X, t.Position.Z) - t.Position.Y < 7);
+            foreach (VillageSite v in g.Villages)
+                foreach (Treasure t in TreasureSites.In(v))
+                {
+                    all.Add(t);
+                    Vector2 at = v.ToLocal(t.Position.X, t.Position.Z);
+                    Vector3 before = t.Position + new Vector3(MathF.Sin(t.Yaw), 0, MathF.Cos(t.Yaw)) * 1.2f;
+                    if (v.Plan.Buildings.Any(b => b.Covers(at, 0.3f) || b.Covers(v.ToLocal(before.X, before.Z), 0.3f)) || v.Plan.Things.Any(o => o.At.DistanceTo(at) < 1.1f)) blocked++;
+                }
+            unique &= all.Select(t => t.Key).Distinct().Count() == all.Count;
+            same &= TreasureSites.In(new WorldGen(seed), 1, 1).SequenceEqual(TreasureSites.In(g, 1, 1));
+            GD.Print($"        graine {seed} : {wild.Count(t => t.Kind == TreasureKind.Wild)} coffres isolés, {wild.Count(t => t.Kind == TreasureKind.Camp)} camps, {caves.Count} en grotte, {g.Villages.Length * 3} dans les villages");
+            foreach (Treasure t in all)
+            {
+                var loot = Loot.Of(t, _ => false);
+                if (loot.Count is < 3 or > 5 || loot.Any(l => l.Count < 1 || !Catalog.Items.ContainsKey(l.Item)) || loot.Select(l => l.Item).Distinct().Count() != loot.Count) blocked += 100;
+                if (Loot.Of(t, _ => true).Any(l => Catalog.Items[l.Item].Slot != EquipSlot.None)) blocked += 1000;
+            }
+        }
+        Check(fewest >= 25 && fewestCaves >= 25 && near, $"chaque île cache assez de coffres (au moins {fewest} dehors et {fewestCaves} en grotte), dont un près du départ");
+        Check(clash == 0 && floating == 0, $"les coffres sont au sec, au sol, loin des donjons et des villages ({clash}, {floating})");
+        Check(blocked == 0, $"les coffres des villages sont accessibles et tous les butins sont valables ({blocked})");
+        Check(same && unique, "la même graine redonne les mêmes coffres, chacun avec sa clé");
+        Check(slowest < 60, $"une case se calcule vite (au pire {slowest:0} ms)");
+    }
+
+    private static void Trades()
+    {
+        string[] unsold = [.. Works.Items.Where(i => Market.Of(i.Id) == null).Select(i => i.Id)];
+        Check(unsold.Length == 0 && Catalog.Recipes.All(r => r.Job != Job.None || r is { Level: 0, Bench: Bench.None }) && Catalog.Recipes.GroupBy(r => r.Result).All(g => g.Count() == 1), "chaque ouvrage a son prix et sa recette son métier " + string.Join(", ", unsold));
+        Check(Catalog.Recipes.All(r => r.Level == 0 || r.Bench != Bench.None) && Catalog.Recipes.All(r => r.Level <= Jobs.MaxLevel), "les recettes avancées se font à un poste de travail");
+        Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
+        // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
+        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune"];
+        var made = new HashSet<string>(raw);
+        for (int l = 0; l <= Jobs.MaxLevel; l++) for (int again = 0; again < 3; again++) foreach (Recipe r in Catalog.Recipes.Where(r => r.Level <= l && r.Cost.All(c => made.Contains(c.Item)))) made.Add(r.Result);
+        Check(Catalog.Recipes.All(r => made.Contains(r.Result)), "toutes les recettes sont atteignables");
+
+        var save = new SaveData();
+        var jobs = new Jobs(save);
+        var rises = new List<int>();
+        jobs.Raised += (j, l) => { if (j == Job.Woodcutter) rises.Add(l); };
+        Check(jobs.Extra(PropType.Oak, 0) == 0 && jobs.Lucky(PropType.Oak, false, 0) == null && jobs.Vigour(PropType.Oak) == 1, "sans métier, la récolte ne change pas");
+        int trees = 0;
+        while (jobs.Level(Job.Woodcutter) < Jobs.MaxLevel) { (Job j, int xp) = Jobs.Lesson(PropType.Oak); jobs.Practice(j, xp); trees++; }
+        Check(rises.SequenceEqual(Enumerable.Range(1, Jobs.MaxLevel)) && trees is > 150 and < 350, $"on devient maître bûcheron en {trees} arbres, sans sauter de niveau");
+        jobs.Practice(Job.Woodcutter, 999);
+        Check(jobs.Progress(Job.Woodcutter) == (Jobs.MaxLevel, 0, 0) && jobs.Level(Job.Miner) == 0, "le niveau est plafonné et les métiers sont indépendants");
+        Check(jobs.Extra(PropType.Oak, 0.79f) == 1 && jobs.Extra(PropType.Oak, 0.81f) == 0 && jobs.Lucky(PropType.Oak, false, 0.49f) == "resine" && jobs.Lucky(PropType.Rock, false, 0) == null, "le maître bûcheron rapporte plus et trouve de la résine");
+        jobs.WriteTo(save);
+        var back = new Jobs(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(back.Level(Job.Woodcutter) == Jobs.MaxLevel && back.Level(Job.Cook) == 0, "les métiers se sauvegardent");
+        Check(new Jobs(JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Seed":5}""")!).Level(Job.Smith) == 0, "une partie d'avant les métiers se recharge");
+
+        Recipe steel = Catalog.Recipes.First(r => r.Result == "acier"), axe = Catalog.Recipes.First(r => r.Result == "hache");
+        Check(!back.Knows(steel) && back.Knows(axe), "l'acier demande un forgeron, la hache de pierre non");
+        while (back.Level(Job.Smith) < 4) back.Practice(Job.Smith, back.LessonOf(axe));
+        Check(back.Knows(steel) && back.LessonOf(steel) == steel.Xp && back.LessonOf(axe) == 1, "une recette trop facile n'apprend presque plus rien");
+        Check(!Jobs.CanDouble(steel) && Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "tarte")) && !Jobs.CanDouble(Catalog.Recipes.First(r => r.Result == "baton")), "seuls les ouvrages de la marmite et de l'alambic se doublent");
+        Check(Enum.GetValues<PropType>().All(t => Jobs.Lesson(t) is { Xp: > 0, Job: Job.Woodcutter or Job.Miner or Job.Gatherer }), "toute récolte apprend un métier");
+
+        var boons = new Boons(save);
+        boons.Grant(Boon.Force, 3); boons.Grant(Boon.Force, 3); boons.Pass(60);
+        boons.WriteTo(save);
+        var kept = new Boons(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!);
+        Check(kept.If(Boon.Force, 5) == 5 && kept.If(Boon.Wind, 5) == 0 && kept.Active.Single().Left == 120, "deux potions identiques ne se cumulent pas, et le temps restant se sauvegarde");
+        kept.Pass(121);
+        Check(!kept.Has(Boon.Force), "un renfort finit par s'éteindre");
+        Check(Works.Items.All(i => i.Consumable || i.Slot != EquipSlot.None || i.Tool != ToolKind.None || Catalog.Recipes.Any(r => r.Cost.Any(c => c.Item == i.Id))), "chaque objet des métiers sert à quelque chose");
     }
 
     private static void Heroes()

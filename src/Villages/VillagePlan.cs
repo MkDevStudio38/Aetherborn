@@ -99,7 +99,7 @@ public sealed class VillagePlan
         Building inn = Buildings[3];
         Vector2 ahead = inn.Front, aside = new(ahead.Y, -ahead.X);
         Things.Add(new Thing(ThingKind.Cauldron, inn.At + ahead * (inn.Depth / 2 + 1.7f) + aside * 2.9f, inn.Yaw));
-        Things.Add(new Thing(ThingKind.Alembic, Dir(6.5f * Slot) * 9.5f, Facing(-Dir(6.5f * Slot))));
+        Things.Add(new Thing(ThingKind.Alembic, Dir(6.72f * Slot) * 9.6f, Facing(-Dir(6.72f * Slot))));
         foreach (Thing bench in new[] { Cauldron, Alembic }) Paths.Add((bench.At.Normalized() * (Plaza - 1), bench.At, 1.3f));
 
         foreach (float at in new[] { 1.5f, 2.5f, 4.55f, 6.5f })

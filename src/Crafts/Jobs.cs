@@ -36,9 +36,9 @@ public sealed class Jobs
         new(Job.Woodcutter, "bucheron", "Bûcheron", "hache", "Abats des arbres.") { Perk = l => $"Coups {l * 6} % plus forts sur les arbres, {l * 8} % de chances d'un bois en plus{Rare(Job.Woodcutter, l)}." },
         new(Job.Miner, "mineur", "Mineur", "pioche", "Casse des rochers et des filons, creuse la pierre.") { Perk = l => $"Coups {l * 6} % plus forts sur la roche, {l * 8} % de chances d'un minerai en plus{Rare(Job.Miner, l)}." },
         new(Job.Gatherer, "cueilleur", "Cueilleur", "herbe_lune", "Ramasse baies, champignons, herbes et fleurs.") { Perk = l => $"{l * 8} % de chances d'une plante en plus{Rare(Job.Gatherer, l)}{(l >= 2 ? ", le double la nuit" : "")}." },
-        new(Job.Smith, "forgeron", "Forgeron", "marteau", "Fabrique outils, armes et armures.") { Perk = _ => "Chaque niveau ouvre des recettes d'acier, à la forge d'un village." },
-        new(Job.Cook, "cuisinier", "Cuisinier", "ragout", "Prépare des plats.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée. Les meilleurs plats renforcent pour quelques minutes." },
-        new(Job.Alchemist, "alchimiste", "Alchimiste", "potion_force", "Prépare remèdes, fioles et potions.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée. Les potions renforcent pour quelques minutes." },
+        new(Job.Smith, "forgeron", "Forgeron", "acier", "Fabrique outils, armes et armures.") { Perk = _ => "Chaque niveau ouvre des recettes d'acier, à la forge d'un village." },
+        new(Job.Cook, "cuisinier", "Cuisinier", "ragout", "Prépare des plats.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à la marmite. Les meilleurs plats renforcent pour quelques minutes." },
+        new(Job.Alchemist, "alchimiste", "Alchimiste", "potion_force", "Prépare remèdes, fioles et potions.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à l'alambic. Les potions renforcent pour quelques minutes." },
     ];
 
     private static readonly Dictionary<Job, Find> Finds = new()
@@ -129,6 +129,7 @@ public sealed class Jobs
 
     /// <summary>Plus grande part de fabrications gratuites possible, pour vérifier que le commerce n'y perd pas.</summary>
     public const float BestDouble = 0.03f * MaxLevel;
-    public static bool CanDouble(Recipe r) => r.Job is Job.Cook or Job.Alchemist && Catalog.Items[r.Result].Consumable;
+    /// <summary>Seulement aux postes de travail : une fiole d'éther doublée puis troquée contre des cristaux rapporterait sans fin.</summary>
+    public static bool CanDouble(Recipe r) => r.Bench is Bench.Kitchen or Bench.Alembic;
     public bool Doubles(Recipe r, float roll) => CanDouble(r) && roll < 0.03f * Level(r.Job);
 }
