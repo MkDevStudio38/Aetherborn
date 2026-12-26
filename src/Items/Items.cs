@@ -23,7 +23,9 @@ public sealed record ItemDef(string Id, string Name, string Info)
     /// <summary>Renfort passager, et sa durée en minutes.</summary>
     public Boon Boon { get; init; }
     public float Minutes { get; init; }
-    public bool Consumable => Food > 0 || Heal > 0 || Ether > 0 || Boon != Boon.None;
+    /// <summary>Arrête le venin.</summary>
+    public bool Cures { get; init; }
+    public bool Consumable => Food > 0 || Heal > 0 || Ether > 0 || Boon != Boon.None || Cures;
 
     // Équipement porté, et armes élémentaires.
     public EquipSlot Slot { get; init; }
@@ -55,6 +57,7 @@ public sealed record ItemDef(string Id, string Name, string Info)
             if (Heal > 0) l.Add($"Rend {Heal:0} vie");
             if (Food > 0) l.Add($"Calme la faim de {Food:0}");
             if (Ether > 0) l.Add($"Rend {Ether:0} éther");
+            if (Cures) l.Add("arrête le venin");
             if (Boon != Boon.None) l.Add($"{Boons.Effect(Boon)} pendant {Minutes:0} min");
             string all = string.Join(", ", l);
             return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
@@ -122,6 +125,7 @@ public static class Catalog
             .. Shields.Items,
             .. Works.Items,
             .. Farm.Goods.Items,
+            .. Spoils.Items,
         ]) Items[d.Id] = d;
     }
 
@@ -148,5 +152,6 @@ public static class Catalog
         .. Shields.Recipes,
         .. Works.Recipes,
         .. Farm.Goods.Recipes,
+        .. Spoils.Recipes,
     ];
 }

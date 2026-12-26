@@ -16,6 +16,10 @@ uniform float shed = 0.0;                                         // épaisseur 
 uniform float hops = 0.0;                                         // 1 = bondit (lapin)
 // Pose, réglée à chaque image.
 uniform float phase = 0.0; uniform float stride = 0.0; uniform float bow = 0.0; uniform float look = 0.0; uniform float flap = 0.0; uniform float young = 0.0;
+// Bêtes hostiles (tools/monstres.py) : hanches des quatre paires de pattes, mâchoire, goitre, dard, pinces.
+uniform vec3 hips[4]; uniform vec2 jaw;
+uniform float frost = 0.0;                                        // 1 = pelage blanc
+uniform float gape = 0.0; uniform float puff = 0.0; uniform float sting = 0.0; uniform float rear = 0.0;
 global uniform vec3 ambient_sky;
 
 varying vec3 ambient; varying vec3 rest; varying vec3 side; varying float sun;
@@ -26,6 +30,11 @@ void vertex() {
 	int limb = int(round(UV2.x * 8.0));
 	float w = UV2.y;
 	vec3 p = VERTEX, n = NORMAL;
+	if (limb == 16) {
+		// La mâchoire s'ouvre, puis suit la tête.
+		p.yz = turn(p.yz - jaw, -gape) + jaw; n.yz = turn(n.yz, -gape);
+		limb = 1;
+	}
 	rest = p;
 	side = abs(n);
 	p -= n * shed * COLOR.a;
@@ -46,11 +55,31 @@ void vertex() {
 		p.yz = turn(p.yz - knee, f) + knee; n.yz = turn(n.yz, f);
 		p.yz = turn(p.yz - hip, swing * w) + hip; n.yz = turn(n.yz, swing * w);
 	} else if (limb == 6) {
+		float back = -sting * w;
+		p.yz = turn(p.yz - tail_root, back) + tail_root; n.yz = turn(n.yz, back);
 		float a = w * (sin(TIME * 1.4 + seed * 9.0) * 0.18 + beat * 0.15);
 		p.xy = turn(vec2(p.x, p.y - tail_root.x), a) + vec2(0.0, tail_root.x);
 	} else if (limb == 7) {
 		float a = flap * (0.75 + 0.75 * sin(TIME * 34.0)) * w * sign(p.x);
 		p.xy = turn(vec2(p.x, p.y - tail_root.x), a) + vec2(0.0, tail_root.x);
+	}
+	else if (limb >= 8 && limb <= 15) {
+		// Huit pattes : quatre au sol pendant que les quatre autres avancent.
+		int pair = (limb - 8) / 2, right = (limb - 8) % 2;
+		float s = right == 1 ? 1.0 : -1.0, t = phase + float((pair + right) % 2) * 3.1416 + float(pair) * 0.35;
+		float sweep = sin(t) * stride * 0.34 * s, lift = max(0.0, cos(t)) * stride * 0.26 + (pair == 0 ? rear * (0.62 + 0.10 * sin(TIME * 9.0 + s)) : 0.0);
+		vec3 hip = hips[pair] * vec3(s, 1.0, 1.0);
+		p -= hip;
+		p.xy = turn(p.xy, lift * s); n.xy = turn(n.xy, lift * s);
+		p.xz = turn(p.xz, sweep); n.xz = turn(n.xz, sweep);
+		p += hip;
+	} else if (limb == 17) {
+		p += n * w * (puff * 0.13 + 0.012 * sin(TIME * 6.0 + seed * 5.0));
+	} else if (limb >= 18) {
+		// Les pinces s'écartent pendant l'élan et se referment sur le coup.
+		float s = limb == 19 ? 1.0 : -1.0, a = (rear * 0.45 + 0.05 * sin(TIME * 1.7 + s)) * s;
+		vec2 at = hips[0].xz * vec2(s, 1.0) + vec2(0.0, -0.12);
+		p.xz = turn(p.xz - at, a) + at; n.xz = turn(n.xz, a);
 	}
 	// Respiration, balancement du pas, bond.
 	if (limb == 0) p.x *= 1.0 + 0.012 * sin(TIME * 1.9 + seed * 7.0);
@@ -74,11 +103,13 @@ void fragment() {
 		c = mix(c, patch_tone * (0.45 + 0.55 * dot(c, vec3(0.45))), smoothstep(-0.03, 0.03, texture(coat, at).a - 1.0 + patches) * COLOR.a);
 	}
 	c *= tint;
+	c = mix(c, vec3(0.62, 0.70, 0.80) * (0.35 + 1.1 * dot(c, vec3(0.8))), frost * step(0.5, UV.x));
 	c *= mix(1.0, 0.38 + g * 1.22, UV.x);
 	ALBEDO = c;
-	ROUGHNESS = UV.y;
+	ROUGHNESS = min(UV.y, 1.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * ambient * (1.0 + rim * 0.9 * UV.x) + ambient * UV.y * UV.y * 0.10 * smoothstep(0.2, 1.0, NORMAL.y);
+	if (UV.y > 1.5) EMISSION = mix(COLOR.rgb, vec3(0.15, 0.55, 1.0), frost) * 2.2;                   // yeux qui luisent
 }
 
 void light() {

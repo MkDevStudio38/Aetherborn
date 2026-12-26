@@ -18,3 +18,4 @@ godot --headless --fixed-fps 60 -- --essai --quetes
 godot --headless --fixed-fps 60 -- --essai --chateau
 godot --headless --fixed-fps 60 -- --essai --ferme
 godot --headless --fixed-fps 60 -- --essai --maison
+godot --headless --fixed-fps 60 -- --essai --nature

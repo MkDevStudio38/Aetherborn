@@ -311,7 +311,19 @@ public sealed class QuestBook
             return Post(k, title, pitch, Fee(item, count), Bring(item, count));
         }
         int hunted = 4 + village;
-        return _notices[(village, day)] = [Errand(0, first), Errand(1, second), Post(2, "Chasse aux gobelins", $"Le village paie pour chaque gobelin de moins entre ici et la mer. Il en faut {hunted}.", 5 * hunted, Slay("gobelin", hunted, "Vaincs des gobelins"))];
+        // Un jour sur deux, la prime vise la bête qui hante la région.
+        Entities.MonsterKind dread = (day + village) % 2 == 0 ? Entities.MonsterKind.Goblin : Entities.Wilds.Dread(_gen.BiomeAt(v.Position.X, v.Position.Z));
+        Quest Hunt(string title, string pitch, int count, int each, string text) => Post(2, title, pitch, each * count, Slay(Entities.Monster.DefOf(dread).Id, count, text));
+        Quest hunt = dread switch
+        {
+            Entities.MonsterKind.Wolf => Hunt("Les loups rôdent", "Ils viennent la nuit, en meute, et repartent avec un mouton. Une torche en main, on dort mieux.", 3 + village, 8, "Vaincs des loups"),
+            Entities.MonsterKind.Boar => Hunt("Potagers retournés", "Des sangliers labourent nos rangs de choux. On les trouve en prairie et en forêt, de jour.", 2 + village / 2, 9, "Vaincs des sangliers"),
+            Entities.MonsterKind.Scorpion => Hunt("Sous les pierres", "Secoue tes bottes avant de les mettre. Mieux : va régler le problème dans les dunes.", 2 + village / 2, 11, "Vaincs des scorpions géants"),
+            Entities.MonsterKind.Toad => Hunt("Le chœur du marais", "Ils coassent toute la nuit et crachent sur le linge. Plus personne n'ose aller au lavoir.", 3 + village / 2, 9, "Vaincs des crapauds géants"),
+            Entities.MonsterKind.Golem => Hunt("La montagne marche", "Un rocher a traversé la route, puis il est revenu. Les convois ne passent plus.", 1 + village / 2, 24, "Vaincs des golems de pierre"),
+            _ => Hunt("Chasse aux gobelins", $"Le village paie pour chaque gobelin de moins entre ici et la mer. Il en faut {hunted}.", hunted, 5, "Vaincs des gobelins"),
+        };
+        return _notices[(village, day)] = [Errand(0, first), Errand(1, second), hunt];
     }
 
     public static IEnumerable<(string Item, int Count, int Gold)> Fees => Errands.Select(e => (e.Item, e.Count, Fee(e.Item, e.Count)));

@@ -69,11 +69,12 @@ public partial class Critter : CharacterBody3D
 
     private static readonly Dictionary<string, Mesh> Meshes = [];
 
-    public static Mesh MeshOf(string name)
+    /// <param name="file">Fichier de assets/corps qui contient le modèle.</param>
+    public static Mesh MeshOf(string name, string file = "animaux")
     {
-        if (Meshes.Count == 0)
+        if (!Meshes.ContainsKey(name))
         {
-            var scene = GD.Load<PackedScene>("res://assets/corps/animaux.glb").Instantiate<Node3D>();
+            var scene = GD.Load<PackedScene>($"res://assets/corps/{file}.glb").Instantiate<Node3D>();
             foreach (Node n in scene.FindChildren("*", nameof(MeshInstance3D), true, false)) Meshes[n.Name] = ((MeshInstance3D)n).Mesh;
             scene.Free();
         }

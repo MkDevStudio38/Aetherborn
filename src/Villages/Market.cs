@@ -42,13 +42,16 @@ public static class Market
         new("ble", 5, 6, Merchant.General), new("carotte", 4, 5, Merchant.Herbalist), new("chou", 3, 5, Merchant.Herbalist), new("citrouille", 1, 4, Merchant.Herbalist),
         new("oeuf", 3, 4, Merchant.Herbalist), new("lait", 1, 3, Merchant.Herbalist), new("laine", 2, 5, Merchant.General), new("viande", 2, 5, Merchant.General),
         new("viande_grillee", 1, 5, Merchant.Herbalist), new("omelette", 1, 5, Merchant.Herbalist), new("fromage", 1, 7, Merchant.Herbalist), new("soupe_citrouille", 1, 8, Merchant.Herbalist), new("potee", 1, 10, Merchant.Herbalist), new("gateau", 1, 14, Merchant.Herbalist),
+        // Dépouilles des bêtes de l'île.
+        new("peau", 1, 4, Merchant.General), new("venin", 1, 6, Merchant.Herbalist), new("antidote", 1, 9, Merchant.Herbalist),
+        new("toque_fourrure", 1, 17, Merchant.General), new("manteau_fourrure", 1, 32, Merchant.General), new("bottes_fourrure", 1, 18, Merchant.General),
     }.ToDictionary(w => w.Item);
 
     private static readonly Dictionary<Merchant, (string Item, int Lots)[]> Shelves = new()
     {
         [Merchant.General] = [("bois", 8), ("pierre", 8), ("fibre", 6), ("tissu", 4), ("torche", 2), ("boussole", 1), ("charbon", 3), ("pain", 5), ("resine", 2), ("graine_ble", 4), ("graine_carotte", 3), ("graine_chou", 3), ("graine_citrouille", 2), ("arrosoir", 1)],
         [Merchant.Smith] = [("fer", 6), ("charbon", 5), ("hache", 1), ("pioche", 1), ("epee", 1), ("hache_fer", 1), ("pioche_fer", 1), ("epee_fer", 1), ("casque_fer", 1), ("plastron_fer", 1), ("bottes_fer", 1), ("bouclier_bois", 1), ("bouclier_fer", 1), ("houe", 1)],
-        [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1), ("herbe_lune", 2), ("oeuf", 3), ("lait", 3)],
+        [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1), ("herbe_lune", 2), ("oeuf", 3), ("lait", 3), ("antidote", 2)],
     };
 
     /// <summary>Pièces rares : une par marchand, différente d'un village et d'un arrivage à l'autre.</summary>

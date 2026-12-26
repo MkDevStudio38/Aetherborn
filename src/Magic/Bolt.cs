@@ -17,6 +17,8 @@ public partial class Bolt : Node3D
     private float _life = 3.2f;
     /// <summary>Tireur, vers qui une parade parfaite renvoie le trait.</summary>
     public Monster? Shooter { get; init; }
+    /// <summary>Secondes de venin infligées par ce trait.</summary>
+    public float Venom { get; init; }
 
     public Bolt() { }
 
@@ -47,7 +49,10 @@ public partial class Bolt : Node3D
             Vector3 near = Geometry3D.GetClosestPointToSegment(chest, from, to), gap = chest - near;
             if (!_player.Dead && new Vector2(gap.X, gap.Z).Length() < 0.5f && MathF.Abs(gap.Y) < 0.95f)
             {
-                if (_player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 }) == Parry.Perfect) SendBack(near);
+                float life = _player.Health;
+                Parry parry = _player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 });
+                if (life - _player.Health > _damage * 0.3f) _player.Envenom(Venom);
+                if (parry == Parry.Perfect) SendBack(near);
                 else End(near);
                 return;
             }

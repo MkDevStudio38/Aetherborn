@@ -1,20 +1,23 @@
+using System;
+using System.Collections.Generic;
 using Aetherborn.Core;
+using Aetherborn.Magic;
 using Aetherborn.World;
 using Godot;
-using System;
 
 namespace Aetherborn.Entities;
 
-/// <summary>Fait apparaître les monstres hors de vue, davantage la nuit et sous terre.</summary>
+/// <summary>Fait apparaître les monstres hors de vue, davantage la nuit et sous terre. <see cref="Wilds"/> dit lesquels.</summary>
 public partial class Spawner : Node3D
 {
     private World.World _world = null!;
     private Player _player = null!;
     private DayNight _sky = null!;
     private GameEvents _events = null!;
+    private HashSet<string> _met = [];
     private double _timer = 20;
 
-    public void Setup(World.World world, Player player, DayNight sky, GameEvents events) => (_world, _player, _sky, _events) = (world, player, sky, events);
+    public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save) => (_world, _player, _sky, _events, _met) = (world, player, sky, events, save.Met);
 
     public override void _PhysicsProcess(double delta)
     {
@@ -24,22 +27,50 @@ public partial class Spawner : Node3D
         foreach (Node n in GetChildren())
         {
             if (n is not Monster g) continue;
-            if (g.GlobalPosition.DistanceTo(_player.GlobalPosition) > 75) g.QueueFree(); else alive++;
+            float away = g.GlobalPosition.DistanceTo(_player.GlobalPosition);
+            // Au matin, les morts-vivants et les feux follets se dissipent, sauf en plein combat ou sous terre.
+            bool faded = !_sky.IsNight && Wilds.Nocturnal(g.Kind) && !g.Angry && away > 12 && _world.DepthBelowSurface(g.GlobalPosition) < 4;
+            if (away > 75 || faded) g.QueueFree(); else alive++;
         }
         if (World.World.Indoors(_player.GlobalPosition)) return;
         bool under = _world.DepthBelowSurface(_player.GlobalPosition) > 6;
-        int max = under ? 4 : _sky.IsNight ? 6 : 3;
+        int max = under ? 4 : _sky.IsNight ? 7 : 4;
         if (alive >= max) return;
         for (int attempt = 0; attempt < 8; attempt++)
-            if (FindSpot(under) is { } spot) { Spawn(spot); return; }
+            if (FindSpot(under) is { } spot) { Populate(spot, under, max - alive); return; }
     }
 
-    public Monster Spawn(Vector3 at)
+    /// <summary>Installe une rencontre de la région : une bête seule ou une petite meute.</summary>
+    private void Populate(Vector3 at, bool under, int room)
     {
-        var g = new Monster(MonsterKind.Goblin) { Position = at };
+        float far = new Vector2(at.X - _world.Spawn.X, at.Z - _world.Spawn.Z).Length();
+        Encounter e = Wilds.Pick(Wilds.Of(_world.Gen.BiomeAt(at.X, at.Z), _sky.IsNight, under, far), GD.Randf());
+        int count = Math.Min(room, GD.RandRange(e.Min, e.Max));
+        for (int i = 0; i < count; i++)
+        {
+            float a = i * 2.4f;
+            Vector3 beside = at + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * 2.2f;
+            // Sous terre, une place à côté de la première n'est pas forcément libre : le second reste au même endroit.
+            if (i > 0 && under) beside = at + Vector3.Up * 0.8f;
+            else if (i > 0) beside.Y = _world.Gen.Height(beside.X, beside.Z) + 0.3f;
+            Spawn(i == 0 ? at : beside, e.Kind, Wilds.Level(far));
+        }
+    }
+
+    public Monster Spawn(Vector3 at, MonsterKind kind = MonsterKind.Goblin, int level = 1)
+    {
+        Element nature = kind == MonsterKind.Wisp ? Elements.All[GD.Randi() % 4] : Element.None;
+        var g = new Monster(kind, nature, level) { Position = kind == MonsterKind.Wisp ? at + Vector3.Up * 1.1f : at };
         g.Setup(_world, _player, _events);
+        g.Roused += Introduce;
         AddChild(g);
         return g;
+    }
+
+    /// <summary>La première fois qu'une bête attaque, un conseil dit comment la combattre.</summary>
+    private void Introduce(Monster m)
+    {
+        if (Wilds.Hint(m.Kind) is { } hint && _met.Add(m.Def.Id)) _events.OnMessage(hint);
     }
 
     private Vector3? FindSpot(bool under)
