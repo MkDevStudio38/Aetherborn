@@ -103,7 +103,7 @@ public partial class Hud : Control
         _foe.AddThemeStyleboxOverride("background", UiKit.Box(new Color(UiKit.Ink, 0.78f), UiKit.Line, 0, 3));
         _foe.AddThemeStyleboxOverride("fill", UiKit.Box(UiKit.Red, null, 0, 3));
         _foeBox = foe.With(_foeName, _foe);
-        Place(_foeBox, 0.5f, 0, new Vector2(0, 84), GrowDirection.Both);
+        Place(_foeBox, 0.5f, 0, new Vector2(0, 100), GrowDirection.Both);
         var left = UiKit.Column(2);
         left.MouseFilter = MouseFilterEnum.Ignore;
         left.Position = new Vector2(22, 16);

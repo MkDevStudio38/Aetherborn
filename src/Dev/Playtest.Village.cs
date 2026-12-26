@@ -69,6 +69,7 @@ public partial class Playtest
         await Frames(20);
         Check(v.People.Any(p => Shown().Contains(p.Who.Name)), "le villageois répond : " + Shown().FirstOrDefault(t => t.Contains("d'ici") || t.EndsWith('.')));
         await Shot("v3_parler");
+        if (Buttons("Plus tard").Count > 0) await Click("Plus tard");          // il proposait une quête
 
         foreach (Villager m in v.People.Where(p => p.Trade != null).ToList())
         {

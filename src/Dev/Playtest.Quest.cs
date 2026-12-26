@@ -33,6 +33,18 @@ public partial class Playtest
         await Frames(10);
         await Shot("q01_village");
 
+        if (_shots != null)
+        {
+            var cam = new Camera3D { Fov = 50, Far = 500 };
+            AddChild(cam);
+            Villager face = v.People[4];
+            cam.MakeCurrent();
+            cam.LookAtFromPosition(face.ToGlobal(face.Facing * 3.4f + Vector3.Up * 1.9f), face.GlobalPosition + Vector3.Up * 1.5f);
+            await Shot("q00_signe");
+            cam.QueueFree();
+            P.Camera.MakeCurrent();
+        }
+
         // Première étape, avec les vraies touches et les vrais boutons.
         Villager elder = v.People[3];
         await Approach(elder, 1.7f);
