@@ -18,6 +18,7 @@ Les formes sont lisses et texturées, et le jeu vise les PC modestes, sous Windo
 | Tab | Sac et fabrication |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
+| Avancer contre une paroi | Grimper |
 | F3 | Afficher les images par seconde |
 
 Les touches suivent leur position : un clavier QWERTY utilise W A S D.

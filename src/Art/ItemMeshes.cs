@@ -54,9 +54,11 @@ public static class ItemMeshes
                 for (int i = 0; i < 6; i++) k.Blob(V(MathF.Cos(i * 1.05f) * 0.2f, 0.3f, MathF.Sin(i * 1.05f) * 0.2f), Vector3.One * 0.14f, new Color(i % 3 == 0 ? "d2334b" : i % 3 == 1 ? "6fae4e" : "4b9142"), 0.15f);
                 break;
             case "bandage": k.Use(Tex.Cloth).Taper(V(-0.16f, 0.24f, 0), V(0.16f, 0.24f, 0), 0.24f, 0.24f, 10, new Color("efe9da")).Taper(V(-0.17f, 0.24f, 0), V(0.17f, 0.24f, 0), 0.09f, 0.09f, 8, new Color("c9504e")); break;
-            case "torche":
-                k.Use(Tex.Wood).Taper(V(0, -0.2f, 0), V(0, 0.42f, 0), 0.035f, 0.045f, 9, Wood).Taper(V(0, 0.36f, 0), V(0, 0.52f, 0), 0.07f, 0.075f, 9, Cord)
-                 .Taper(V(0, 0.48f, 0), V(0, 0.82f, 0), 0.095f, 0, 8, new Color("ffb23e"));
+            case "torche" or "torche_tenue":
+                k.Use(Tex.Wood).Taper(V(0, -0.2f, 0), V(0, 0.42f, 0), 0.035f, 0.045f, 9, Wood).Taper(V(0, 0.36f, 0), V(0, 0.52f, 0), 0.07f, 0.075f, 9, id == "torche" ? Cord : new Color("6e5a3a"))
+                 .Use(Tex.Rock).Blob(V(0, 0.52f, 0), V(0.078f, 0.05f, 0.078f), new Color("3a2a20"), 0.1f);
+                // L'icône garde une flamme dessinée ; la torche en main porte une vraie flamme animée.
+                if (id == "torche") k.Use(Tex.Plain).Taper(V(0, 0.48f, 0), V(0, 0.82f, 0), 0.095f, 0, 8, new Color("ffb23e"));
                 break;
             case "hache" or "hache_fer":
                 Handle(k, 0.72f);

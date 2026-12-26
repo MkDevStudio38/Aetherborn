@@ -16,6 +16,8 @@ public partial class Humanoid : Node3D
     private readonly Look _look;
     private Node3D _torso = null!, _head = null!, _armL = null!, _armR = null!, _legL = null!, _legR = null!, _shinL = null!, _shinR = null!, _foreR = null!, _foreL = null!;
     private Node3D? _cape;
+    private Node3D _lids = null!;
+    private float _life, _blink = 2, _glance, _glanceAt, _glanceTimer = 3;
     private MeshInstance3D _held = null!, _offhand = null!;
     private float _phase, _blend;
 
@@ -23,6 +25,11 @@ public partial class Humanoid : Node3D
     public float Swing = -1;
     /// <summary>Bras levé avant une attaque (monstres).</summary>
     public float Windup;
+
+    /// <summary>Accroché à une paroi ; le rythme avance avec la distance grimpée.</summary>
+    public bool Climbing;
+    public float ClimbPace;
+    private float _climbBlend;
 
     public Humanoid(Look look) => _look = look;
     public Humanoid() : this(new Look(Colors.White, Colors.White, Colors.White, Colors.White, Colors.White)) { }
@@ -106,6 +113,15 @@ public partial class Humanoid : Node3D
             _cape = Joint(_torso, V(0, 0.55f, 0.165f), k =>
                 k.Use(Tex.Cloth).Taper(V(0, 0.02f, 0), V(0, -0.55f, 0.05f), 0.22f, 0.3f, 10, cape, 0, 0.13f).Taper(V(0, -0.55f, 0.05f), V(0, -1.05f, 0.08f), 0.3f, 0.34f, 10, cape.Darkened(0.08f), 0, 0.12f));
         }
+        // Paupières : elles se ferment un instant de temps en temps.
+        _lids = Joint(_head, Vector3.Zero, k =>
+        {
+            k.Use(Tex.Skin);
+            (float x, float y, float z, float r) = g ? (0.085f, 0.28f, -0.178f, 0.052f) : (0.062f, 0.245f, -0.157f, 0.028f);
+            foreach (float side in new[] { -1f, 1f }) k.Blob(V(x * side, y, z), Vector3.One * r, l.Skin.Darkened(0.08f), 0);
+        });
+        _lids.Visible = false;
+        _life = GD.Randf() * 20;
         // L'objet tenu sort du poing, perpendiculaire à l'avant-bras.
         _foreR.AddChild(_held = new MeshInstance3D { Position = V(0, -0.28f, 0), Rotation = V(-1.75f, 0, 0) });
         _foreL.AddChild(_offhand = new MeshInstance3D { Position = V(0, -0.28f, -0.02f), Rotation = V(-1.3f, 0, 0) });
@@ -113,22 +129,35 @@ public partial class Humanoid : Node3D
 
     public void Hold(string? item)
     {
-        _held.Mesh = item == null ? null : ItemMeshes.Get(item);
+        _held.Mesh = item == null ? null : ItemMeshes.Get(item == "torche" ? "torche_tenue" : item);
         bool tool = item != null && Items.Catalog.Items[item].Tool != Items.ToolKind.None;
         // Tranchant de la hache et pointe de la pioche vers l'avant.
         Basis grip = new Basis(Vector3.Right, -1.75f) * new Basis(Vector3.Up, tool ? MathF.PI / 2 : 0);
         _held.Basis = grip.Scaled(Vector3.One * (tool ? 1f : 0.4f));
     }
 
-    public void HoldTorch(bool on) => _offhand.Mesh = on ? ItemMeshes.Get("torche") : null;
-    public Vector3 TorchTip => _offhand.GlobalTransform * V(0, 0.75f, 0);
+    private World.Flame? _flame;
+
+    public void HoldTorch(bool on)
+    {
+        _offhand.Mesh = on ? ItemMeshes.Get("torche_tenue") : null;
+        _flame?.QueueFree();
+        _flame = null;
+        if (on) _offhand.AddChild(_flame = new World.Flame(0.42f) { Position = V(0, 0.52f, 0) });
+    }
 
     public void Animate(float dt, float speed, bool grounded, bool swimming)
     {
         _blend = Mathf.Lerp(_blend, Math.Clamp(speed / 5f, 0f, 1.35f), 1f - MathF.Exp(-dt * 10));
         _phase += dt * (swimming ? 5f : 3.2f + speed * 1.55f) * (speed > 0.2f ? 1 : 0.35f);
         float s = MathF.Sin(_phase), stride = 0.72f * _blend;
-        float breath = MathF.Sin(Time.GetTicksMsec() * 0.0021f) * 0.02f;
+        _life += dt;
+        float still = 1 - MathF.Min(1, _blend * 2), breath = MathF.Sin(_life * 2.1f) * (0.025f + 0.02f * still);
+        if ((_blink -= dt) < 0) { _lids.Visible = _blink > -0.13f; if (_blink < -0.13f) _blink = 1.5f + GD.Randf() * 4; }
+        // À l'arrêt, le regard se promène.
+        if ((_glanceTimer -= dt) < 0) { _glanceTimer = 1.2f + GD.Randf() * 3.5f; _glanceAt = GD.Randf() < 0.4f ? 0 : (GD.Randf() - 0.5f) * 1.3f; }
+        _glance = Mathf.Lerp(_glance, _glanceAt * still, 1 - MathF.Exp(-dt * 5));
+        float shift = MathF.Sin(_life * 0.7f) * still;          // le poids passe d'une jambe à l'autre
 
         if (grounded)
         {
@@ -145,11 +174,26 @@ public partial class Humanoid : Node3D
         }
         _torso.Position = V(0, 0.86f + MathF.Abs(MathF.Cos(_phase)) * 0.05f * _blend, 0);
         _torso.Rotation = V(-0.13f * _blend - (swimming ? 0.6f : 0), -s * 0.1f * _blend, 0);
-        _head.Rotation = V(0.09f * _blend + breath, s * 0.06f * _blend, 0);
-        _armL.Rotation = _offhand.Mesh != null ? V(1.15f + s * 0.08f, 0.1f, -0.1f) : V(s * stride * 0.85f, 0, -0.09f - breath);
+        _torso.Position += V(shift * 0.018f, breath * 0.35f, 0);
+        _torso.Rotation += V(0, shift * 0.05f + _glance * 0.15f, shift * 0.025f);
+        _torso.Scale = V(1 + breath * 0.5f, 1, 1 + breath);
+        _head.Rotation = V(0.09f * _blend + breath, s * 0.06f * _blend + _glance, -shift * 0.03f);
+        _armL.Rotation = _offhand.Mesh != null ? V(1.15f + s * 0.08f, 0.1f, -0.1f) : V(s * stride * 0.85f + shift * 0.05f, 0, -0.1f - breath * 1.6f);
         _foreL.Rotation = V(0.3f + 0.5f * _blend, 0, 0);
-        _armR.Rotation = V(-s * stride * 0.85f, 0, 0.09f + breath);
+        _armR.Rotation = V(-s * stride * 0.85f - shift * 0.05f, 0, 0.1f + breath * 1.6f);
         _foreR.Rotation = V(0.35f + 0.5f * _blend, 0, 0);
+        _climbBlend = Mathf.MoveToward(_climbBlend, Climbing ? 1 : 0, dt * 6);
+        if (_climbBlend > 0)
+        {
+            // Une main monte pendant que l'autre tire, les jambes en opposition.
+            float p = MathF.Sin(ClimbPace * 3.4f);
+            void To(Node3D joint, Vector3 pose) => joint.Rotation = joint.Rotation.Lerp(pose, _climbBlend);
+            To(_armR, V(2.45f + p * 0.45f, 0, 0.12f)); To(_armL, V(2.45f - p * 0.45f, 0, -0.12f));
+            To(_foreR, V(0.35f - p * 0.35f, 0, 0)); To(_foreL, V(0.35f + p * 0.35f, 0, 0));
+            To(_legR, V(0.75f - p * 0.5f, 0, 0.16f)); To(_legL, V(0.75f + p * 0.5f, 0, -0.16f));
+            To(_shinR, V(-1.15f + p * 0.45f, 0, 0)); To(_shinL, V(-1.15f - p * 0.45f, 0, 0));
+            To(_torso, V(-0.05f, p * 0.08f, p * 0.05f)); To(_head, V(0.3f, 0, 0));
+        }
         if (Windup > 0)
         {
             _armR.Rotation = V(Mathf.Lerp(0, 2.7f, Windup), 0, 0.2f);
@@ -163,7 +207,7 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
-        if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), 0, MathF.Sin(_phase * 0.5f) * 0.04f);
+        if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
     }
 
     private static float Smooth(float t) => t * t * (3 - 2 * t);
