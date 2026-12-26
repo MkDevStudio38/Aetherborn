@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --donjon (visite complète, --numero=N), --mesure (temps par image), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -59,10 +59,11 @@ public partial class Playtest : Node
             _skipDrawing = _shots != null && !OS.GetCmdlineUserArgs().Contains("--mesure") && !OS.GetCmdlineUserArgs().Contains("--menus");
             RenderingServer.RenderLoopEnabled = !_skipDrawing;
             int seed = int.Parse(Arg("graine") ?? "20260");
-            Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
+            Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--vent")) await Wind(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));
@@ -329,6 +330,54 @@ public partial class Playtest : Node
         Line("image", frame); Line("process", proc); Line("physique", phys); Line("rendu cpu", cpu); Line("rendu gpu", gpu);
     }
 
+    /// <summary>
+    /// Mouvement des arbres au début puis après un quart d'heure de jeu : l'image doit bouger autant dans les deux cas.
+    /// À lancer avec un affichage et --fixed-fps 30.
+    /// </summary>
+    private async Task Wind(int seed)
+    {
+        RenderingServer.RenderLoopEnabled = true;
+        await Load(new SaveData { Name = "Vent", Seed = seed });
+        Game.ShowHud(false);
+        P.ProcessMode = ProcessModeEnum.Disabled;
+        var cam = new Camera3D { Fov = 65, Far = 400 };
+        AddChild(cam);
+        cam.MakeCurrent();
+        Vector3 at = P.GlobalPosition;
+        cam.LookAtFromPosition(at + new Vector3(0, 2.4f, 0), at + new Vector3(0, 4.2f, -8));
+        var moves = new List<float>();
+        foreach (string when in new[] { "debut", "apres" })
+        {
+            await Frames(10);
+            var images = new List<Image>();
+            for (int i = 0; i < 24; i++) { await Frames(1); images.Add(GetViewport().GetTexture().GetImage()); }
+            foreach (int i in new[] { 0, 8, 16 }) if (_shots != null) images[i].SavePng($"{_shots}/vent_{when}{i}.png");
+            foreach (Image i in images) { i.Resize(320, 180, Image.Interpolation.Bilinear); i.Convert(Image.Format.L8); }
+            float sum = 0;
+            for (int i = 1; i < images.Count; i++)
+            {
+                byte[] a = images[i - 1].GetData(), b = images[i].GetData();
+                for (int k = 0; k < a.Length; k++) sum += Math.Abs(a[k] - b[k]);
+            }
+            moves.Add(sum / (320 * 180 * 23));
+            // Avance l'horloge des effets sans toucher à l'heure du jeu.
+            double clock = Game.Sky!.Clock;
+            Engine.TimeScale = 100;
+            for (int i = 0; i < 270; i++)
+            {
+                // Pas de gobelin : l'écran de défaite fausserait la mesure.
+                foreach (Monster m in Monster.Alive(GetTree())) m.QueueFree();
+                Game.Sky.Clock = clock;
+                await Frames(1);
+            }
+            Engine.TimeScale = 1;
+            Game.Sky.Clock = clock;
+        }
+        GD.Print($"        mouvement moyen de l'image : {moves[0]:0.00} au début, {moves[1]:0.00} après 15 minutes");
+        Check(P.Health > 0, "le héros est resté en vie pendant la mesure");
+        Check(moves[1] < moves[0] * 1.6f && moves[1] < 3, "les arbres ne tremblent pas quand la partie dure");
+    }
+
     private static void Press(string action, bool on)
     {
         if (on) Input.ActionPress(action); else Input.ActionRelease(action);
@@ -481,6 +530,17 @@ public partial class Playtest : Node
             await Frames(3);
             await Shot("galerie_" + name);
         }
+        foreach ((string name, float x, float y, float side) in new[] { ("heros", 0f, 1.62f, -0.35f), ("gobelin", 1.3f, 1.25f, -0.35f), ("heros_nuque", 0f, 1.6f, 9f) })
+        {
+            Vector3 face = at + new Vector3(x, y, 0);
+            cam.LookAtFromPosition(face + (side > 1 ? new Vector3(0.9f, 0.3f, 1.1f) : new Vector3(side, 0.05f, -0.95f)), face);
+            await Frames(3);
+            await Shot("galerie_visage_" + name);
+        }
+        foreach (string id in new[] { "casque_fer", "plastron_fer", "bottes_fer" }) { P.Bag.Add(id, 1); P.Worn.Wear(P.Bag, Array.FindIndex(P.Bag.Slots, s => s?.Id == id)); }
+        cam.LookAtFromPosition(at + new Vector3(-0.8f, 1.6f, -2.2f), at + new Vector3(0, 1, 0));
+        await Frames(3);
+        await Shot("galerie_armure");
         g.QueueFree();
         P.ProcessMode = ProcessModeEnum.Inherit;
         P.Bag.Add("torche", 1);
@@ -571,6 +631,20 @@ public partial class Playtest : Node
             await Frames(20);
             Check(P.CurrentBiome == b, $"visite : {WorldGen.BiomeName(b)}");
             await Shot("biome_" + b);
+            if (b != Biome.Beach) continue;
+            // La mer, vue du rivage le plus proche.
+            for (int i = 0; i < 900; i++)
+            {
+                float a = i * 2.4f, r = 2f * MathF.Sqrt(i);
+                Vector3 q = p + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), sea = q + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * 9;
+                if (gen.Height(q.X, q.Z) is < 0.5f or > 1.6f || gen.Height(sea.X, sea.Z) > -1) continue;
+                P.Teleport(q with { Y = gen.Height(q.X, q.Z) + 0.3f }, sea - q);
+                for (int k = 0; k < 600 && W.Readiness(P.GlobalPosition) < 1; k++) await Frames(1);
+                P.LookAtPoint(sea with { Y = 1 });
+                await Frames(20);
+                await Shot("eau");
+                break;
+            }
         }
         foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Visite")) SaveStore.Delete(s.Id);
         if (OS.GetCmdlineUserArgs().Contains("--nuit")) foreach ((string name, double clock) in new[] { ("soir", 0.75), ("nuit", 0.93) })

@@ -32,7 +32,7 @@ void vertex() {
 		beat = abs(sin(t * 11.0 + rnd.y * 20.0));
 		stretch.x = 0.18 + 0.82 * beat;
 		turn = 0.35 * sin(a * 1.7);
-		size = 0.24;
+		size = 0.13;
 	} else if (kind == FIREFLY) {
 		float a = t * 0.4 + rnd.x * 50.0;
 		at += vec3(sin(a) * 1.4, 0.4 * sin(a * 1.9), cos(a * 1.3) * 1.4);
@@ -60,7 +60,7 @@ void vertex() {
 	vec3 rel = at;
 	rel.xz = mod(at.xz - viewer.xz, box.x * 2.0) - box.x;
 	rel.y = kind == BIRD ? at.y : mod(at.y, box.y) - box.z;
-	float edge = kind == BIRD ? 1.0 : smoothstep(1.0, 0.75, length(rel.xz) / box.x) * smoothstep(0.7, 1.6, length(rel));
+	float edge = kind == BIRD ? 1.0 : smoothstep(1.0, 0.75, length(rel.xz) / box.x) * smoothstep(0.7, 1.6, length(rel)) * smoothstep(1.5, 3.5, length((VIEW_MATRIX * vec4(viewer + rel, 1.0)).xyz));
 	shown = step(rnd.w, amount) * edge;
 	vec3 centre = viewer + rel;
 	vec2 q = VERTEX.xy * stretch;
@@ -82,7 +82,7 @@ void fragment() {
 		float up = length((w - vec2(0.5, -0.32)) / vec2(0.46, 0.44)), low = length((w - vec2(0.36, 0.38)) / vec2(0.32, 0.36)), wing = min(up, low);
 		a = max(smoothstep(1.0, 0.88, wing), smoothstep(0.09, 0.05, w.x) * step(abs(p.y), 0.55));
 		float dye = fract(rnd.y * 7.0 + rnd.x * 3.0);
-		vec3 tint = dye < 0.33 ? vec3(0.95, 0.42, 0.05) : dye < 0.66 ? vec3(0.12, 0.35, 0.9) : vec3(0.95, 0.85, 0.35);
+		vec3 tint = dye < 0.33 ? vec3(0.62, 0.24, 0.04) : dye < 0.66 ? vec3(0.22, 0.33, 0.55) : vec3(0.75, 0.68, 0.42);
 		c = w.x < 0.08 || wing > 0.78 ? vec3(0.03, 0.025, 0.02) : tint;
 	} else if (kind == FIREFLY) {
 		float d = length(p);

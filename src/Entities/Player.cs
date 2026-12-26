@@ -66,7 +66,7 @@ public partial class Player : CharacterBody3D
         FloorMaxAngle = Mathf.DegToRad(52);
         FloorSnapLength = 0.45f;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.34f, Height = 1.75f }, Position = Vector3.Up * 0.875f });
-        AddChild(_body = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("a8362f") }));
+        AddChild(_body = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") }));
         AddChild(_yaw = new Node3D { Position = Vector3.Up * 1.55f, Rotation = new Vector3(0, _startYaw, 0) });
         _body.Rotation = new Vector3(0, _startYaw, 0);
         _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
@@ -195,7 +195,7 @@ public partial class Player : CharacterBody3D
         {
             // La lumière danse avec la flamme : un peu d'intensité, de portée et de position.
             float f = Flame.Flicker(0);
-            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * (1.7f + f * 0.06f) + _body.GlobalBasis * new Vector3(-0.4f + Flame.Flicker(5) * 0.05f, 0, -0.6f + Flame.Flicker(9) * 0.05f);
+            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * (1.7f + f * 0.06f) + _body.GlobalBasis * new Vector3(-0.4f + Flame.Flicker(5) * 0.05f, 0.1f, -0.85f + Flame.Flicker(9) * 0.05f);
             _torchLight.LightEnergy = 2.4f + f * 0.45f;
             _torchLight.OmniRange = 15 + f * 0.9f;
         }

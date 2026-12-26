@@ -56,7 +56,7 @@ public static class ItemMeshes
                 break;
             case "bandage": k.Use(Tex.Cloth).Taper(V(-0.16f, 0.24f, 0), V(0.16f, 0.24f, 0), 0.24f, 0.24f, 10, new Color("efe9da")).Taper(V(-0.17f, 0.24f, 0), V(0.17f, 0.24f, 0), 0.09f, 0.09f, 8, new Color("c9504e")); break;
             case "torche" or "torche_tenue":
-                k.Use(Tex.Wood).Taper(V(0, -0.2f, 0), V(0, 0.42f, 0), 0.035f, 0.045f, 9, Wood).Taper(V(0, 0.36f, 0), V(0, 0.52f, 0), 0.07f, 0.075f, 9, id == "torche" ? Cord : new Color("6e5a3a"))
+                k.Use(Tex.Wood).Taper(V(0, -0.2f, 0), V(0, 0.42f, 0), 0.035f, 0.045f, 9, id == "torche" ? Wood : new Color("4a382a")).Taper(V(0, 0.36f, 0), V(0, 0.52f, 0), 0.07f, 0.075f, 9, id == "torche" ? Cord : new Color("463a2a"))
                  .Use(Tex.Rock).Blob(V(0, 0.52f, 0), V(0.078f, 0.05f, 0.078f), new Color("3a2a20"), 0.1f);
                 // L'icône garde une flamme dessinée ; la torche en main porte une vraie flamme animée.
                 if (id == "torche") k.Use(Tex.Plain).Taper(V(0, 0.48f, 0), V(0, 0.82f, 0), 0.095f, 0, 8, new Color("ffb23e"));
@@ -94,7 +94,7 @@ public static class ItemMeshes
                  .Use(Tex.Plain).Taper(V(0, 0.18f, 0), V(0, 0.84f, 0), 0.03f, 0.016f, 4, glow.Lightened(0.35f), 0, 1.15f);
                 break;
             case "lame_terre":
-                k.Use(Tex.Wood).Taper(V(0, -0.25f, 0), V(0, 0.7f, 0), 0.036f, 0.04f, 10, new Color("8a6446")).Use(Tex.Rock).Blob(V(0, 0.84f, 0), V(0.25f, 0.2f, 0.18f), new Color("8a8478"), 0.1f, 2)
+                k.Use(Tex.Wood).Taper(V(0, -0.25f, 0), V(0, 0.7f, 0), 0.036f, 0.04f, 10, new Color("8a6446")).Use(Tex.Rock).Blob(V(0, 0.84f, 0), V(0.27f, 0.23f, 0.2f), new Color("6f6a62"), 0.16f, 3, 10)
                  .Use(Tex.Metal).Taper(V(0, 0.62f, 0), V(0, 0.72f, 0), 0.07f, 0.09f, 12, Gold).Use(Tex.Plain).Facets();
                 for (int i = 0; i < 5; i++) { float a = i * 1.257f; k.Taper(V(MathF.Cos(a) * 0.16f, 0.84f + MathF.Sin(a) * 0.12f, 0), V(MathF.Cos(a) * 0.36f, 0.84f + MathF.Sin(a) * 0.3f, 0), 0.05f, 0, 6, Element.Earth.Tint()); }
                 break;

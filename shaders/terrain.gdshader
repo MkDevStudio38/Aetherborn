@@ -2,11 +2,13 @@ shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled;
 // Terrain lisse et texturé.
 // COLOR : teinte du biome, et exposition au ciel dans l'alpha (0 au fond des grottes).
-// CUSTOM0 : part de chaque matière (herbe, terre, roche, sable ou neige), rangées dans les canaux de « ground ».
+// CUSTOM0 : part de chaque matière (herbe, terre, roche, sable ou neige).
+// ground : une couche par matière, couleur autour du gris dans RVB et hauteur dans A.
 
 #include "res://shaders/wind.gdshaderinc"
 
-uniform sampler2D ground : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
+uniform bool fine = true;                    // qualité légère : ni relief, ni relecture en grand
 uniform bool distant = false;               // maillage grossier du lointain
 uniform sampler2D loaded_mask : filter_nearest, repeat_disable;
 uniform float mask_half_columns = 96.0;
@@ -31,30 +33,57 @@ void fragment() {
 		if (texture(loaded_mask, uv).r > 0.5) discard;
 	}
 	vec3 n = normalize(world_normal);
-	vec3 p = world_pos * 0.24;
-	vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);
-	vec4 tex = vec4(0.5);
-	// Vue de dessus partout, plus une projection de côté sur les seules pentes : une ou deux lectures par pixel.
-	float side = smoothstep(0.80, 0.62, abs(n.y));
-	if (side < 0.99) tex = textureGrad(ground, p.xz, dx, dy);
+	vec3 p = world_pos * 0.27;
+	// Projection de dessus, ou de côté sur les pentes raides : une seule des deux par pixel, la limite suit le relief de la pierre.
+	// La pente réelle du triangle compte autant que la normale lissée, sinon la photo s'étire sous les arêtes.
 	vec3 px = dFdx(p), py = dFdy(p);
-	if (side > 0.01) {
-		bool facing_x = abs(n.x) > abs(n.z);
-		vec4 wall = facing_x ? textureGrad(ground, p.zy, px.zy, py.zy) : textureGrad(ground, p.xy, px.xy, py.xy);
-		tex = mix(tex, wall, side);
+	vec3 g = cross(px, py);
+	g *= inversesqrt(max(dot(g, g), 1e-20));
+	vec3 face = abs(n + (dot(g, n) < 0.0 ? -g : g)) * 0.5;
+	bool wall = face.y < 0.66;
+	vec2 uv = p.xz;
+	if (wall) uv = face.x > face.z ? p.zy : p.xy;
+	vec2 dx = wall ? (face.x > face.z ? px.zy : px.xy) : px.xz;
+	vec2 dy = wall ? (face.x > face.z ? py.zy : py.xy) : py.xz;
+	// Les deux matières dominantes ; la seconde n'est lue que si elle compte.
+	vec4 m = matter;
+	float snow = COLOR.b > COLOR.r ? smoothstep(0.45, 0.62, COLOR.b) : 0.0;      // la neige est froide, le sable le plus pâle reste chaud
+	int first = 0, second = 1;
+	float a = -1.0, b = -1.0;
+	for (int i = 0; i < 4; i++) {
+		if (m[i] > a) { b = a; second = first; a = m[i]; first = i; }
+		else if (m[i] > b) { b = m[i]; second = i; }
 	}
-	// La matière la plus haute l'emporte : l'herbe s'arrête en touffes, la terre se glisse entre les pierres.
-	vec4 w = matter * (0.25 + tex);
-	float top = max(max(w.r, w.g), max(w.b, w.a));
-	w = max(w - top * 0.72, 0.0);
-	w /= dot(w, vec4(1.0));
-	float detail = dot(tex, w);
-	float contrast = dot(w, vec4(1.35, 1.15, 1.5, mix(0.8, 0.22, smoothstep(0.45, 0.62, COLOR.b))));   // rides marquées sur le sable, à peine sur la neige
-	float d = 1.0 + (detail - 0.5) * contrast;
+	float la = first == 3 && snow > 0.5 ? 4.0 : float(first), lb = second == 3 && snow > 0.5 ? 4.0 : float(second);
+	vec4 tex = textureGrad(ground, vec3(uv, la), dx, dy);
+	if (b > (fine ? 0.06 : 0.2)) {
+		vec4 other = textureGrad(ground, vec3(uv, lb), dx, dy);
+		// La matière la plus haute l'emporte : la terre se glisse entre les pierres, l'herbe s'arrête en touffes.
+		float k = smoothstep(-0.14, 0.14, (b + other.a * 0.45) - (a + tex.a * 0.45));
+		tex = mix(tex, other, k);
+	}
+	float grassy = m.r;
+	// De loin, la même photo relue en plus grand casse la répétition du carreau.
+	float dist = length(VERTEX);
+	vec3 shade = 1.0 + (tex.rgb - 0.5) * 2.0;
+	if (fine) {
+		float broad = textureGrad(ground, vec3(uv.yx * 0.13 + 0.37, la), dx.yx * 0.13, dy.yx * 0.13).g;
+		shade *= 1.0 + (broad - 0.5) * mix(0.35, 0.9, smoothstep(8.0, 60.0, dist));
+	}
 	// L'herbe couchée par le vent brille un peu : on voit passer les rafales.
-	d += w.r * (air.x - 0.35) * 0.16;
-	// Creux un peu froids, reliefs un peu chauds, comme sur une peinture.
-	vec3 albedo = COLOR.rgb * mix(vec3(d * 0.96, d, d * 1.08), vec3(d * 1.03, d * 1.01, d * 0.93), clamp(detail, 0.0, 1.0));
+	shade += grassy * (air.x - 0.35) * 0.12;
+	vec3 albedo = COLOR.rgb * max(shade, vec3(0.03));
+	// Relief : la hauteur de la photo incline la lumière, sans texture supplémentaire.
+	float bump = !fine ? 0.0 : (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
+	if (bump > 0.0) {
+		vec3 vx = dFdx(VERTEX), vy = dFdy(VERTEX), r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx);
+		float det = dot(vx, r1);
+		vec3 slope = sign(det) * (dFdx(tex.a) * r1 + dFdy(tex.a) * r2) * bump;
+		// Bornée : à la limite de deux matières, l'écart entre pixels voisins n'est pas une pente.
+		slope *= min(1.0, abs(det) * 1.2 / max(length(slope), 1e-12));
+		NORMAL = normalize(abs(det) * NORMAL - slope);
+		albedo *= mix(1.0, 0.62 + tex.a * 0.62, bump * 15.0);      // creux assombris
+	}
 	ALBEDO = albedo;
 	EMISSION = albedo * ambient_sky * mix(vec3(0.66, 0.62, 0.52), vec3(1.0), n.y * 0.5 + 0.5) * mix(0.05, 1.0, COLOR.a);
 	BACKLIGHT = vec3(COLOR.a * air.y);

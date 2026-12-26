@@ -20,7 +20,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 shallow = vec3(0.10, 0.52, 0.52), deep = vec3(0.01, 0.10, 0.22);
+	vec3 shallow = vec3(0.10, 0.27, 0.25), deep = vec3(0.012, 0.055, 0.09);
 	vec3 c = mix(shallow, deep, smoothstep(0.0, 0.85, depth));
 	// Deux nappes de vaguelettes qui se croisent.
 	vec3 r = texture(ripples, wp.xz * 0.11 + vec2(TIME * 0.018, TIME * 0.011)).rgb + texture(ripples, wp.zx * 0.067 - vec2(TIME * 0.013, -TIME * 0.016)).rgb - 1.0;
@@ -32,7 +32,7 @@ void fragment() {
 	float foam = smoothstep(0.075 + 0.02 * wave(wp.xz * 2.5) + r.z * 0.05, 0.015, depth);
 	c = mix(c, vec3(0.86, 0.95, 0.95), foam * 0.75);
 	ALBEDO = c * (1.0 - mirror * 0.7);
-	EMISSION = c * ambient_sky * (1.0 - mirror * 0.7) + sky_horizon * mirror * 0.4;
+	EMISSION = c * ambient_sky * (1.0 - mirror * 0.7) + sky_horizon * mirror * 0.62;
 	ALPHA = clamp(mix(0.55, 0.93, smoothstep(0.0, 0.5, depth)) + mirror * 0.3 + foam * 0.2, 0.0, 1.0);
 }
 

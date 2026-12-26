@@ -94,8 +94,8 @@ public sealed class MeshKit
 
     private static readonly int[] IcoFaces = [0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1];
 
-    /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 2).</summary>
-    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, int level = 1)
+    /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 3). <paramref name="cuts"/> : plans de cassure, pour les rochers.</summary>
+    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, int level = 1, int cuts = 0)
     {
         const float P = 1.618034f;
         List<Vector3> pts =
@@ -124,6 +124,12 @@ public sealed class MeshKit
             }
             f = next;
         }
+        for (int c = 0; c < cuts; c++)
+        {
+            Vector3 d = new Vector3(Rnd(1), Rnd(0.8f), Rnd(1)).Normalized();
+            float limit = 0.66f + Rnd(0.14f);
+            for (int i = 0; i < pts.Count; i++) { float over = pts[i].Dot(d) - limit; if (over > 0) pts[i] -= d * over * 0.92f; }
+        }
         // Normales moyennées à partir des faces : les bosses prennent la lumière.
         var pos = new Vector3[pts.Count]; var nor = new Vector3[pts.Count];
         for (int i = 0; i < pos.Length; i++) pos[i] = pts[i] * radius;
@@ -138,7 +144,7 @@ public sealed class MeshKit
         for (int i = 0; i < f.Count; i += 3)
         {
             // Texture projetée selon l'axe dominant de la face.
-            Vector3 dir = (pts[f[i]] + pts[f[i + 1]] + pts[f[i + 2]]).Abs();
+            Vector3 dir = (pts[f[i + 1]] - pts[f[i]]).Cross(pts[f[i + 2]] - pts[f[i]]).Abs();
             Vert At(int k)
             {
                 Vector3 q = pts[k] * 0.42f + new Vector3(0.5f, 0.5f, 0.5f);
@@ -148,6 +154,15 @@ public sealed class MeshKit
             Tri(At(f[i]), At(f[i + 1]), At(f[i + 2]));
         }
         return this;
+    }
+
+    /// <summary>Point de la surface déjà construite touché en premier depuis <paramref name="from"/>, en venant du dehors.</summary>
+    public Vector3 Surface(Vector3 from, Vector3 dir)
+    {
+        float far = 0;
+        for (int i = 0; i + 2 < _v.Count; i += 3)
+            if (Geometry3D.RayIntersectsTriangle(from, dir, _v[i], _v[i + 1], _v[i + 2]) is { VariantType: Variant.Type.Vector3 } hit) far = MathF.Max(far, from.DistanceTo(hit.AsVector3()));
+        return from + dir * far;
     }
 
     /// <summary>Carte découpée, du pied vers la pointe ; visible des deux côtés. <paramref name="normal"/> choisit sa lumière.</summary>
@@ -161,25 +176,58 @@ public sealed class MeshKit
         return this;
     }
 
+    /// <summary>Pan d'étoffe qui tombe en plis depuis les épaules, avec son envers.</summary>
+    public MeshKit Drape(float top, float bottom, float length, Color color)
+    {
+        const int Across = 22, Down = 9;
+        Vector3 At(int i, int j)
+        {
+            float u = i / (float)Across * 2 - 1, v = j / (float)Down;
+            float fold = MathF.Sin(u * 8.5f) * 0.035f * v + MathF.Sin(u * 15f + 1.3f) * 0.012f * v;
+            // En haut l'étoffe épouse les épaules, en bas elle s'ouvre.
+            return new Vector3(u * Mathf.Lerp(top, bottom, MathF.Pow(v, 0.7f)), 0.03f - v * length - u * u * 0.05f * (1 - v), 0.045f + 0.09f * v - u * u * 0.10f * (1 - v * 0.5f) + fold);
+        }
+        Vector3 Normal(int i, int j) => (At(Math.Max(i - 1, 0), j) - At(Math.Min(i + 1, Across), j)).Cross(At(i, Math.Max(j - 1, 0)) - At(i, Math.Min(j + 1, Down))).Normalized();
+        for (int side = 0; side < 2; side++)
+        {
+            Vector3 back = Vector3.Forward * 0.012f * side;
+            Color c = side == 0 ? color : color.Darkened(0.3f);
+            Vert Of(int i, int j)
+            {
+                Vector3 n = Normal(i, j);
+                if (n.Z < 0) n = -n;
+                float shade = MathF.Sin(i / (float)Across * 17 - 8.5f) * 0.12f * j / Down;
+                return new(At(i, j) + back, side == 0 ? n : -n, shade > 0 ? c.Lightened(shade) : c.Darkened(-shade), new(i / (float)Across, j / (float)Down));
+            }
+            for (int j = 0; j < Down; j++)
+                for (int i = 0; i < Across; i++)
+                {
+                    Tri(Of(i, j), Of(i + 1, j), Of(i, j + 1));
+                    Tri(Of(i + 1, j), Of(i + 1, j + 1), Of(i, j + 1));
+                }
+        }
+        return this;
+    }
+
     /// <summary>
     /// Masse de feuillage : un cœur sombre entouré de bouquets de feuilles tournés vers l'extérieur.
     /// Les normales suivent la boule, ce qui donne une lumière douce malgré les cartes plates.
     /// </summary>
     public MeshKit Foliage(Vector3 center, Vector3 radius, Color color, int clumps, float size)
     {
-        Use(Tex.Plain).Blob(center, radius * 0.72f, color.Darkened(0.3f), 0.06f, 0);
+        Use(Tex.Leaves).Blob(center, radius * (PropMeshes.Detailed ? 0.6f : 0.74f), color.Darkened(0.5f), 0.2f, 0);
         Use(Tex.Leaves);
         for (int i = 0; i < clumps; i++)
         {
             // Spirale de Fibonacci : répartition régulière sur la boule.
             float y = 1 - 2 * (i + 0.5f) / clumps, a = i * 2.39996f + Rnd(0.3f), ring = MathF.Sqrt(1 - y * y);
             var dir = new Vector3(MathF.Cos(a) * ring, y, MathF.Sin(a) * ring);
-            Vector3 at = center + dir * radius * (0.80f + Rnd(0.08f));
+            Vector3 at = center + dir * radius * (0.74f + Rnd(0.24f));
             // Orientation entre « face au dehors » et hasard, pour casser l'effet de coquille.
             Vector3 n = (dir + new Vector3(Rnd(0.55f), Rnd(0.55f), Rnd(0.55f))).Normalized();
             Vector3 u = n.Cross(MathF.Abs(n.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(n, Rnd(MathF.PI)), w = n.Cross(u);
-            float s = size * (1 + Rnd(0.2f));
-            Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.2f) : color.Darkened(-dir.Y * 0.35f)).Lightened(Rnd(0.04f) + 0.04f);
+            float s = size * (1 + Rnd(0.28f));
+            Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.1f) : color.Darkened(-dir.Y * 0.42f)).Lerp(new Color("8a8440"), 0.1f + Rnd(0.1f));
             Card(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c);
         }
         return this;

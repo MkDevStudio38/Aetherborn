@@ -95,7 +95,7 @@ public partial class World : Node3D
         _farMat.SetShaderParameter("loaded_mask", _maskTexture);
         _farMat.SetShaderParameter("mask_half_columns", (float)MaskHalf);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
-        var ground = GD.Load<Texture2D>("res://assets/textures/sol.png");
+        var ground = GD.Load<TextureLayered>("res://assets/textures/sol.png");
         _nearMat.SetShaderParameter("ground", ground);
         _farMat.SetShaderParameter("ground", ground);
         _waterMat.SetShaderParameter("ripples", GD.Load<Texture2D>("res://assets/textures/eau.png"));
@@ -107,6 +107,8 @@ public partial class World : Node3D
         (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
         _detail = s.Quality;
         PropMeshes.Detailed = s.Quality > 0;
+        _nearMat.SetShaderParameter("fine", s.Quality > 0);
+        _farMat.SetShaderParameter("fine", s.Quality > 0);
         if (grass != _grass)
         {
             _grass = grass;

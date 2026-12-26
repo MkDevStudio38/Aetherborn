@@ -135,19 +135,19 @@ public sealed class WorldGen
 
     // ----- Couleurs du sol -----
 
-    private static readonly Color Dirt = new("7a5a3c"), Stone = new("77787c"), DeepStone = new("4d4f5c");
-    private static readonly Color Sand = new("e0c98c"), Snow = new("cfdbe4"), Ice = new("c3d7e2");
+    private static readonly Color Dirt = new("6f5a44"), Stone = new("77746e"), DeepStone = new("504e50");
+    private static readonly Color Sand = new("cdb88c"), Snow = new("ccd4dc"), Ice = new("bccad4");
 
     public static Color SurfaceColor(Biome b) => b switch
     {
-        Biome.Ocean => new Color("b9ab78"),
+        Biome.Ocean => new Color("a99c78"),
         Biome.Beach => Sand,
-        Biome.Plains => new Color("86b04a"),
-        Biome.Forest => new Color("4f8a42"),
-        Biome.Swamp => new Color("66703a"),
-        Biome.Desert => new Color("dcb067"),
+        Biome.Plains => new Color("74843f"),
+        Biome.Forest => new Color("4c6233"),
+        Biome.Swamp => new Color("585b36"),
+        Biome.Desert => new Color("c9a268"),
         Biome.Tundra => Snow,
-        _ => new Color("8b8a86"),
+        _ => new Color("85817a"),
     };
 
     /// <summary>Couleur du sol sous un point, en surface ou en sous-sol : pour la poussière soulevée.</summary>

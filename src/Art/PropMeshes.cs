@@ -38,7 +38,7 @@ public static class PropMeshes
     }
 
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    private static readonly Color Bark = new("6b4a30"), BirchBark = new("ddd8ca"), Leaf = new("4c8a3a"), PineGreen = new("2f6844"), Snow = new("edf4f7");
+    private static readonly Color Bark = new("5f5142"), BirchBark = new("cfcabd"), Leaf = new("4a6030"), PineGreen = new("33492f"), Snow = new("dfe7ec");
 
     private static ArrayMesh BuildNear(PropType type)
     {
@@ -55,11 +55,13 @@ public static class PropMeshes
                 }
                 k.Taper(V(0, -0.6f, 0), V(0.03f, 0.7f, 0), 0.4f, 0.27f, 8, Bark.Darkened(0.25f), 0, 1, Bark).Taper(V(0.03f, 0.7f, 0), V(0.1f, 2.9f, 0), 0.27f, 0.2f, 8, Bark)
                  .Taper(V(0.08f, 1.9f, 0), V(1.15f, 3.1f, 0.35f), 0.14f, 0.06f, 5, Bark).Taper(V(0.08f, 2.1f, 0), V(-0.95f, 3.1f, -0.6f), 0.13f, 0.06f, 5, Bark)
-                 .Foliage(V(0, 4.0f, 0), V(1.7f, 1.3f, 1.65f), Leaf, Cards(18), 0.95f)
-                 .Foliage(V(1.25f, 3.45f, 0.45f), V(1.05f, 0.85f, 1.0f), new Color("5a9a40"), Cards(9), 0.75f)
-                 .Foliage(V(-1.05f, 3.4f, -0.65f), V(1.1f, 0.85f, 1.05f), new Color("437d36"), Cards(9), 0.75f)
-                 .Foliage(V(-0.35f, 3.3f, 1.1f), V(0.95f, 0.75f, 0.9f), new Color("4f9040"), Cards(8), 0.7f)
-                 .Foliage(V(0.15f, 4.95f, -0.2f), V(1.05f, 0.8f, 1.0f), new Color("6cae4c"), Cards(9), 0.75f);
+                 .Taper(V(0.1f, 2.7f, 0), V(0.5f, 5.0f, -0.5f), 0.18f, 0.05f, 5, Bark).Taper(V(0.1f, 2.6f, 0), V(-0.4f, 4.6f, 1.1f), 0.13f, 0.04f, 5, Bark)
+                 .Foliage(V(0.1f, 5.0f, -0.1f), V(2.0f, 1.5f, 1.9f), Leaf, Cards(16), Span(1.25f))
+                 .Foliage(V(1.75f, 3.95f, 0.55f), V(1.35f, 0.95f, 1.25f), new Color("536a35"), Cards(9), Span(1.0f))
+                 .Foliage(V(-1.55f, 4.0f, -0.95f), V(1.45f, 1.0f, 1.35f), new Color("44592d"), Cards(9), Span(1.0f))
+                 .Foliage(V(-0.65f, 4.25f, 1.65f), V(1.25f, 0.9f, 1.15f), new Color("4d6331"), Cards(8), Span(0.95f))
+                 .Foliage(V(0.75f, 4.5f, -1.6f), V(1.2f, 0.95f, 1.1f), new Color("4a5f30"), Cards(8), Span(0.95f))
+                 .Foliage(V(0.35f, 6.25f, 0.2f), V(1.35f, 0.95f, 1.25f), new Color("5f763b"), Cards(9), Span(1.0f));
                 return k.Build(Windy);
             case PropType.Birch:
                 k.Use(Tex.Birch);
@@ -69,9 +71,10 @@ public static class PropMeshes
                     k.Taper(V(-y0 * 0.024f, y0, y0 * 0.024f), V(-y1 * 0.024f, y1, y1 * 0.024f), 0.21f - i * 0.037f, 0.173f - i * 0.037f, 8, BirchBark);
                 }
                 k.Taper(V(-0.06f, 2.4f, 0.06f), V(0.6f, 3.3f, -0.2f), 0.06f, 0.03f, 5, BirchBark)
-                 .Foliage(V(-0.1f, 4.35f, 0.1f), V(0.95f, 1.45f, 0.95f), new Color("93b850"), Cards(16), 0.68f)
-                 .Foliage(V(0.6f, 3.45f, -0.2f), V(0.7f, 0.75f, 0.7f), new Color("a9c65a"), Cards(7), 0.58f)
-                 .Foliage(V(-0.6f, 3.35f, 0.45f), V(0.62f, 0.65f, 0.62f), new Color("86ab49"), Cards(7), 0.55f);
+                 .Taper(V(-0.08f, 3.4f, 0.08f), V(-0.15f, 6.0f, 0.15f), 0.1f, 0.03f, 6, BirchBark)
+                 .Foliage(V(-0.12f, 5.4f, 0.12f), V(0.95f, 1.7f, 0.95f), new Color("73823f"), Cards(15), Span(0.85f))
+                 .Foliage(V(0.65f, 4.1f, -0.2f), V(0.85f, 0.95f, 0.85f), new Color("7d8a45"), Cards(8), Span(0.72f))
+                 .Foliage(V(-0.65f, 3.9f, 0.45f), V(0.8f, 0.85f, 0.8f), new Color("697839"), Cards(8), Span(0.7f));
                 return k.Build(Windy);
             case PropType.Pine:
             case PropType.SnowPine:
@@ -95,28 +98,28 @@ public static class PropMeshes
                 k.Card(V(-0.02f, 6.75f, 0), V(0, 5.6f, 0), V(0.3f, 0, 0), Vector3.Up, PineGreen.Lightened(0.2f), PineGreen, 1, 0).Card(V(0, 6.75f, 0), V(0, 5.6f, 0), V(0, 0, 0.3f), Vector3.Up, PineGreen.Lightened(0.2f), PineGreen, 1, 0);
                 return k.Build(Windy);
             case PropType.Palm:
-                k.Use(Tex.Bark).Taper(V(0, -0.5f, 0), V(0.35f, 2.2f, 0), 0.26f, 0.18f, 8, new Color("9a7548"))
-                 .Taper(V(0.35f, 2.15f, 0), V(1.0f, 4.3f, 0), 0.18f, 0.13f, 8, new Color("a37e4f"));
+                k.Use(Tex.Bark).Taper(V(0, -0.5f, 0), V(0.35f, 2.2f, 0), 0.26f, 0.18f, 8, new Color("7d6a50"))
+                 .Taper(V(0.35f, 2.15f, 0), V(1.0f, 4.3f, 0), 0.18f, 0.13f, 8, new Color("857256"));
                 k.Use(Tex.Frond);
                 for (int i = 0; i < 10; i++)
                 {
                     float a = i * MathF.Tau / 10, lift = i % 2 == 0 ? 0.55f : 0.2f;
                     Vector3 top = V(1.0f, 4.3f, 0), d = V(MathF.Cos(a), 0, MathF.Sin(a)), side = V(-d.Z, 0, d.X) * 0.55f;
                     Vector3 mid = top + d * 1.15f + Vector3.Up * lift, end = top + d * 2.35f + Vector3.Up * (lift - 1.15f);
-                    k.Card(top, mid, side, Vector3.Up + d * 0.3f, new Color("4f8a3c"), new Color("5f9c45"), 1, 0.5f).Card(mid, end, side, Vector3.Up + d * 0.6f, new Color("5f9c45"), new Color("83b856"), 0.5f, 0);
+                    k.Card(top, mid, side, Vector3.Up + d * 0.3f, new Color("4d6233"), new Color("5a7039"), 1, 0.5f).Card(mid, end, side, Vector3.Up + d * 0.6f, new Color("5a7039"), new Color("7d8c4d"), 0.5f, 0);
                 }
                 k.Use(Tex.Plain).Blob(V(1.0f, 4.1f, 0.2f), Vector3.One * 0.17f, new Color("6a4526")).Blob(V(1.15f, 4.08f, -0.15f), Vector3.One * 0.17f, new Color("6a4526"));
                 return k.Build(Windy);
             case PropType.SwampTree:
                 k.Use(Tex.Bark).Taper(V(0, -0.6f, 0), V(0.25f, 2.9f, 0.1f), 0.55f, 0.25f, 8, new Color("5a4e3c"))
-                 .Foliage(V(0.2f, 3.6f, 0.1f), V(1.85f, 0.95f, 1.8f), new Color("66793c"), Cards(18), 0.95f)
-                 .Foliage(V(-0.6f, 4.1f, 0.5f), V(1.2f, 0.75f, 1.2f), new Color("73874a"), Cards(9), 0.8f);
+                 .Foliage(V(0.2f, 3.6f, 0.1f), V(1.85f, 0.95f, 1.8f), new Color("515a35"), Cards(18), Span(1.15f))
+                 .Foliage(V(-0.6f, 4.1f, 0.5f), V(1.2f, 0.75f, 1.2f), new Color("5b653c"), Cards(9), Span(0.95f));
                 k.Use(Tex.Vine);
                 for (int i = 0; i < 8; i++)
                 {
                     float a = i * MathF.Tau / 8;
                     Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a)), p = V(0.2f, 3.55f, 0.1f) + d * (1.35f + 0.25f * (i % 2));
-                    k.Card(p, p + d * 0.2f + Vector3.Down * (1.5f + 0.35f * (i % 3)), V(-d.Z, 0, d.X) * 0.62f, d + Vector3.Up * 0.4f, new Color("6f8444"), new Color("8ba257"), 0, 1);
+                    k.Card(p, p + d * 0.2f + Vector3.Down * (1.5f + 0.35f * (i % 3)), V(-d.Z, 0, d.X) * 0.62f, d + Vector3.Up * 0.4f, new Color("56623a"), new Color("6d7848"), 0, 1);
                 }
                 return k.Build(Windy);
             case PropType.DeadTree:
@@ -126,32 +129,32 @@ public static class PropMeshes
                  .Taper(V(0.15f, 2.3f, 0), V(-0.2f, 3.6f, 0.4f), 0.1f, 0, 5, new Color("97846f"));
                 return k.Build(Matte);
             case PropType.Cactus:
-                Color cactus = new("5c8f4a");
+                Color cactus = new("566f45");
                 k.Use(Tex.Hair).Taper(V(0, -0.4f, 0), V(0, 2.2f, 0), 0.32f, 0.27f, 12, cactus).Blob(V(0, 2.2f, 0), V(0.27f, 0.25f, 0.27f), cactus, 0)
                  .Taper(V(0.2f, 1.0f, 0), V(0.75f, 1.1f, 0), 0.15f, 0.15f, 9, cactus).Taper(V(0.7f, 1.0f, 0), V(0.75f, 1.8f, 0), 0.16f, 0.12f, 9, cactus).Blob(V(0.75f, 1.8f, 0), Vector3.One * 0.12f, cactus, 0)
                  .Taper(V(-0.2f, 1.3f, 0), V(-0.65f, 1.4f, 0), 0.13f, 0.13f, 9, cactus).Taper(V(-0.6f, 1.3f, 0), V(-0.65f, 1.95f, 0), 0.14f, 0.11f, 9, cactus).Blob(V(-0.65f, 1.95f, 0), Vector3.One * 0.11f, cactus, 0)
                  .Blob(V(0, 2.48f, 0), V(0.13f, 0.1f, 0.13f), new Color("e36f8c"));
                 return k.Build(Matte);
             case PropType.Rock:
-                Boulder(k, new Color("85868b"));
+                Boulder(k, new Color("7f7c76"));
                 return k.Build(Matte);
             case PropType.SandRock:
-                Boulder(k, new Color("bd945c"));
+                Boulder(k, new Color("a98a62"));
                 return k.Build(Matte);
             case PropType.Pebbles:
-                k.Use(Tex.Rock).Blob(V(0, 0.12f, 0), V(0.22f, 0.15f, 0.18f), new Color("9b9ca0"), 0.2f).Blob(V(0.32f, 0.1f, 0.12f), V(0.14f, 0.1f, 0.15f), new Color("85868b"), 0.2f)
-                 .Blob(V(-0.1f, 0.09f, 0.3f), V(0.12f, 0.09f, 0.1f), new Color("8f9095"), 0.2f);
+                k.Use(Tex.Rock).Blob(V(0, 0.12f, 0), V(0.22f, 0.15f, 0.18f), new Color("8f8b84"), 0.2f).Blob(V(0.32f, 0.1f, 0.12f), V(0.14f, 0.1f, 0.15f), new Color("7f7c76"), 0.2f)
+                 .Blob(V(-0.1f, 0.09f, 0.3f), V(0.12f, 0.09f, 0.1f), new Color("86827b"), 0.2f);
                 return k.Build(Matte);
             case PropType.BerryBush:
-                k.Foliage(V(0, 0.45f, 0), V(0.72f, 0.55f, 0.68f), new Color("3f7a3c"), Cards(14), 0.42f).Use(Tex.Plain);
+                k.Foliage(V(0, 0.45f, 0), V(0.72f, 0.55f, 0.68f), new Color("40552e"), Cards(14), Span(0.55f)).Use(Tex.Plain);
                 for (int i = 0; i < 11; i++)
                 {
                     float a = i * 2.4f, y = 0.35f + 0.055f * i, r = 0.84f * MathF.Sqrt(MathF.Max(0.05f, 1f - MathF.Pow((y - 0.45f) / 0.58f, 2)));
-                    k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r), Vector3.One * 0.085f, new Color("d2334b"), 0, 0);
+                    k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r), Vector3.One * 0.085f, new Color("a3203a"), 0, 1);
                 }
                 return k.Build(Windy);
             case PropType.Bush:
-                k.Foliage(V(0, 0.42f, 0), V(0.72f, 0.5f, 0.66f), new Color("55893f"), Cards(13), 0.42f).Foliage(V(0.5f, 0.32f, 0.2f), V(0.42f, 0.35f, 0.4f), new Color("659a49"), Cards(6), 0.32f);
+                k.Foliage(V(0, 0.42f, 0), V(0.72f, 0.5f, 0.66f), new Color("4c6032"), Cards(13), Span(0.55f)).Foliage(V(0.5f, 0.32f, 0.2f), V(0.42f, 0.35f, 0.4f), new Color("586d3a"), Cards(6), Span(0.42f));
                 return k.Build(Windy);
             case PropType.Fern:
                 k.Use(Tex.Frond);
@@ -159,7 +162,7 @@ public static class PropMeshes
                 {
                     float a = i * MathF.Tau / 8, h = 0.42f + 0.12f * (i % 2);
                     Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a)), side = V(-d.Z, 0, d.X) * 0.2f;
-                    Color c = new(i % 2 == 0 ? "4b9142" : "5ba54b");
+                    Color c = new(i % 2 == 0 ? "465f31" : "526b38");
                     k.Card(V(0, -0.05f, 0), d * 0.42f + V(0, h, 0), side, Vector3.Up + d * 0.2f, c.Darkened(0.3f), c, 1, 0.5f).Card(d * 0.42f + V(0, h, 0), d * 0.9f + V(0, h * 0.72f, 0), side, Vector3.Up + d * 0.5f, c, c.Lightened(0.15f), 0.5f, 0);
                 }
                 return k.Build(Windy);
@@ -168,7 +171,7 @@ public static class PropMeshes
                 Tuft(k, new Color(0.74f, 0.74f, 0.68f), Colors.White, Detailed ? 6 : 4, 0.42f, 0.62f);
                 return k.Build(Grassy);
             case PropType.Flowers:
-                Tuft(k, new Color("5f8c38"), new Color("8fbd55"), 3, 0.2f, 0.42f);
+                Tuft(k, new Color("55672f"), new Color("7e8f4a"), 3, 0.2f, 0.42f);
                 Color[] petals = [new("f3d34a"), new("e8759a"), new("f4f1e6"), new("b58be0")];
                 for (int i = 0; i < 5; i++)
                 {
@@ -176,11 +179,11 @@ public static class PropMeshes
                     Vector3 p = V(MathF.Cos(a) * 0.27f, 0.36f + 0.05f * i, MathF.Sin(a) * 0.27f), n = V(MathF.Cos(a) * 0.5f, 1, MathF.Sin(a) * 0.5f).Normalized();
                     Vector3 u = n.Cross(Vector3.Forward).Normalized() * 0.1f, w = n.Cross(u);
                     Color c = petals[i % petals.Length];
-                    k.Use(Tex.Plain).Taper(V(p.X * 0.6f, 0, p.Z * 0.6f), p, 0.012f, 0.01f, 3, new Color("6d9c40")).Use(Tex.Flower).Card(p - w, p + w, u, Vector3.Up, c, c);
+                    k.Use(Tex.Plain).Taper(V(p.X * 0.6f, 0, p.Z * 0.6f), p, 0.012f, 0.01f, 3, new Color("61743a")).Use(Tex.Flower).Card(p - w, p + w, u, Vector3.Up, c, c);
                 }
                 return k.Build(Grassy);
             case PropType.RedMushroom:
-                Shroom(k, new Color("c8392f"), new Color("efe6d2"));
+                Shroom(k, new Color("8a2c1d"), new Color("cfc3a8"));
                 return k.Build(Matte);
             case PropType.CaveMushroom:
                 Shroom(k, new Color("5fd0c0"), new Color("a7d8cf"));
@@ -191,7 +194,7 @@ public static class PropMeshes
                 return k.Build(Matte);
             case PropType.IronOre:
                 Boulder(k, new Color("74737a"));
-                Nuggets(k, new Color("d08a58"));
+                Nuggets(k, new Color("b0663a"));
                 return k.Build(Matte);
             case PropType.Crystal:
                 k.Facets().Taper(V(0, -0.3f, 0), V(0.1f, 1.7f, 0), 0.3f, 0.02f, 6, new Color("6fd9ec"))
@@ -211,15 +214,15 @@ public static class PropMeshes
         {
             case PropType.Pine: FarPine(k, PineGreen.Darkened(0.12f), PineGreen.Lightened(0.08f)); break;
             case PropType.SnowPine: FarPine(k, PineGreen.Lerp(Snow, 0.3f), Snow); break;
-            case PropType.Cactus: k.Taper(V(0, 0, 0), V(0, 2.4f, 0), 0.34f, 0.2f, 5, new Color("5c8f4a")); break;
+            case PropType.Cactus: k.Taper(V(0, 0, 0), V(0, 2.4f, 0), 0.34f, 0.2f, 5, new Color("566f45")); break;
             case PropType.DeadTree: k.Taper(V(0, 0, 0), V(0.2f, 3.4f, 0), 0.25f, 0, 5, new Color("8d7b67")); break;
             default:
                 (Color leaf, float y, Vector3 r) = type switch
                 {
-                    PropType.Birch => (new Color("97bb52"), 4.1f, V(1.1f, 1.6f, 1.1f)),
-                    PropType.Palm => (new Color("67a54a"), 4.2f, V(2.0f, 0.5f, 2.0f)),
-                    PropType.SwampTree => (new Color("5d6f38"), 3.2f, V(2.0f, 1.2f, 2.0f)),
-                    _ => (Leaf, 3.8f, V(2.0f, 1.8f, 2.0f)),
+                    PropType.Birch => (new Color("717f3d"), 4.9f, V(1.35f, 2.1f, 1.35f)),
+                    PropType.Palm => (new Color("5a7039"), 4.2f, V(2.0f, 0.5f, 2.0f)),
+                    PropType.SwampTree => (new Color("525b36"), 3.2f, V(2.0f, 1.2f, 2.0f)),
+                    _ => (Leaf, 4.7f, V(2.7f, 2.1f, 2.6f)),
                 };
                 k.Taper(V(0, 0, 0), V(0, y, 0), 0.32f, 0.1f, 5, type == PropType.Birch ? BirchBark : Bark).Foliage(V(0, y, 0), r, leaf, Detailed ? 11 : 7, r.X * (Detailed ? 0.72f : 0.85f));
                 break;
@@ -228,7 +231,10 @@ public static class PropMeshes
     }
 
     /// <summary>Nombre de bouquets de feuilles selon la qualité.</summary>
-    private static int Cards(int n) => Detailed ? n * 2 : n;
+    // En qualité légère, des bouquets moins nombreux et plus petits : les feuilles qui se recouvrent coûtent cher à la carte graphique.
+    private static int Cards(int n) => Detailed ? n * 2 : Math.Max(5, n * 2 / 3);
+    private static float Span(float size) => Detailed ? size : size * 0.86f;
+
 
     private static void FarPine(MeshKit k, Color low, Color high)
     {
@@ -241,15 +247,22 @@ public static class PropMeshes
     }
 
     private static void Boulder(MeshKit k, Color c) =>
-        k.Use(Tex.Rock).Blob(V(0, 0.4f, 0), V(0.95f, 0.75f, 0.85f), c, 0.16f, 2).Blob(V(0.6f, 0.18f, 0.4f), V(0.5f, 0.42f, 0.5f), c.Darkened(0.07f), 0.16f);
+        k.Use(Tex.Rock).Blob(V(0, 0.4f, 0), V(1.08f, 0.88f, 0.97f), c, 0.16f, Detailed ? 3 : 2, 11).Blob(V(0.65f, 0.18f, 0.42f), V(0.6f, 0.5f, 0.58f), c.Darkened(0.07f), 0.16f, 2, 9);
 
     private static void Nuggets(MeshKit k, Color c)
     {
-        k.Use(Tex.Metal);
-        for (int i = 0; i < 9; i++)
+        // Veines : des éclats anguleux à moitié pris dans la roche. Tous les points sont cherchés avant d'ajouter le premier.
+        var spots = new Vector3[16];
+        for (int i = 0; i < spots.Length; i++)
         {
-            float a = i * 2.4f, y = 0.2f + i * 0.1f, r = 0.88f * MathF.Sqrt(MathF.Max(0.05f, 1 - MathF.Pow((y - 0.4f) / 0.78f, 2)));
-            k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r * 0.9f), Vector3.One * 0.16f, c, 0.2f);
+            float a = i * 2.4f, y = 0.05f + i * 0.055f, ring = MathF.Sqrt(1 - y * y);
+            spots[i] = k.Surface(V(0, 0.35f, 0), V(MathF.Cos(a) * ring, y, MathF.Sin(a) * ring));
+        }
+        k.Use(Tex.Rock);
+        for (int i = 0; i < spots.Length; i++)
+        {
+            float size = 0.06f + 0.06f * ((i * 7 % 5) / 4f);
+            k.Blob(spots[i], V(size * 1.3f, size * 0.8f, size), i % 3 == 0 ? c.Lightened(0.2f) : c, 0.3f, 1, 7);
         }
     }
 
@@ -267,11 +280,11 @@ public static class PropMeshes
 
     private static void Shroom(MeshKit k, Color cap, Color stem)
     {
-        foreach ((Vector3 p, float s) in new[] { (V(0, 0, 0), 1f), (V(0.24f, 0, 0.1f), 0.55f), (V(-0.14f, 0, 0.2f), 0.4f) })
+        foreach ((Vector3 p, float s) in new[] { (V(0, 0, 0), 0.62f), (V(0.16f, 0, 0.07f), 0.38f), (V(-0.1f, 0, 0.13f), 0.27f) })
         {
             k.Taper(p + V(0, -0.1f, 0), p + V(0, 0.3f * s, 0), 0.07f * s, 0.055f * s, 7, stem).Taper(p + V(0, 0.27f * s, 0), p + V(0, 0.3f * s, 0), 0.23f * s, 0.24f * s, 10, stem.Darkened(0.15f))
-             .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.16f, 0.25f) * s, cap, 0.02f, 1);
-            for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.41f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
+             .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.17f, 0.25f) * s, cap, 0.05f, 2);
+            for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.445f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
         }
     }
 }
