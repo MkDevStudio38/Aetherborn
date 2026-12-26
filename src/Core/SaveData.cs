@@ -45,6 +45,8 @@ public sealed class SaveData
     public Quests.QuestLog Quests { get; set; } = new();
     /// <summary>Maisons, clôtures et lit du joueur.</summary>
     public Homes.HomeState Home { get; set; } = new();
+    /// <summary>Champs, mangeoires et troupeau.</summary>
+    public Farm.FarmState Farm { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
 
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>

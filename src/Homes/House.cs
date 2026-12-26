@@ -207,6 +207,8 @@ public partial class House : Node3D
 /// <summary>Clôtures, portillons et lampadaires d'un carré de terrain, réunis en un seul modèle.</summary>
 public partial class Yard : Node3D
 {
+    /// <summary>Couche des clôtures vues par les bêtes : plus haute que nature, pour qu'aucune ne saute par-dessus.</summary>
+    public const uint HerdLayer = 32;
     public const float Size = 32;
     public List<Outdoor> Things { get; } = [];
     public List<Vector3> Lights { get; } = [];
@@ -230,6 +232,7 @@ public partial class Yard : Node3D
         var model = new MeshInstance3D { Mesh = HouseArt.Outdoors(Things.Select(t => new Outdoor { Id = t.Id, From = t.From - origin, To = t.Id == Parts.Post ? t.To : t.To - origin })).Build(VillageArt.Material), Position = origin, VisibilityRangeEnd = 130 };
         _built.AddChild(model);
         var body = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 };
+        var herd = new StaticBody3D { CollisionLayer = HerdLayer, CollisionMask = 0 };
         foreach (Outdoor o in Things)
         {
             var shape = new CollisionShape3D();
@@ -248,10 +251,11 @@ public partial class Yard : Node3D
                 {
                     var k = new VillageKit();
                     HouseArt.GateLeaf(k, wide - 0.16f);
-                    var leaf = new Leaf(k, "le portillon", wide, 1.2f, 1.5f, 2, open.Contains(o));
+                    var leaf = new Leaf(k, "le portillon", wide, 1.6f, 1.5f, 2, open.Contains(o));
                     var post = new Node3D { Transform = frame * new Transform3D(Basis.Identity, new Vector3(0.08f, 0, 0)) };
                     post.AddChild(leaf);
                     post.AddChild(leaf.Handle(new Vector3(wide / 2, 0.1f, 0)));
+                    leaf.Solid.CollisionLayer |= HerdLayer;
                     foreach (Node n in leaf.Solid.GetChildren()) _shapes[n.GetInstanceId()] = o;
                     _built.AddChild(post);
                     _gates[o] = leaf;
@@ -259,12 +263,14 @@ public partial class Yard : Node3D
                 }
                 // Assez haut pour retenir une bête ou un gobelin.
                 shape.Shape = new BoxShape3D { Size = new Vector3(wide + 0.1f, 1.7f, 0.16f) };
-                shape.Transform = frame * new Transform3D(Basis.Identity, Vector3.Up * 0.35f);
+                shape.Transform = frame * new Transform3D(Basis.Identity, new Vector3(wide / 2, 0.35f, 0));
+                herd.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(wide + 0.1f, 3.4f, 0.16f) }, Transform = frame * new Transform3D(Basis.Identity, new Vector3(wide / 2, 1.2f, 0)) });
             }
             _shapes[shape.GetInstanceId()] = o;
             body.AddChild(shape);
         }
         _built.AddChild(body);
+        _built.AddChild(herd);
         AddChild(_built);
     }
 }

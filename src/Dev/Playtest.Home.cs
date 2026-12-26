@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Aetherborn.Core;
 using Aetherborn.Entities;
+using Aetherborn.Farm;
 using Aetherborn.Homes;
 using Aetherborn.Items;
 using Aetherborn.Treasures;
@@ -277,6 +278,26 @@ public partial class Playtest
         Check(spans == 8 && homes.Outdoors[^1].To.DistanceTo(homes.Outdoors[0].From) < 0.1f, $"la clôture se referme sur elle-même ({spans}/8)");
         await Shot("h8_cloture");
         await Press(Key.B);
+
+        // Les bêtes effrayées restent dans l'enclos, et la ferme ne déborde pas sur la maison.
+        Vector3 pen = homes.Outdoors.Aggregate(Vector3.Zero, (s, o) => s + o.From) / homes.Outdoors.Count;
+        P.Teleport(pen + outward * 7 + Vector3.Up, -outward);
+        List<Critter> flock = [.. Species.All.SelectMany(s => Game.Farm!.Release(s, pen, 1))];
+        await Physics(60);
+        for (int i = 0; i < 6; i++)
+        {
+            foreach (Critter c in flock.Where(IsInstanceValid)) c.Hit(0.1f, new Vector3(MathF.Cos(i), 0, MathF.Sin(i)));
+            await Physics(120);
+        }
+        List<Critter> left = [.. flock.Where(IsInstanceValid)];
+        string[] loose = [.. left.Where(c => new Vector2(c.GlobalPosition.X - pen.X, c.GlobalPosition.Z - pen.Z).Length() > 3.4f).Select(c => $"{c.Def.Id} à {c.GlobalPosition.DistanceTo(pen):0} m")];
+        Check(left.Count > 0 && loose.Length == 0, $"les bêtes effrayées restent dans l'enclos ({left.Count}, dehors : {string.Join(", ", loose)})");
+        foreach (Critter c in left) { Game.Farm!.Lost(c); c.QueueFree(); }
+        Vector3 room = h.ToGlobal(new Vector3(C * 1.5f, 0, C * 1.5f));
+        Check(Game.Farm!.Refuse(Mathf.RoundToInt(room.X), Mathf.RoundToInt(room.Z), room.Y) != null, "on ne laboure pas sous la maison");
+        Game.Farm.State.Plots.Add(new Plot { X = (int)yard.X, Z = (int)yard.Z });
+        Check(homes.Forbids(new Vector3((int)yard.X, yard.Y, (int)yard.Z), 1)?.Contains("champ") == true, "on ne bâtit pas sur un champ");
+        Game.Farm.State.Plots.Clear();
 
         // À flanc de colline, le sol se déblaie tout seul.
         Vector3 hill = Slope();

@@ -108,6 +108,7 @@ public partial class HouseKeeper : Node3D
         if (gen.CastleNear(at.X, at.Z, CastleSite.Blend + margin) != null) return "Rien ne tient debout si près du château.";
         if (gen.DungeonNear(at.X, at.Z, DungeonSites.Blend + margin) != null) return "Trop près du donjon.";
         if (_treasures.Near.Any(t => t.Kind != TreasureKind.Cave && new Vector2(t.Position.X - at.X, t.Position.Z - at.Z).Length() < margin + (t.Kind == TreasureKind.Camp ? 6 : 1.5f))) return "Un coffre occupe déjà la place.";
+        if (_player.Farm?.Occupied(at, margin) == true) return "Un champ ou une mangeoire occupe la place.";
         if (gen.Height(at.X, at.Z) < 0.4f) return "Trop près de l'eau.";
         return null;
     }

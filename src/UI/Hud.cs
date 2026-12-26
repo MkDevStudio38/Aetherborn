@@ -276,6 +276,7 @@ public partial class Hud : Control
     private string Hint()
     {
         if (_player.Near is { } near) return $"[{Controls.Label(Controls.Interact)}] {near.Prompt}";
+        if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
             return t.Def.Pickable ? $"{t.Def.Name}  [{Controls.Label(Controls.Interact)}] ramasser" : t.Def.Needs == ToolKind.Pickaxe && _player.InHand?.Def.Tool != ToolKind.Pickaxe ? $"{t.Def.Name} (pioche nécessaire)" : t.Def.Name;
         return _player.InHand?.Def is { Consumable: true } f ? $"[clic droit] consommer : {f.Name}" : "";

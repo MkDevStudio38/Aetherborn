@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Aetherborn.Core;
 using Aetherborn.Entities;
 using Godot;
@@ -50,11 +51,15 @@ public partial class Bolt : Node3D
             }
         }
         else
+        {
+            foreach (Farm.Critter c in Farm.Critter.All(GetTree()))
+                if (c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
             foreach (Monster m in Monster.Alive(GetTree()))
             {
                 Vector3 near = Geometry3D.GetClosestPointToSegment(m.Heart, from, to);
                 if (near.DistanceTo(m.Heart) < m.Def.Radius + 0.45f || (m.Def.Height > 2 && MathF.Abs(near.Y - m.Heart.Y) < m.Def.Height * 0.5f && new Vector2(near.X - m.Heart.X, near.Z - m.Heart.Z).Length() < m.Def.Radius + 0.4f)) { End(near); return; }
             }
+        }
         if (hit.Count > 0) { End(to); return; }
         GlobalPosition = to;
     }
@@ -73,6 +78,8 @@ public partial class Bolt : Node3D
                 m.TakeDamage(_damage * (1 - 0.4f * Math.Clamp(d / _radius, 0, 1)), m.Heart - at, _element);
                 m.Burn(_damage * 0.14f, 3);
             }
+            // Le feu du héros épargne ses propres bêtes.
+            foreach (Farm.Critter c in Farm.Critter.All(GetTree()).Where(c => !_hostile && c.Tame == null && c.Heart.DistanceTo(at) - c.Def.Radius < _radius).ToList()) c.Hit(_damage, (c.Heart - at).Normalized());
         }
         else
         {

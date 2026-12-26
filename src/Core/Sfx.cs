@@ -70,6 +70,17 @@ public partial class Sfx : Node
         Add("equiper", 0.2f, t => (Sin(840, t) * 0.14f + Sin(1330, t) * 0.12f + Noise() * 0.14f) * MathF.Exp(-t * 22));
         Add("pieces", 0.4f, t => (Sin(2350, t) + Sin(3140, t) * 0.6f) * 0.13f * (MathF.Exp(-t * 26) + (t > 0.09f ? MathF.Exp(-(t - 0.09f) * 22) : 0)));
         Add("enclume", 0.55f, t => (Sin(1720, t) * 0.2f + Sin(2890, t) * 0.12f + Sin(4210, t) * 0.07f) * MathF.Exp(-t * 9) + Noise() * 0.3f * MathF.Exp(-t * 90));
+        // Bêtes de la ferme : une voix rauque qui glisse, filtrée comme par une gorge.
+        float voice = 0, mouth = 0;
+        float Cry(float pitch, float open, float rough) { voice = (voice + pitch * (1 + rough * Noise()) / Rate) % 1; mouth += ((voice * 2 - 1) - mouth) * open; return mouth; }
+        Add("vache", 1.3f, t => Cry(105 + 42 * MathF.Sin(MathF.PI * MathF.Min(1, t / 0.9f)), 0.05f + 0.07f * MathF.Min(1, t * 2.5f), 0.02f) * 0.95f * MathF.Min(1, t * 8) * MathF.Min(1, (1.3f - t) * 3));
+        Add("mouton", 0.8f, t => Cry(330 - 50 * t, 0.3f, 0.03f) * (0.55f + 0.45f * Sin(9.5f, t)) * 0.38f * MathF.Min(1, t * 20) * MathF.Min(1, (0.8f - t) * 5));
+        Add("cochon", 0.5f, t => (Cry(88 + 30 * Sin(6, t), 0.22f, 0.35f) * 0.4f + Noise() * 0.16f) * MathF.Max(0, MathF.Sin(MathF.Tau * t / 0.25f)) * MathF.Min(1, (0.5f - t) * 8));
+        Add("poule", 0.75f, t => Cry(t < 0.5f ? 460 - 500 * (t % 0.17f) : 520 + 420 * (t - 0.5f), 0.4f, 0.04f) * 0.32f * (t < 0.5f ? MathF.Exp(-(t % 0.17f) * 26) : MathF.Min(1, (0.75f - t) * 8)));
+        Add("lait", 0.9f, t => Noise() * 0.24f * MathF.Exp(-(t % 0.3f) * 13) * MathF.Min(1, t % 0.3f * 40));
+        Add("tonte", 0.7f, t => (Noise() * 0.26f + Sin(2600, t) * 0.07f) * MathF.Exp(-(t % 0.175f) * 32));
+        float drip = 0;
+        Add("eau", 0.8f, t => ((drip += (Noise() - drip) * 0.3f) * 0.55f + Sin(620 + 260 * Sin(13, t), t) * 0.07f) * MathF.Min(1, t * 9) * MathF.Min(1, (0.8f - t) * 4));
         Add("clic", 0.05f, t => Sin(700, t) * 0.25f * MathF.Exp(-t * 70));
     }
 

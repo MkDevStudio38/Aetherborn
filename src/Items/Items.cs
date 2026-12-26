@@ -6,7 +6,7 @@ using Godot;
 
 namespace Aetherborn.Items;
 
-public enum ToolKind { None, Axe, Pickaxe, Sword }
+public enum ToolKind { None, Axe, Pickaxe, Sword, Hoe }
 
 public enum EquipSlot { None, Head, Chest, Feet, Neck }
 
@@ -116,6 +116,7 @@ public static class Catalog
             Amulet(Element.Fire, "Une braise y dort."), Amulet(Element.Water, "Froide, même au soleil."),
             Amulet(Element.Earth, "Pèse plus lourd qu'elle n'en a l'air."), Amulet(Element.Air, "Elle bourdonne avant l'orage."),
             .. Works.Items,
+            .. Farm.Goods.Items,
         ]) Items[d.Id] = d;
     }
 
@@ -140,5 +141,6 @@ public static class Catalog
         new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)) { Job = Job.Alchemist, Xp = 20 },
         new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)) { Job = Job.Alchemist, Xp = 12 },
         .. Works.Recipes,
+        .. Farm.Goods.Recipes,
     ];
 }
