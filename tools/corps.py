@@ -4,7 +4,7 @@
 Le modèle est mis en forme, habillé, remis bras le long du corps, puis attaché à dix os :
 les articulations de src/Entities/Humanoid.cs, qui garde ainsi toutes ses animations.
 
-Usage : tools/corps.py DOSSIER_ARA3D_DATA/assets DOSSIER_DES_PHOTOS
+Usage : tools/corps.py DOSSIER_ARA3D_DATA/assets DOSSIER_DES_PHOTOS [heros|gobelin|villageois]
 Prérequis : pip install numpy pillow
 """
 import gzip
@@ -508,7 +508,105 @@ def goblin():
     })
 
 
+VILLAGE = {"skin": (0, 0, 0.5), "tunic": (0.5, 0, 0.25), "apron": (0.75, 0, 0.25), "hair": (0.5, 0.25, 0.25), "hair2": (0.75, 0.25, 0.25), "trousers": (0, 0.5, 0.25), "shirt": (0.25, 0.5, 0.25), "leather": (0.5, 0.5, 0.25), "shoes": (0.75, 0.5, 0.25), "eyes": (0, 0.75, 0.125), "brows": (0.125, 0.75, 0.125)}
+
+
+def cut(v, w, p, faces, uvs, side):
+    """Découpe un maillage le long de side(p) = 0 et garde la partie positive : bord net, quel que soit le découpage d'origine."""
+    v, w, p, uvs, out, made = list(v), list(w), list(p), list(uvs), [], {}
+    g = [side(q) for q in p]
+    def between(a, b):
+        key = tuple(sorted((a, b)))
+        if key not in made:
+            (i, s), (j, t) = key
+            k = g[i] / (g[i] - g[j])
+            for l, m, n in ((v, i, j), (w, i, j), (p, i, j), (uvs, s, t)):
+                l.append(np.asarray(l[m]) * (1 - k) + np.asarray(l[n]) * k)
+            g.append(0.0)
+            made[key] = (len(v) - 1, len(uvs) - 1)
+        return made[key]
+    for f in faces:
+        ring = []
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            a, b = tuple(a), tuple(b)
+            if g[a[0]] >= 0:
+                ring.append(a)
+            if g[a[0]] * g[b[0]] < 0:
+                ring.append(between(a, b))
+        out += [[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]
+    return np.array(v), np.array(w), np.array(p), out, np.array(uvs)
+
+
+def villager(name, shape, light, hems, hairs, skin, brows):
+    """Habitant : la tunique, le tablier et les coiffures sont des couches à part, teintées par le jeu."""
+    outfit = "outfit_male_casualsuit03"
+    b = Body(shape)
+    waist = b.at("spine05")[1]
+    knee, ankle = b.at("lowerleg01.L")[1], b.at("foot.L")[1]
+    hem, flare = hems(knee, ankle)
+    b.outfit(outfit, waist)
+    # Sous la tunique, la chemise ne se voit qu'aux manches et au col.
+    v, w, faces, uvs, _ = b.parts.pop()
+    q = b.posed(v, w)
+    arms = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ("arm", "for")]
+    b.add(v, w, faces, uvs, "shirt", lambda f: w[[i for i, _ in f]][:, arms].sum() > 1.2 or q[[i for i, _ in f], 1].mean() > b.at("neck01")[1] - 1.4)
+    b.wear("shoes_shoes02", "shoes")
+    b.wear("eyes_low-poly", "eyes")
+    b.wear("eyebrows_" + brows, "brows")
+    for s in "LR":
+        shell(b, [f"lowerleg01.{s}", f"lowerleg02.{s}", f"foot.{s}"], ankle - 0.1, knee - 0.9, "leather", 0.35)
+    base = b.parts
+    b.parts = b.layers["habit"] = []
+    b.tunic("tunic", waist, hem, 0.30, flare)
+    v, w, faces, uvs, _ = b.parts[0]
+    b.parts = base + b.layers["habit"]
+    belt(b, "tunic", waist + 0.55, 0.22, 0.12)
+    base.append(b.parts[-1])
+    # Tablier : le devant de la tunique, repris un peu plus en avant.
+    p = b.posed(v, w)
+    n = normals(p, faces)
+    faces = [f for f in faces if all(n[i, 2] > 0.05 for i, _ in f)]
+    wide = lambda q: np.interp(q[1], [waist - 0.2, waist + 1.4], [1.7, 0.95])
+    for side in (lambda q: wide(q) - q[0], lambda q: wide(q) + q[0], lambda q: waist + 3.2 - q[1], lambda q: q[1] - max(hem, knee - 1.2)):
+        v, w, p, faces, uvs = cut(v, w, p, faces, uvs, side)
+    b.parts = b.layers["tablier"] = []
+    b.add(v, w, faces, uvs, "apron", None, 0.2)
+    for k, hair in enumerate(hairs):
+        b.parts = b.layers[f"cheveux{k + 1}"] = []
+        b.wear("hair_" + hair, "hair" if k == 0 else "hair2")
+    b.parts = base
+    # Mains d'un corps allégé, tête complète sans l'intérieur de la bouche.
+    skull = lambda w: w[:, [i for i, n in enumerate(NAMES) if simple_bone(n) == "head"]].sum(1)
+    fore = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] == "for"]
+    v, w, faces, uvs, _, _ = b.proxy(light)
+    b.add(v, w, faces, uvs, "skin", lambda f: w[[i for i, _ in f]][:, fore].sum() > 2)
+    big, uv = skull(FULL), BASE["uvs"].reshape(-1, 2)
+    neck = b.at("neck01")[1] - 0.6
+    q = b.posed(b.v, FULL)
+    b.skin("skin", lambda f: q[[i for i, _ in f], 1].mean() > neck and FULL[[i for i, _ in f]][:, arms].sum() < 0.4 and uv[[t for _, t in f], 0].mean() > 0.6 and not (uv[[t for _, t in f], 0].mean() > 0.74 and uv[[t for _, t in f], 1].mean() < 0.15) or min(big[i] for i, _ in f) < 0.9 and q[[i for i, _ in f], 1].mean() > neck)
+    export(b, name, 1024, VILLAGE)
+    folds = shading(outfit + ".jpg", 256, 0.9)
+    pale = lambda h, k: tinted(tex(f"hair_{h}.png", 256), (k, k, k), 0.25)
+    sheet(name, 1024, VILLAGE, {
+        "skin": tex(skin, 512), "tunic": weave(CLOTH, 256, 3, "b4b0a8", 1.0), "apron": weave(LEATHER, 256, 1, "a89c8c", 0.9), "trousers": weave(CLOTH, 256, 3, "4b4236", 0.6, folds), "shirt": weave(CLOTH, 256, 3, "a39a84", 0.7),
+        "leather": weave(LEATHER, 256, 1, "4a3222", 1.2), "shoes": tinted(tex("outfit_shoes02.jpg", 256), (0.95, 0.75, 0.6), 0.8), "hair": pale(hairs[0], 1.7), "hair2": pale(hairs[1], 1.7),
+        "eyes": tex("eyes_brown.png", 128), "brows": tex(f"eyebrows_{brows}.png", 128),
+    })
+
+
+def villagers():
+    villager("villageois", {
+        "macrodetails/caucasian-male-young": 0.55, "macrodetails/caucasian-male-old": 0.45, "macrodetails/universal-male-young-averagemuscle-averageweight": 0.6, "macrodetails/universal-male-old-averagemuscle-averageweight": 0.4,
+        "nose/nose-volume-incr": 0.5, "nose/nose-hump-incr": 0.4, "chin/chin-width-incr": 0.5, "head/head-round": 0.4,
+    }, "body_male1591", lambda knee, ankle: (knee + 0.4, 0.6), ("short04", "short01"), "skin_middleage_caucasian_male.jpg", "eyebrow004")
+    villager("villageoise", {
+        "macrodetails/caucasian-female-young": 1, "macrodetails/universal-female-young-averagemuscle-averageweight": 1, "macrodetails/height/female-young-averagemuscle-averageweight-minheight": 0.1,
+    }, "body_female1605", lambda knee, ankle: (ankle + 0.5, 1.5), ("rehmanpolanski_hair_bun_brown", "braid01"), "skin_young_caucasian_female.jpg", "eyebrow001")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    hero()
-    goblin()
+    only = sys.argv[3:] or ["heros", "gobelin", "villageois"]
+    for name, make in (("heros", hero), ("gobelin", goblin), ("villageois", villagers)):
+        if name in only:
+            make()

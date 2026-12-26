@@ -12,12 +12,13 @@ Les photos sont toutes sous licence CC0 (domaine public), sans obligation de cit
 | Tissu | Fabric026 | ambientCG (CC0 Textures) |
 | Métal | Metal009 | ambientCG (CC0 Textures) |
 | Bois | Wood027 | ambientCG (CC0 Textures) |
+| Planches des villages | brown_planks_04 | Poly Haven (Texture Haven) |
 
 Copies utilisées : dossier `asset/` du paquet npm `aframe-enviropacks` 0.10.0.
 L'herbe, les feuillages et le bouleau sont dessinés par `tools/textures.py`.
 
 ## Personnages
 
-Le corps, la peau, les yeux, les cheveux et les habits du héros et du gobelin (`assets/corps`) viennent de MakeHuman (http://www.makehumancommunity.org), publié sous CC0 1.0 par Data Collection AB, Joel Palmius et Jonas Hauquier.
+Le corps, la peau, les yeux, les cheveux et les habits du héros, du gobelin et des villageois (`assets/corps`) viennent de MakeHuman (http://www.makehumancommunity.org), publié sous CC0 1.0 par Data Collection AB, Joel Palmius et Jonas Hauquier.
 Copie utilisée : dossier `assets/` du paquet npm `ara3d-data` 1.4.0, mis en forme par `tools/corps.py`.
 Le squelette est sculpté par `tools/squelette.py`.

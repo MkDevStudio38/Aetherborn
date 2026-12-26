@@ -46,6 +46,7 @@ public partial class Humanoid
             body.Visible = body.Name == "corps";
             body.CustomAabb = new Aabb(V(-1.3f, -0.6f, -1.3f), V(2.6f, 3.2f, 2.6f));      // bras levés compris
         }
+        if (_look.Folk != null) Dress(name);
         _joints = new Node3D[Bones.Length];
         for (int i = 0; i < Bones.Length; i++)
         {
@@ -59,6 +60,31 @@ public partial class Humanoid
         _hips = _torso.Position.Y;
         if (_look.Cape is not { } cape) return;
         _cape = Joint(_torso, V(0, 0.5f, 0.09f), k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, cape));
+    }
+
+    private void Dress(string name)
+    {
+        void Layer(string layer, Color? tint)
+        {
+            if (!_layers.TryGetValue(layer, out MeshInstance3D? piece)) return;
+            piece.Visible = tint != null;
+            if (tint is { } c) piece.MaterialOverride = SkinOf(name, null, c);
+        }
+        Layer("corps", _look.Skin);
+        Layer("habit", _look.Tunic);
+        Layer("tablier", _look.Apron);
+        for (int i = 1; i <= 2; i++) Layer("cheveux" + i, _look.Hairdo == i ? _look.Hair : null);
+    }
+
+    /// <summary>Distance au-delà de laquelle le corps disparaît, et finesse de ses versions simplifiées.</summary>
+    public void Fade(float distance, float detail)
+    {
+        foreach ((string name, MeshInstance3D piece) in _layers)
+        {
+            (piece.VisibilityRangeEnd, piece.LodBias) = (distance, detail);
+            // Ces couches épousent le corps : leur ombre ne se distinguerait pas de la sienne.
+            if (name == "tablier" || name.StartsWith("cheveux")) piece.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
 
     /// <summary>Montre une pièce d'armure moulée sur le corps.</summary>

@@ -90,12 +90,15 @@ public sealed class Inventory
     public bool CanCraft(Recipe r) => r.Cost.All(c => CountOf(c.Item) >= c.Count);
 
     /// <summary>Fabrique l'objet. Échoue sans rien consommer s'il manque une ressource ou de la place.</summary>
-    public bool Craft(Recipe r)
+    public bool Craft(Recipe r) => Exchange(r.Cost, r.Result, r.Count);
+
+    /// <summary>Donne des objets contre un autre : tout se fait, ou rien ne bouge.</summary>
+    public bool Exchange(IReadOnlyCollection<(string Item, int Count)> cost, string result, int count)
     {
-        if (!CanCraft(r)) return false;
+        if (cost.Any(c => CountOf(c.Item) < c.Count)) return false;
         ItemStack?[] backup = [.. Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
-        foreach ((string item, int count) in r.Cost) Remove(item, count);
-        if (Add(r.Result, r.Count) == 0) return true;
+        foreach ((string item, int n) in cost) Remove(item, n);
+        if (Add(result, count) == 0) return true;
         backup.CopyTo(Slots, 0);
         Changed?.Invoke();
         return false;

@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « coffre ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
 
@@ -43,6 +43,8 @@ public sealed class Objectives
         new("Fabrique une pioche de pierre", "craft", "pioche", 1),
         new("Fabrique une épée de pierre", "craft", "epee", 1),
         new("Terrasse un gobelin", "kill", "gobelin", 1),
+        new("Trouve un village : la petite maison sur la boussole en donne la direction", "feat", "village", 1),
+        new("Fais affaire avec un marchand : achat, vente ou troc", "feat", "commerce", 1),
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),
         new("Forge une épée de fer", "craft", "epee_fer", 1),

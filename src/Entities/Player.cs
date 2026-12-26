@@ -381,6 +381,7 @@ public partial class Player : CharacterBody3D
             case DigResult.Water: _events.OnMessage("Trop près de l'eau pour creuser ici."); return;
             case DigResult.Bedrock: _events.OnMessage("La roche mère est incassable."); Sfx.Play("pierre"); return;
             case DigResult.Protected: _events.OnMessage("Une magie ancienne protège ces pierres."); Sfx.Play("pierre"); return;
+            case DigResult.Village: _events.OnMessage("Les villageois tiennent à leur sol : creuse plus loin."); return;
             case DigResult.NotLoaded: return;
         }
         bool stone = depth > 3f;

@@ -47,6 +47,8 @@ public partial class Sfx : Node
         Add("coffre", 0.6f, t => Sin(210 + 90 * t + 14 * Sin(31, t), t) * 0.14f * MathF.Exp(-t * 4) + (t > 0.26f ? Sin(1180, t) * 0.15f * MathF.Exp(-(t - 0.26f) * 12) : 0));
         Add("porte", 1.6f, t => (rumble += (Noise() - rumble) * 0.07f) * 2.8f * MathF.Sin(MathF.PI * t / 1.6f));
         Add("equiper", 0.2f, t => (Sin(840, t) * 0.14f + Sin(1330, t) * 0.12f + Noise() * 0.14f) * MathF.Exp(-t * 22));
+        Add("pieces", 0.4f, t => (Sin(2350, t) + Sin(3140, t) * 0.6f) * 0.13f * (MathF.Exp(-t * 26) + (t > 0.09f ? MathF.Exp(-(t - 0.09f) * 22) : 0)));
+        Add("enclume", 0.55f, t => (Sin(1720, t) * 0.2f + Sin(2890, t) * 0.12f + Sin(4210, t) * 0.07f) * MathF.Exp(-t * 9) + Noise() * 0.3f * MathF.Exp(-t * 90));
         Add("clic", 0.05f, t => Sin(700, t) * 0.25f * MathF.Exp(-t * 70));
     }
 

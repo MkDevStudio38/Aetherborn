@@ -89,12 +89,12 @@ public static class DungeonSites
 
     private static bool Suitable(WorldGen gen, float x, float z, float h)
     {
-        if (gen.Entrance(x, z) > 0) return false;
+        if (gen.NaturalEntrance(x, z) > 0) return false;
         for (int i = 0; i < 8; i++)
         {
             float a = i * MathF.Tau / 8, cx = MathF.Cos(a), cz = MathF.Sin(a);
             float near = gen.Natural(x + cx * 8, z + cz * 8).Height, wide = gen.Natural(x + cx * 15, z + cz * 15).Height;
-            if (MathF.Abs(near - h) > 1.6f || MathF.Abs(wide - h) > 3.4f || wide < 1.5f || gen.Entrance(x + cx * 12, z + cz * 12) > 0) return false;
+            if (MathF.Abs(near - h) > 1.6f || MathF.Abs(wide - h) > 3.4f || wide < 1.5f || gen.NaturalEntrance(x + cx * 12, z + cz * 12) > 0) return false;
         }
         return true;
     }

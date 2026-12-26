@@ -5,6 +5,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
 
@@ -23,6 +24,10 @@ public partial class Hud : Control
     private Label _foeName = null!, _points = null!;
     private SpellView _spell = null!;
     private DungeonKeeper _keeper = null!;
+    private VillageKeeper _villages = null!;
+    private PanelContainer _speech = null!;
+    private Label _speaker = null!, _words = null!;
+    private Tween? _speechTween;
     private Label _hint = null!, _place = null!, _objective = null!, _stats = null!, _handName = null!, _banner = null!;
     private VBoxContainer _toasts = null!;
     private ColorRect _hurt = null!;
@@ -30,11 +35,11 @@ public partial class Hud : Control
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
-    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper)
+    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages)
     {
         (_player, _world, _sky, _objectives) = (player, world, sky, objectives);
         _scaler = scaler;
-        _keeper = keeper;
+        (_keeper, _villages) = (keeper, villages);
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
@@ -68,6 +73,18 @@ public partial class Hud : Control
         bottom.GrowHorizontal = GrowDirection.Both;
         bottom.GrowVertical = GrowDirection.Begin;
         bottom.OffsetBottom = -18;
+
+        // Paroles d'un villageois, au-dessus des jauges.
+        _speech = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Modulate = Colors.Transparent };
+        _speech.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Ink, 0.82f), UiKit.Line, 14, 6));
+        _words = UiKit.Label("", 19);
+        _words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _words.CustomMinimumSize = new Vector2(560, 0);
+        _words.HorizontalAlignment = HorizontalAlignment.Center;
+        _speaker = UiKit.Label("", 17, UiKit.Gold, true);
+        _speaker.HorizontalAlignment = HorizontalAlignment.Center;
+        Place(_speech.With(UiKit.Column(2).With(_speaker, _words)), 0.5f, 1, new Vector2(0, -158), GrowDirection.Both);
+        _speech.GrowVertical = GrowDirection.Begin;
 
         // En haut : boussole au centre, objectif à gauche, notifications à droite.
         AddChild(_compass = new Compass { MouseFilter = MouseFilterEnum.Ignore });
@@ -156,6 +173,18 @@ public partial class Hud : Control
         _banner.Modulate = new Color(1, 1, 1, 0);
     }
 
+    /// <summary>Affiche ce que dit un villageois, le temps de le lire.</summary>
+    public void Say(string who, string words)
+    {
+        (_speaker.Text, _words.Text) = (who, words);
+        _speech.ResetSize();
+        _speechTween?.Kill();
+        _speechTween = CreateTween();
+        _speechTween.TweenProperty(_speech, "modulate:a", 1f, 0.15f);
+        _speechTween.TweenInterval(2.5 + words.Length * 0.05);
+        _speechTween.TweenProperty(_speech, "modulate:a", 0f, 0.5f);
+    }
+
     private void Toast(string text, Texture2D? icon)
     {
         // Le même message ne s'empile pas.
@@ -202,9 +231,11 @@ public partial class Hud : Control
         _stamina.Value = _player.Stamina;
         _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
         if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
+        VillageSite? village = _villages.Current == null ? _villages.Guide(_player.GlobalPosition) : null;
+        _compass.Village(village == null ? null : village.Position - _player.GlobalPosition, village == null ? "" : $"{(_villages.State(village).Found ? village.Name : "Village")}, {village.Position.DistanceTo(_player.GlobalPosition):0} m");
         _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
-        _place.Text = $"{_keeper.Inside?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
+        _place.Text = $"{_keeper.Inside?.Site.Name ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
         if (_stats.Visible)
         {
@@ -234,7 +265,7 @@ public partial class Crosshair : Control
     }
 }
 
-/// <summary>Bande de boussole : point de départ en doré, donjon à explorer si le héros possède la boussole des donjons.</summary>
+/// <summary>Bande de boussole : point de départ en doré, village le plus proche, et donjon à explorer si le héros possède la boussole des donjons.</summary>
 public partial class Compass : Control
 {
     private float _yaw = float.NaN;
@@ -242,6 +273,17 @@ public partial class Compass : Control
     private Vector3? _toDoor;
     private Color _doorTint;
     private string _doorLabel = "";
+
+    private Vector3? _toVillage;
+    private string _villageLabel = "";
+
+    /// <summary>Direction du village le plus proche, ou null pour ne rien montrer.</summary>
+    public void Village(Vector3? to, string label)
+    {
+        if (label == _villageLabel) return;          // le libellé porte la distance : il change dès que le héros avance
+        (_toVillage, _villageLabel) = (to, label);
+        QueueRedraw();
+    }
 
     /// <summary>Ne redessine que si l'aiguille bouge d'au moins un demi-pixel : inutile de le refaire à chaque image.</summary>
     public void Turn(float yaw, Vector3 toSpawn, Vector3? toDoor, Color doorTint, string doorLabel)
@@ -295,6 +337,18 @@ public partial class Compass : Control
             DrawStringOutline(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, 5, new Color(0, 0, 0, 0.75f));
             DrawString(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, _doorTint.Lightened(0.45f));
         }
+        // Une petite maison mène au village. Son nom ne s'affiche que si l'on regarde vers lui, pour ne pas charger la bande.
+        if (_toVillage is { } house)
+            Mark(Mathf.RadToDeg(MathF.Atan2(house.X, -house.Z)), (x, a) =>
+            {
+                Vector2[] shape = [new(x - 6, 50), new(x - 6, 41), new(x - 9, 41), new(x, 33), new(x + 9, 41), new(x + 6, 41), new(x + 6, 50)];
+                DrawColoredPolygon(shape, new Color(UiKit.Text, a));
+                DrawPolyline([.. shape, shape[0]], new Color(0, 0, 0, 0.6f * a), 1.5f, true);
+                if (MathF.Abs(x) > 45) return;
+                var at = new Vector2(x - 130, _toDoor == null ? 70 : 88);
+                DrawStringOutline(UiKit.Bold, at, _villageLabel, HorizontalAlignment.Center, 260, 15, 5, new Color(0, 0, 0, 0.75f));
+                DrawString(UiKit.Bold, at, _villageLabel, HorizontalAlignment.Center, 260, 15, UiKit.Text);
+            });
         if (new Vector2(_toSpawn.X, _toSpawn.Z).Length() > 12)
             Mark(Mathf.RadToDeg(MathF.Atan2(_toSpawn.X, -_toSpawn.Z)), (x, a) => DrawColoredPolygon([new(x, 33), new(x + 6, 40), new(x, 47), new(x - 6, 40)], new Color(UiKit.Gold, a)));
     }

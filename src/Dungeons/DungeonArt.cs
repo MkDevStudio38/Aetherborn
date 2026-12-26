@@ -174,17 +174,17 @@ public static class DungeonArt
             .Build(m, (_, n) => lit * (0.75f + 0.25f * n.Y));
     }
 
-    public static (ArrayMesh Box, ArrayMesh Lid) Chest(ShaderMaterial m, Vector2 lit, bool grand)
+    public static (ArrayMesh Box, ArrayMesh Lid) Chest(Material m, Vector2? lit, bool grand)
     {
         Color wood = grand ? new Color("5a3140") : Wood, metal = grand ? Gold : Iron;
-        Vector2 Light(Vector3 _, Vector3 n) => lit * (0.7f + 0.3f * n.Y);
-        var b = new MeshKit(2).Use(Tex.Wood).Block(V(0, 0, 0), V(1.0f, 0.5f, 0.64f), wood).Use(Tex.Plain).Block(V(0, 0.49f, 0), V(0.88f, 0.02f, 0.52f), new Color("140d0a")).Use(Tex.Metal);
+        Func<Vector3, Vector3, Vector2>? light = lit is { } l0 ? (_, n) => l0 * (0.7f + 0.3f * n.Y) : null;
+        var b = new MeshKit(2).Use(Tex.Wood).Block(V(0, 0, 0), V(1.0f, 0.5f, 0.64f), wood).Use(Tex.Plain).Block(V(0, 0.49f, 0), V(0.88f, 0.035f, 0.52f), new Color("140d0a")).Use(Tex.Metal);
         foreach (float x in new[] { -0.38f, 0.38f }) b.Block(V(x, -0.01f, 0), V(0.1f, 0.52f, 0.68f), metal);
         b.Block(V(0, 0.3f, 0.33f), V(0.18f, 0.2f, 0.05f), metal.Lightened(0.15f));
         // Couvercle bombé : l'origine est sur la charnière.
         var l = new MeshKit(2).Use(Tex.Wood).Taper(V(-0.5f, 0, 0.32f), V(0.5f, 0, 0.32f), 0.32f, 0.32f, 20, wood.Lightened(0.05f), 0, 1).Use(Tex.Metal);
         foreach (float x in new[] { -0.38f, 0.38f }) l.Taper(V(x - 0.05f, 0, 0.32f), V(x + 0.05f, 0, 0.32f), 0.34f, 0.34f, 20, metal);
-        return (b.Build(m, Light), l.Build(m, Light));
+        return (b.Build(m, light), l.Build(m, light));
     }
 
     public static ArrayMesh Seal(ShaderMaterial m, Element e, Vector2 lit)
