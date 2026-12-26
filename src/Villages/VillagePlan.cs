@@ -11,6 +11,11 @@ public enum BuildingKind { House, Tavern, Forge, Barn }
 /// <summary>Bâtiment du village. Repère local : la façade regarde vers +Z.</summary>
 public sealed record Building(BuildingKind Kind, Vector2 At, float Yaw, float Width, float Depth, int Seed)
 {
+    private readonly Lazy<Room> _room = new(() => new Room(new Building(Kind, At, Yaw, Width, Depth, Seed)));
+    /// <summary>Ce qu'il y a derrière la porte.</summary>
+    public Room Room => _room.Value;
+    public bool Equals(Building? o) => o != null && (Kind, At, Yaw, Width, Depth, Seed) == (o.Kind, o.At, o.Yaw, o.Width, o.Depth, o.Seed);
+    public override int GetHashCode() => HashCode.Combine(At, Seed);
     public Vector2 Front => new(MathF.Sin(Yaw), MathF.Cos(Yaw));
     public Vector2 Door => At + Front * (Depth / 2 + 0.7f);
     public Vector2 Inside(Vector2 p)

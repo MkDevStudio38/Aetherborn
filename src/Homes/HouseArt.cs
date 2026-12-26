@@ -362,7 +362,7 @@ public static class HouseArt
 
     // ----- Meubles -----
 
-    private static void Furniture(VillageKit k, Part f, float sky)
+    public static void Furniture(VillageKit k, Part f, float sky)
     {
         switch (f.Id)
         {

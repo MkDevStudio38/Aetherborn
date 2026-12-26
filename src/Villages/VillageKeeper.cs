@@ -14,6 +14,8 @@ namespace Aetherborn.Villages;
 public sealed class VillageState
 {
     public bool Found { get; set; }
+    /// <summary>L'ancien a déjà offert de quoi manger.</summary>
+    public bool Fed { get; set; }
     public Dictionary<Merchant, StallState> Stalls { get; set; } = [];
 }
 
@@ -39,6 +41,10 @@ public partial class VillageKeeper : Node3D
     public IEnumerable<Village> Raised => _shown.Values.OfType<Village>();
     /// <summary>Le héros veut se servir d'un poste de travail.</summary>
     public Action<Crafts.Bench> Work { get; set; } = _ => { };
+    /// <summary>Le héros a payé son lit : la nuit passe.</summary>
+    public Action Slept { get; set; } = () => { };
+    /// <summary>Le héros est entré dans une maison du village.</summary>
+    public bool Roofed => Current?.Visited != null;
 
     /// <summary>Le village où se trouve le héros, s'il y est.</summary>
     public Village? Current => _inside < 0 ? null : _shown.GetValueOrDefault(_inside);
@@ -49,9 +55,10 @@ public partial class VillageKeeper : Node3D
     public void Join(Player player, GameEvents events, SaveData save, Func<DungeonSite, bool> cleared, Action<string> announce, Action<string, string> say, Action<Stall, Villager> trade)
     {
         (_player, _events, _states, _cleared, _announce, _say, _trade) = (player, events, save.Villages, cleared, announce, say, trade);
-        // Partie d'avant les villages : si une maison se dresse à cet endroit, on reprend sur la place.
+        // Partie arrêtée dans une maison, ou d'avant les villages : on reprend devant sa porte.
         Vector3 p = player.Position;
-        if (world(p) is { } v && v.Plan.Buildings.Any(b => b.Covers(v.ToLocal(p.X, p.Z), 0.4f))) player.Position = v.ToWorld(new Vector2(0, 5), 0.4f);
+        if (world(p) is { } v && v.Plan.Buildings.FirstOrDefault(b => b.Covers(v.ToLocal(p.X, p.Z), 0.4f)) is { } house)
+            player.Position = v.ToWorld(house.Kind == BuildingKind.Forge ? new Vector2(0, 5) : house.Room.Out(new Vector2(house.Room.Door, house.Depth / 2 + 1.6f)), 0.4f);
 
         VillageSite? world(Vector3 at) => World.World.Indoors(at) ? null : _world.Gen.VillageNear(at.X, at.Z, VillageSites.Flat);
     }
@@ -92,7 +99,7 @@ public partial class VillageKeeper : Node3D
     {
         (VillageKit houses, VillageKit clutter) = await Task.Run(() => VillageArt.Construct(site.Plan, site.Biome));
         if (!IsInstanceValid(this) || !IsInsideTree()) return;
-        var v = new Village(site, houses, clutter);
+        var v = new Village(site, houses, clutter) { Lodge = Lodge };
         AddChild(v);
         _shown[site.Index] = v;
     }
@@ -122,6 +129,14 @@ public partial class VillageKeeper : Node3D
         _events!.OnFeat("village");
     }
 
+    private void Lodge()
+    {
+        if (!(_sky.IsNight || _sky.Hour > 18.5f)) { _events!.OnMessage("Le lit se loue à la nuit tombée."); Sfx.Play("clic"); return; }
+        if (_player!.Bag.CountOf("or") < Inn.Price) { _events!.OnMessage($"Il te faut {Inn.Price} pièces d'or pour ce lit."); Sfx.Play("clic"); return; }
+        _player.Bag.Remove("or", Inn.Price);
+        Slept();
+    }
+
     private void Speak(Villager who, Village where)
     {
         if (who.Trade is { } kind)
@@ -131,7 +146,21 @@ public partial class VillageKeeper : Node3D
             _trade(stall, who);
             return;
         }
-        if (Errand?.Invoke(who, where) == true) return;
+        if (!who.Host && Errand?.Invoke(who, where) == true) return;
+        if (who.Inside)
+        {
+            bool inn = where.Site.Plan.Buildings[Village.Tavern] == who.Home!.Of;
+            VillageState s = State(where.Site);
+            string line = Gossip.AtHome(who.Who, who.Host, inn, who.Said++);
+            if (who.Host && !inn && !s.Fed)
+            {
+                (s.Fed, line) = (true, "De la visite ! Prends donc ce pain, tu as la mine de qui a sauté un repas.");
+                _player!.Gain("pain", 2);
+            }
+            _say(who.Title, line);
+            Sfx.Play("clic", 0.5f);
+            return;
+        }
         _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++));
         Sfx.Play("clic", 0.5f);
     }

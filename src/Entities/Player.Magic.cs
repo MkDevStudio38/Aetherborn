@@ -306,9 +306,17 @@ public partial class Player
             if (dist > i.Reach || (dist > 1 && d.Dot(look) < 0)) continue;
             // Entre deux voisins, celui que l'on regarde l'emporte sur le plus proche.
             float score = dist - (dist > 0.1f ? d.Dot(look) / dist * 1.6f : 0);
-            if (score < close) (best, close) = (i, score);
+            if (score < close && !Behind(i)) (best, close) = (i, score);
         }
         return best;
+    }
+
+    /// <summary>Un mur de maison sépare-t-il le héros de cette chose ? Un objet pris dans l'épaisseur du mur, comme une porte, reste à portée.</summary>
+    private bool Behind(Interactable i)
+    {
+        Vector3 to = i.GlobalPosition + Vector3.Up * 0.8f;
+        var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(GlobalPosition + Vector3.Up, to, Homes.House.WallLayer));
+        return hit.Count > 0 && ((Vector3)hit["position"]).DistanceTo(to) > 0.7f;
     }
 
     private bool SmashUrns(Vector3 forward)

@@ -29,6 +29,14 @@ public partial class Villager : Node3D
     private float _rest, _swing = -1, _yaw, _patience = 6;
     private int _door;
     private Vector2 _post;
+    private bool _crossing;
+
+    /// <summary>Sa maison, pour y rentrer vraiment.</summary>
+    public Dwelling? Home { get; set; }
+    /// <summary>Reste chez lui jour et nuit : l'aubergiste, l'ancien.</summary>
+    public bool Host { get; init; }
+    /// <summary>Il est chez lui, ou en train d'y entrer.</summary>
+    public bool Inside { get; private set; }
 
     /// <summary>Le héros veut lui parler.</summary>
     public event Action<Villager>? Spoken;
@@ -48,9 +56,10 @@ public partial class Villager : Node3D
         AddChild(_talk = new Interactable(Trade == null ? $"parler à {Who.Name}" : $"commercer avec {Title}", () => { _patience = 8; Spoken?.Invoke(this); }) { Reach = Trade == null ? 2.3f : 3.1f });
         if (Trade == Merchant.Smith) _body.Hold("marteau");
         (_post, _yaw) = Station();
-        Position = new Vector3(_post.X, Trade == Merchant.Smith ? 0.1f : 0, _post.Y);
+        Position = new Vector3(_post.X, Trade == Merchant.Smith ? 0.1f : Host ? Room.Base : 0, _post.Y);
         _body.Rotation = new Vector3(0, _yaw, 0);
         _rest = who(8) * 6;
+        if (Host) { Inside = true; Show(false); }
 
         float who(int k) => Who.Roll(k);
     }
@@ -87,6 +96,7 @@ public partial class Villager : Node3D
 
     private (Vector2 At, float Yaw) Station()
     {
+        if (Host) return (Home!.Room.Out(Home.Room.Host), Rest(Home.Room.Host));
         if (Trade == Merchant.Smith)
         {
             // Derrière l'enclume, tourné vers la place.
@@ -106,6 +116,8 @@ public partial class Villager : Node3D
     /// <param name="hero">Position du héros dans le repère du village.</param>
     public void Live(float dt, Vector3 hero, bool night)
     {
+        if (Host || Inside && _route.Count == 0) Show(Home!.Seen);
+        if (Host && !Visible) return;
         Vector3 to = hero - Position;
         float dist = new Vector2(to.X, to.Z).Length();
         bool close = dist < (Trade == null ? 2.2f : 5f) && Visible;
@@ -113,9 +125,10 @@ public partial class Villager : Node3D
         _patience = close ? _patience - dt : 6;
         bool greeting = close && (Trade != null || _patience > 0);
         float speed = 0;
-        if (Trade == null && !greeting) speed = Stroll(dt, night && !Waiting);
+        if (Trade == null && !Host && !greeting) speed = Stroll(dt, night && !Waiting);
         if (Trade == Merchant.Smith) Hammer(dt, greeting, dist);
-        if (greeting) Turn(MathF.Atan2(-to.X, -to.Z), dt); else if (Trade != null) Turn(_yaw, dt);
+        if (greeting) Turn(MathF.Atan2(-to.X, -to.Z), dt); else if (Trade != null || Host) Turn(_yaw, dt);
+        else if (Inside && _route.Count == 0) Turn(Rest(Home!.Room.Spot), dt);
         _body.Swing = _swing;
         _body.Animate(dt, speed, true, false);
     }
@@ -144,7 +157,14 @@ public partial class Villager : Node3D
     {
         if (_route.Count == 0)
         {
-            if (night && _door == _home && AtDoor) { Show(false); return 0; }
+            _crossing = false;
+            if (Inside)
+            {
+                if (night) return 0;
+                Cross(false);
+                return 0;
+            }
+            if (night && _door == _home && AtDoor) { Cross(true); return 0; }
             if (!Visible) Show(true);
             if ((_rest -= dt) > 0 && !night) return 0;
             _rest = 3 + GD.Randf() * 9;
@@ -153,11 +173,40 @@ public partial class Villager : Node3D
             return 0;
         }
         Vector2 at = new(Position.X, Position.Z), d = _route.Peek() - at;
+        if (_crossing) Threshold(at);
         if (d.Length() < 0.12f) { _route.Dequeue(); return Pace; }
         Vector2 step = d.Normalized() * MathF.Min(Pace * dt, d.Length());
         Position += new Vector3(step.X, 0, step.Y);
+        if (_crossing) Position = Position with { Y = Home!.Room.Floor(Home.Of.Inside(at + step)) };
         Turn(MathF.Atan2(-d.X, -d.Y), dt);
         return Pace;
+    }
+
+    /// <summary>Rentre chez lui par la porte, ou en ressort.</summary>
+    private void Cross(bool enter)
+    {
+        Room r = Home!.Room;
+        var way = new List<Vector2> { Home.Of.Door, r.Out(new Vector2(r.Door, r.Of.Depth / 2 + 0.8f)) };
+        foreach (Vector2 p in r.Way) way.Add(r.Out(p));
+        if (!enter) way.Reverse();
+        foreach (Vector2 p in way) _route.Enqueue(p);
+        (Inside, _crossing, _door, _rest) = (enter, true, _home, 1 + GD.Randf() * 6);
+    }
+
+    /// <summary>Ouvre la porte en approchant. Si personne ne peut le voir dedans, il disparaît simplement derrière elle.</summary>
+    private void Threshold(Vector2 at)
+    {
+        float ahead = Home!.Of.Inside(at).Y - Home.Of.Depth / 2;
+        if (ahead is > -1.5f and < 1.0f) Home.Pass();
+        Show(ahead > 0 || Home.Seen);
+    }
+
+    /// <summary>Regard au repos, dans le repère du village : l'aubergiste vers la salle, les autres vers la porte.</summary>
+    private float Rest(Vector2 spot)
+    {
+        Room r = Home!.Room;
+        Vector2 to = r.Out(r.Of.Kind == BuildingKind.Tavern ? new Vector2(0, spot.Y) : new Vector2(r.Door, r.Z)) - r.Out(spot);
+        return MathF.Atan2(-to.X, -to.Y);
     }
 
     private bool AtDoor => new Vector2(Position.X, Position.Z).DistanceTo(_plan.Buildings[_home].Door) < 0.5f;
@@ -186,9 +235,9 @@ public partial class Villager : Node3D
     public void GoToBed()
     {
         if (Trade != null) return;
-        Vector2 d = _plan.Buildings[_home].Door;
-        Position = new Vector3(d.X, 0, d.Y);
-        _door = _home;
+        Vector2 d = Home!.Room.Out(Home.Room.Spot);
+        Position = new Vector3(d.X, Room.Base, d.Y);
+        (_door, Inside, _crossing) = (_home, true, false);
         _route.Clear();
         Show(false);
     }

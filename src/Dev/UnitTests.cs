@@ -37,6 +37,7 @@ public static partial class UnitTests
         Saves();
         Dungeons();
         Places();
+        Rooms();
         Trading();
         Errands();
         Strongholds();

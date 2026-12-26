@@ -24,11 +24,15 @@ public sealed class VillageKit
     public int Triangles => _i.Count / 3;
 
     /// <summary>Matière des formes suivantes. <paramref name="glow"/> : lueur, négative pour la nuit seulement. <paramref name="sky"/> : part de lumière du jour.</summary>
-    public VillageKit Use(Fabric f, float glow = 0, float sky = 1) { (_fabric, _glow, _sky) = (f, glow, sky); return this; }
+    public VillageKit Use(Fabric f, float glow = 0, float sky = 1) { (_fabric, _glow, _sky) = (f, glow, sky * Dim); return this; }
+    /// <summary>Part du jour qui entre là où l'on travaille : 1 dehors, moins sous un toit.</summary>
+    public float Dim { get; set; } = 1;
+    /// <summary>À passer comme lueur : une vitre vue du dedans, claire le jour et sombre la nuit.</summary>
+    public static float Daylight(float strength) => -10 - strength;
     public Transform3D Place { get => _place; set => _place = value; }
 
     /// <summary>Côté du carreau de texture, en mètres.</summary>
-    private float Tile => _fabric switch { Fabric.Plaster => 3.2f, Fabric.Planks => 1.7f, Fabric.Thatch => 1.9f, Fabric.Stone => 2.0f, Fabric.Shingles => 1.9f, Fabric.Beam => 1.1f, Fabric.Cloth => 1.7f, _ => 1f };
+    public float Tile => _fabric switch { Fabric.Plaster => 3.2f, Fabric.Planks => 1.7f, Fabric.Thatch => 1.9f, Fabric.Stone => 2.0f, Fabric.Shingles => 1.9f, Fabric.Beam => 1.1f, Fabric.Cloth => 1.7f, _ => 1f };
 
     /// <summary>Pan à quatre coins, dans l'ordre bas-gauche, bas-droite, haut-droite, haut-gauche, vu du dehors.</summary>
     /// <param name="low">Assombrit le bas (salissures, ombre au pied des murs).</param>

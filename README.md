@@ -42,6 +42,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
+- Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
 - Sept métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste, fermier.
 - Des champs : une houe pour labourer, quatre cultures (blé, carottes, choux, citrouilles) et un arrosoir qui double la pousse.
@@ -104,10 +105,15 @@ La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les run
 ### Fonctionnement des villages
 
 Les emplacements, les plans, les noms et les arrivages se déduisent de la graine de l'île. Le terrain est aplani sous chaque village, et aucune grotte n'y débouche.
-Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons des villageois ne se visitent pas.
+Les monstres n'entrent pas au village et l'on ne peut pas y creuser.
 Toutes les règles du commerce sont dans `src/Villages/Market.cs` : une ligne par marchandise, une par troc. Chaque étal se regarnit tous les jours de jeu, et la bourse des marchands est limitée.
 Les tests vérifient qu'acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or.
 `--essai --village` joue une visite complète, `--essai --galerie-village --images=dossier` photographie les villages, et `--essai --mesure-village` mesure leur coût.
+
+Toutes les maisons se visitent. `Room` décrit l'intérieur d'un bâtiment (fenêtres, meubles, trajet de l'habitant), `RoomArt` en tire un modèle et `Dwelling` gère la porte.
+Un intérieur n'est construit qu'à moins de 13 m de sa porte, et ne s'affiche que porte ouverte ou héros dedans. La lampe de la place éclaire alors la pièce : aucune lumière ne s'ajoute.
+Le soir, chaque promeneur rentre chez lui par sa porte. L'aubergiste et l'ancien ne sortent jamais. Une partie enregistrée dans une maison reprend devant sa porte.
+`--essai --foyers` visite les six bâtiments, `--essai --galerie-foyers --numero=2 --images=dossier` les photographie, et `--essai --mesure-foyers` mesure leur coût.
 
 ### Fonctionnement des coffres
 

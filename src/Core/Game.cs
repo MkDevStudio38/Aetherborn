@@ -199,6 +199,7 @@ public partial class Game : Node
         AddUi(_chest = new ChestPanel());
         _chest.Setup(Player);
         Villages!.Work = OpenBench;
+        Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
         ShowLoading();
@@ -488,7 +489,7 @@ public partial class Game : Node
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
-        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true);
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true || Villages.Roofed);
         if (_loading != null)
         {
             float ready = World.Readiness(Player.GlobalPosition);
