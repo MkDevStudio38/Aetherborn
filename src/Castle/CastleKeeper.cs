@@ -60,6 +60,8 @@ public partial class CastleKeeper : Node3D
     public bool Within => _within;
     /// <summary>Le héros est dans la grande salle, à l'abri du ciel.</summary>
     public bool Roofed => _within && Site.ToLocal(_player.GlobalPosition) is var p && MathF.Abs(p.X) < CastleArt.KeepX && p.Y < CastleArt.DoorZ && p.Y > CastleArt.KeepBack;
+    /// <summary>Assez près pour entendre la voix d'Aélis, et elle attend toujours : pour la musique.</summary>
+    public bool Haunting => Raised && !State.Freed && !World.World.Indoors(_player.GlobalPosition) && Site.Far(_player.GlobalPosition.X, _player.GlobalPosition.Z) < 95;
     public bool Haunted => _dead.Any(m => IsInstanceValid(m) && !m.Dead);
     /// <summary>La Bête en colère, pour sa barre de vie.</summary>
     public (Monster Who, string Name)? Foe => Beast is { Dead: false, Angry: true } b ? (b, "La Bête sans nom") : null;

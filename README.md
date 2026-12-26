@@ -58,6 +58,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
+- Quatorze musiques originales selon la région, l'heure et le moment : promenade, village, donjon, combat, château. Leur volume se règle à part.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -159,6 +160,13 @@ Poser une fondation déblaie la terre qui dépasserait du plancher. On ne bâtit
 Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient à travers ses murs. Une seule flamme, la plus proche, éclaire vraiment.
 `--essai --maison` bâtit, meuble et habite une maison, `--essai --galerie-maison --images=dossier` photographie trois exemples, et `--essai --mesure-maison` en mesure le coût.
 
+### Fonctionnement de la musique
+
+`Conductor` choisit le morceau, sans rien savoir du son, et `Music` le joue avec des fondus. `Game.Listen` leur décrit le moment.
+En promenade, un morceau va à son terme, puis l'île se tait une minute environ. Un combat l'interrompt, et l'air reprend ensuite où il en était.
+Les morceaux sont écrits note par note dans `tools/musique.py`, et joués par FluidSynth. En ajouter un = une fonction dans ce script et une ligne dans `Conductor`.
+`--essai --musique` parcourt une partie, en temps réel, et `--son=fichier.wav` enregistre ce que l'on y entend.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -171,6 +179,7 @@ Les quêtes pourront s'y brancher. `JobRaised` signale chaque niveau de métier.
 ## Licences
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
+Les musiques sont originales. Leurs instruments viennent de la banque de sons MuseScore_General, sous licence MIT (`assets/musique/LICENCE-instruments.txt`).
 
 ## Textures et personnages
 
@@ -185,6 +194,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | `tools/squelette.py PHOTOS` | Squelette |
 | `tools/bete.py` | Bête du château, sans photo |
 | `tools/animaux.py` | Animaux et leur pelage, sans photo |
+| `tools/musique.py` | Toutes les musiques (demande FluidSynth, ffmpeg et la banque MuseScore_General) |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.

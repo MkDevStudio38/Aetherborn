@@ -45,6 +45,7 @@ public static partial class UnitTests
         Chests();
         Heroes();
         Homesteads();
+        Tunes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);

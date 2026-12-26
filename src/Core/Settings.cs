@@ -8,7 +8,7 @@ public sealed class Settings
     private const string File = "user://options.cfg";
     /// <summary>0 = légère, 1 = moyenne, 2 = haute.</summary>
     public int Quality = 1;
-    public float RenderScale = 1f, Sensitivity = 1f, Volume = 0.7f;
+    public float RenderScale = 1f, Sensitivity = 1f, Volume = 0.7f, MusicVolume = 0.6f;
     public bool Fullscreen, InvertY;
     /// <summary>Baisse la finesse de l'image 3D quand la carte graphique ne suit plus.</summary>
     public bool AutoScale = true;
@@ -29,6 +29,7 @@ public sealed class Settings
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
         s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
         s.Volume = (float)c.GetValue("son", "volume", s.Volume);
+        s.MusicVolume = Math.Clamp((float)c.GetValue("son", "musique", s.MusicVolume), 0f, 1f);
         return s;
     }
 
@@ -42,6 +43,7 @@ public sealed class Settings
         c.SetValue("jeu", "souris", Sensitivity);
         c.SetValue("jeu", "inverser_y", InvertY);
         c.SetValue("son", "volume", Volume);
+        c.SetValue("son", "musique", MusicVolume);
         c.Save(File);
     }
 
@@ -51,6 +53,7 @@ public sealed class Settings
         viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
         RenderingServer.DirectionalShadowAtlasSetSize(Quality == 2 ? 4096 : 2048, false);
         AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(Volume, 0.0001f)));
+        Music.SetVolume(MusicVolume);
         if (DisplayServer.GetName() == "headless") return;
         var mode = DisplayServer.WindowGetMode();
         bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
