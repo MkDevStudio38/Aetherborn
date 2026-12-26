@@ -339,6 +339,7 @@ public partial class Player : CharacterBody3D
             hit = true;
         }
         if (hit | SmashUrns(forward)) return;
+        if (Farm?.Work(tool, forward, damage) == true) return;
         if (FindTarget() is { } prop) { Harvest(prop, tool); return; }
         if (tool?.Tool == ToolKind.Pickaxe) DigTerrain(tool);
     }
@@ -368,6 +369,7 @@ public partial class Player : CharacterBody3D
     private void PickUp()
     {
         if (Near is { } thing) { thing.Use(); return; }
+        if (Farm?.Harvest() == true) return;
         if (Target is not { } p) return;
         if (p.Def.Pickable) Harvest(p, null);
         else _events.OnMessage($"{p.Def.Name} : frappe avec le {Controls.Label(Controls.Attack)}.");
@@ -387,6 +389,7 @@ public partial class Player : CharacterBody3D
             case DigResult.Village: _events.OnMessage("Les villageois tiennent à leur sol : creuse plus loin."); return;
             case DigResult.NotLoaded: return;
         }
+        Farm?.Dug(hit, radius);
         bool stone = depth > 3f;
         Sfx.Play(stone ? "pierre" : "terre");
         Effects.Burst(_world, hit, stone ? new Color("8b8c90") : new Color("7a5a3c"), 12);
@@ -401,7 +404,7 @@ public partial class Player : CharacterBody3D
     }
 
     /// <summary>Point du terrain visé par le réticule, à portée de bras.</summary>
-    private Vector3? AimAtTerrain()
+    public Vector3? AimAtTerrain()
     {
         Vector3 from = Camera.GlobalPosition, dir = -Camera.GlobalBasis.Z;
         var query = PhysicsRayQueryParameters3D.Create(from, from + dir * (_zoom + 6), 1);
