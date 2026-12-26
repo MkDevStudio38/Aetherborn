@@ -106,7 +106,7 @@ public partial class Village : Node3D
         // En qualité légère, une seule lampe : chaque lumière pèse sur toute la place.
         _glow.Visible = near;
         _ember.Visible = near && _quality > 0;
-        if (near) _glow.LightEnergy = 1.5f + Flame.Flicker(3) * 0.08f;
+        if (near) _glow.LightEnergy = 2.4f + Flame.Flicker(3) * 0.08f;
         if (_ember.Visible) _ember.LightEnergy = 1.9f + Flame.Flicker(6) * 0.35f;
         if (far > 95) return;
         Vector3 at = ToLocal(hero);

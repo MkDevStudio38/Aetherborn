@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --galerie-village, --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -62,6 +62,9 @@ public partial class Playtest : Node
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-village")) await VillageGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--mesure-village")) await VillageCost(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--village")) await Visit(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--vent")) await Wind(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);

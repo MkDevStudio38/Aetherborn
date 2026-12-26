@@ -2,6 +2,7 @@ using System;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.UI;
+using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
 
@@ -20,6 +21,7 @@ public partial class Game : Node
     public Spawner? Spawner { get; private set; }
     public Objectives? Objectives { get; private set; }
     public DungeonKeeper? Keeper { get; private set; }
+    public VillageKeeper? Villages { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -30,6 +32,7 @@ public partial class Game : Node
     private Hud? _hud;
     private BagPanel? _bag;
     private SkillPanel? _skills;
+    private TradePanel? _trade;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -92,9 +95,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Villages?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Player = null; Spawner = null; Keeper = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -103,6 +106,8 @@ public partial class Game : Node
         World.Setup(seed, Settings, save);
         AddChild(Sky = new DayNight { ProcessMode = ProcessModeEnum.Pausable });
         Sky.ApplySettings(Settings, World.ViewDistance);
+        AddChild(Villages = new VillageKeeper { ProcessMode = ProcessModeEnum.Pausable, Quality = Settings.Quality });
+        Villages.Setup(World, Sky);
     }
 
     private void SettingsChanged()
@@ -111,6 +116,7 @@ public partial class Game : Node
         Settings.Save();
         World?.ApplySettings(Settings);
         Magic.SpellFx.Lights = Settings.Quality > 0;
+        if (Villages != null) Villages.Quality = Settings.Quality;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
 
@@ -137,12 +143,15 @@ public partial class Game : Node
         Magic.SpellFx.Lights = Settings.Quality > 0;
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);
-        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper);
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
         AddUi(_skills = new SkillPanel());
         _skills.Setup(Player, events);
+        AddUi(_trade = new TradePanel());
+        _trade.Setup(Player, events);
+        Villages!.Join(Player, events, save, site => save.Dungeons.TryGetValue(site.Index, out DungeonState? s) && s.Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
         ShowLoading();
     }
@@ -194,23 +203,32 @@ public partial class Game : Node
         Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
     }
 
-    public void ToggleBag() => Toggle(_bag!, _skills!);
-    public void ToggleSkills() => Toggle(_skills!, _bag!);
+    public void ToggleBag() => Toggle(_bag!);
+    public void ToggleSkills() => Toggle(_skills!);
 
-    /// <summary>Ouvre ou ferme un panneau ; l'autre se ferme.</summary>
-    private void Toggle(Control panel, Control other)
+    private void OpenTrade(Stall stall, Villager who)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _trade!.Open(stall, who);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();          // la même touche ferme le panneau : elle ne doit pas servir deux fois
+    }
+
+    /// <summary>Ouvre ou ferme un panneau ; les autres se ferment. Devant un étal, la touche referme simplement l'étal.</summary>
+    private void Toggle(Control panel)
     {
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
-        other.Visible = false;
-        panel.Visible = !panel.Visible;
+        bool show = !panel.Visible && !_trade!.Visible;
+        _bag!.Visible = _skills!.Visible = _trade!.Visible = false;
+        panel.Visible = show;
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible;
 
     private void ClosePanels()
     {
-        _bag!.Visible = _skills!.Visible = false;
+        _bag!.Visible = _skills!.Visible = _trade!.Visible = false;
         SetMenuOpen(false);
     }
 
@@ -275,6 +293,7 @@ public partial class Game : Node
         if (!Playing || Player == null || Diagnosing) return;
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Interact) && _trade!.Visible) { ClosePanels(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {
             if (PanelOpen) ClosePanels();
@@ -300,6 +319,7 @@ public partial class Game : Node
             eye0.Y = MathF.Max(c.Y, World.Gen.Height(eye0.X, eye0.Z)) + 6.5f;
             _menuCamera.LookAtFromPosition(eye0, c + toward * 60 + Vector3.Up * 13);
             World.Stream(c, _menuVeil == null ? 4 : 25);
+            Villages!.Stream(c);
             if (_menuVeil != null && World.Readiness(c) >= 1f)
             {
                 ColorRect veil = _menuVeil;
@@ -315,6 +335,7 @@ public partial class Game : Node
         if (Player == null) return;
         World.Day = Sky.Clock;
         World.Stream(Keeper!.Viewer, _loading != null ? 30 : 3);
+        Villages!.Stream(Keeper.Viewer);
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));

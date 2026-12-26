@@ -153,7 +153,16 @@ public sealed class WorldGen
 
     public float TunnelA(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 83);
     public float TunnelB(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 97);
-    public float Entrance(float x, float z) => Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
+    /// <summary>Endroits où les galeries percent la surface, avant l'aménagement des villages.</summary>
+    public float NaturalEntrance(float x, float z) => Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
+
+    /// <summary>Ouverture des grottes à la surface : aucune ne débouche dans un village.</summary>
+    public float Entrance(float x, float z)
+    {
+        float open = NaturalEntrance(x, z);
+        if (open <= 0 || VillageNear(x, z, VillageSites.Blend) is not { } v) return open;
+        return open * Noise.SmoothStep(VillageSites.Flat + 8, VillageSites.Blend, new Vector2(x - v.Position.X, z - v.Position.Z).Length());
+    }
 
     // ----- Couleurs du sol -----
 
@@ -201,9 +210,9 @@ public sealed class WorldGen
             // Chemins et place des villages, en terre battue.
             if (VillageNear(x, z, VillageSites.Blend) is { } village && village.Plan.Trodden(village.ToLocal(x, z)) is > 0.02f and var worn)
             {
-                Color track = b switch { Biome.Desert => Sand.Darkened(0.12f), Biome.Tundra => Dirt.Lerp(Snow, 0.35f), _ => Dirt.Lightened(0.12f) };
+                Color track = b switch { Biome.Desert => new Color("9a7c56"), Biome.Tundra => Dirt.Lerp(Snow, 0.35f), _ => Dirt.Lightened(0.12f) };
                 c = c.Lerp(track, worn * 0.9f);
-                if (matter == Grass || b == Biome.Tundra) matter = Mix(matter, Soil, worn);
+                if (matter == Grass || b is Biome.Tundra or Biome.Desert) matter = Mix(matter, Soil, worn);
             }
         }
         float grain = Noise.Unit(Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f + y * 31f), Seed) - 0.5f;
@@ -234,7 +243,7 @@ public sealed class WorldGen
                 GroundSample s = Natural(x, z);
                 if (s.Height is < 4f or > 24f || Classify(s, x, z) is not (Biome.Plains or Biome.Forest)) continue;
                 float slope = MathF.Abs(Natural(x + 5, z).Height - Natural(x - 5, z).Height) + MathF.Abs(Natural(x, z + 5).Height - Natural(x, z - 5).Height);
-                if (slope < 2.2f && Entrance(x, z) <= 0f) return new Vector3(x, s.Height, z);
+                if (slope < 2.2f && NaturalEntrance(x, z) <= 0f) return new Vector3(x, s.Height, z);
             }
         }
         return new Vector3(0.5f, MathF.Max(Natural(0.5f, 0.5f).Height, 1f), 0.5f);

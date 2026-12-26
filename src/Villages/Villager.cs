@@ -26,7 +26,7 @@ public partial class Villager : Node3D
     private StaticBody3D _solid = null!;
     private Interactable _talk = null!;
     private readonly Queue<Vector2> _route = new();
-    private float _rest, _swing = -1, _yaw;
+    private float _rest, _swing = -1, _yaw, _patience = 6;
     private int _door;
     private Vector2 _post;
 
@@ -50,7 +50,7 @@ public partial class Villager : Node3D
         }) { Scale = Vector3.One * (0.96f + who(7) * 0.09f) });
         AddChild(_solid = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 });
         _solid.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = 1.7f }, Position = Vector3.Up * 0.85f });
-        AddChild(_talk = new Interactable(Trade == null ? $"parler à {Who.Name}" : $"commercer avec {Title}", () => Spoken?.Invoke(this)) { Reach = Trade == null ? 2.3f : 3.1f });
+        AddChild(_talk = new Interactable(Trade == null ? $"parler à {Who.Name}" : $"commercer avec {Title}", () => { _patience = 8; Spoken?.Invoke(this); }) { Reach = Trade == null ? 2.3f : 3.1f });
         if (Trade == Merchant.Smith) _body.Hold("marteau");
         (_post, _yaw) = Station();
         Position = new Vector3(_post.X, Trade == Merchant.Smith ? 0.1f : 0, _post.Y);
@@ -85,7 +85,10 @@ public partial class Villager : Node3D
     {
         Vector3 to = hero - Position;
         float dist = new Vector2(to.X, to.Z).Length();
-        bool greeting = dist < (Trade == null ? 2.2f : 5f) && Visible;
+        bool close = dist < (Trade == null ? 2.2f : 5f) && Visible;
+        // Un promeneur salue un moment, puis reprend son chemin ; il ne s'arrête plus tant que le héros reste collé à lui.
+        _patience = close ? _patience - dt : 6;
+        bool greeting = close && (Trade != null || _patience > 0);
         float speed = 0;
         if (Trade == null && !greeting) speed = Stroll(dt, night);
         if (Trade == Merchant.Smith) Hammer(dt, greeting, dist);
@@ -93,6 +96,9 @@ public partial class Villager : Node3D
         _body.Swing = _swing;
         _body.Animate(dt, speed, true, false);
     }
+
+    /// <summary>Direction du regard, dans son repère.</summary>
+    public Vector3 Facing => _body.Basis * Vector3.Forward;
 
     private void Turn(float yaw, float dt) => _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, yaw, 1 - MathF.Exp(-dt * 6)), 0);
 

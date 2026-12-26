@@ -41,6 +41,7 @@ public sealed class SaveData
     public string Spell { get; set; } = "";
     public Dictionary<string, string> Worn { get; set; } = [];
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
+    public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>

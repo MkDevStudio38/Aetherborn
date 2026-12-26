@@ -79,7 +79,12 @@ public partial class Humanoid
     /// <summary>Distance au-delà de laquelle le corps disparaît, et finesse de ses versions simplifiées.</summary>
     public void Fade(float distance, float detail)
     {
-        foreach (MeshInstance3D piece in _layers.Values) (piece.VisibilityRangeEnd, piece.LodBias) = (distance, detail);
+        foreach ((string name, MeshInstance3D piece) in _layers)
+        {
+            (piece.VisibilityRangeEnd, piece.LodBias) = (distance, detail);
+            // Ces couches épousent le corps : leur ombre ne se distinguerait pas de la sienne.
+            if (name == "tablier" || name.StartsWith("cheveux")) piece.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
 
     /// <summary>Montre une pièce d'armure moulée sur le corps.</summary>

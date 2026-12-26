@@ -18,7 +18,7 @@ public sealed record Style(Fabric Wall, Color[] WallTints, Color Stone, Color Ti
         Biome.Desert => new(Fabric.Plaster, [new("c79a66"), new("d0a878"), new("ba8a58")], new("a98a62"), new("6b4a30"), Fabric.Plaster, new("b98c5c"), new("3f7078"), new("a8472f"), false) { Terraced = true },
         Biome.Tundra => new(Fabric.Planks, [new("6a4c36"), new("5c4433"), new("74543a")], new("7d828a"), new("46342a"), Fabric.Shingles, new("5a5150"), new("8a3a30"), new("345a7a"), false) { Snowy = true },
         Biome.Forest => new(Fabric.Plaster, [new("c4b696"), new("b9a884"), new("cabfa6")], new("7c7a72"), new("4a3626"), Fabric.Shingles, new("5e4c3e"), new("45603c"), new("3f6a3c"), true),
-        _ => new(Fabric.Plaster, [new("d2c6aa"), new("cdb890"), new("d6cdb8")], new("8a857a"), new("553d2a"), Fabric.Thatch, new("a88c52"), new("5b4a6e"), new("a03a34"), true),
+        _ => new(Fabric.Plaster, [new("d2c6aa"), new("cdb890"), new("d6cdb8")], new("8a857a"), new("553d2a"), Fabric.Thatch, new("98896a"), new("5b4a6e"), new("a03a34"), true),
     };
 }
 
@@ -101,7 +101,7 @@ public static class VillageArt
         Door(k, V(door, 0, d / 2), barn ? 1.9f : 1.05f, barn ? 2.2f : 2.05f, s, barn);
         if (barn)
         {
-            k.Use(Fabric.Planks, 0, 0.5f).Box(V(0, h + 0.15f, d / 2 + 0.02f), V(1.1f, 1.0f, 0.08f), s.Timber.Darkened(0.2f));
+            if (!s.Terraced) k.Use(Fabric.Planks, 0, 0.5f).Box(V(0, h + 0.15f, d / 2 + 0.02f), V(1.1f, 1.0f, 0.08f), s.Timber.Darkened(0.2f));
             return;
         }
         for (int floor = 0; floor < (tavern ? 2 : 1); floor++)
@@ -166,8 +166,11 @@ public static class VillageArt
         foreach (float e in new[] { -1f, 1f })
         {
             k.Use(wall);
-            Vector3 a = V(e * along / 2, h, e * half), b = V(e * along / 2, h, -e * half), c = V(e * along / 2, h + rise, 0);
+            Vector3 a = V(e * along / 2, h, e * half), b = V(e * along / 2, h, -e * half), c = V(e * along / 2, h + rise + 0.08f, 0);
             k.Pan(a, b, c, c, tint, 0.9f, 0.62f);
+            // Le mur monte un peu dans l'épaisseur du toit, sinon le ciel se voit entre les deux.
+            Vector3 up = V(0, 0.09f, 0);
+            k.Pan(a, c, c + up, a + up, tint, 0.62f, 0.5f).Pan(c, b, b + up, c + up, tint, 0.62f, 0.5f);
             if (!framed) continue;
             Transform3D keep = k.Place;
             k.Place = keep * new Transform3D(new Basis(Vector3.Up, e * MathF.PI / 2), Vector3.Zero);
@@ -352,7 +355,7 @@ public static class VillageArt
     public static IEnumerable<(string Item, Vector3 At, Vector3 Turn, float Scale)> StallWares(bool herbs)
     {
         string[] goods = herbs ? ["fiole_ether", "champignon", "baies", "pain", "bandage"] : ["tissu", "charbon", "torche", "bois", "cristal"];
-        for (int i = 0; i < goods.Length; i++) yield return (goods[i], V(-1.05f + i * 0.52f, 0.95f, 0.42f), goods[i] == "torche" ? V(0, 0, -1.45f) : V(0, i * 0.8f, 0), herbs ? 0.42f : 0.44f);
+        for (int i = 0; i < goods.Length; i++) yield return (goods[i], V(-1.05f + i * 0.52f, 0.95f, 0.42f), goods[i] == "torche" ? V(0, 0, -1.45f) : V(0, i * 0.8f, 0), goods[i] switch { "cristal" => 0.26f, "baies" or "champignon" => 0.3f, "fiole_ether" => 0.34f, _ => 0.44f });
     }
 
     // ----- Mobilier -----
@@ -408,7 +411,7 @@ public static class VillageArt
                 small.Use(Fabric.Planks).Box(V(0.12f, 0.63f, 0.05f), V(0.5f, 0.42f, 0.5f), pale.Darkened(0.1f), 0.8f);
                 break;
             case ThingKind.Hay:
-                small.Use(Fabric.Thatch).Round(V(-0.55f, 0.52f, 0), V(0.55f, 0.52f, 0), 0.56f, 0.56f, 16, new Color("b89c58"), true).Use(Fabric.Beam);
+                small.Use(Fabric.Thatch).Round(V(-0.55f, 0.52f, 0), V(0.55f, 0.52f, 0), 0.56f, 0.56f, 16, new Color("a8966a"), true).Use(Fabric.Beam);
                 foreach (float x in new[] { -0.25f, 0.25f }) small.Round(V(x, 0.52f, 0), V(x + 0.03f, 0.52f, 0), 0.57f, 0.57f, 16, new Color("7a6238"), false);
                 break;
             case ThingKind.WoodPile:
@@ -453,7 +456,7 @@ public static class VillageArt
                         else { small.Pan(P(o, 0.5f, a), P(o, 0.5f, b), P(o, 0.42f, b), P(o, 0.42f, a), s.Timber); small.Pan(P(n, 0.5f, b), P(n, 0.5f, a), P(n, 0.42f, a), P(n, 0.42f, b), s.Timber); }
                     }
                 }
-                small.Use(Fabric.Thatch).Ball(V(0, 0.9f, -0.1f), V(0.5f, 0.42f, 0.82f), new Color("b89c58"), 6, 12);
+                small.Use(Fabric.Thatch).Ball(V(0, 0.9f, -0.1f), V(0.5f, 0.42f, 0.82f), new Color("a8966a"), 6, 12);
                 break;
         }
     }

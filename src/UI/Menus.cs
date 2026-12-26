@@ -190,7 +190,7 @@ public partial class Overlay : Control
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
         Add($"Clic droit, {K(Controls.Cast)}", "Lancer le sort choisi (clic droit : manger, si l'objet en main se mange)");
         Add(K(Controls.NextSpell), "Changer de sort");
-        Add(K(Controls.Interact), "Ramasser, ouvrir, entrer");
+        Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
         Add(K(Controls.Skills), "Compétences et sorts");
         Add(K(Controls.Torch), "Allumer la torche");

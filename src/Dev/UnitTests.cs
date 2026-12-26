@@ -34,6 +34,7 @@ public static class UnitTests
         Saves();
         Dungeons();
         Places();
+        Trading();
         Heroes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
@@ -150,11 +151,11 @@ public static class UnitTests
         Check(full.Add("hache", 40) == 8, "un sac plein refuse le surplus");
         // Une partie de la 0.4.1 arrêtée après son premier donjon retombe sur la bonne étape malgré celle ajoutée pour la boussole.
         var events = new GameEvents();
-        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1 });
-        Check(old.Index == 12 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
-        var fresh = new Objectives(events, 10, []);
+        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
+        Check(old.Index == 14 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
+        var fresh = new Objectives(events, 12, []);
         events.OnItemGained("boussole", 1);
-        Check(fresh.Index == 11, "objectifs : une boussole achetée compte comme fabriquée");
+        Check(fresh.Index == 13, "objectifs : une boussole achetée compte comme fabriquée");
         Check(Catalog.Recipes.All(r => Catalog.Items.ContainsKey(r.Result) && r.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "toutes les recettes utilisent des objets connus");
         Check(Enum.GetValues<PropType>().All(t => PropDefs.Of(t).Drops.All(d => Catalog.Items.ContainsKey(d.Item))), "tout ce qui se récolte donne des objets connus");
     }
@@ -233,7 +234,7 @@ public static class UnitTests
     private static void Places()
     {
         int fewest = 99, clash = 0, overlap = 0, wild = 0;
-        float farthestFirst = 0, tilt = 0, steepest = 0;
+        float farthestFirst = 0, tilt = 0, steepest = 0, road = 0;
         bool same = true, named = true;
         var watch = Stopwatch.StartNew();
         int[] seeds = [1, 2, 3, 77, 2615, 20260, 991234, 1234567, 2000000000, 5, 6, 7];
@@ -259,6 +260,11 @@ public static class UnitTests
                     tilt = MathF.Max(tilt, MathF.Abs(H(26) - s.Position.Y));
                     for (float r = 27; r < 48; r += 2) steepest = MathF.Max(steepest, MathF.Abs(H(r + 2) - H(r)) / 2);
                 }
+                for (float r = 20; r < 52; r += 2)
+                {
+                    Vector3 a = s.ToWorld(new Vector2(0, r)), b = s.ToWorld(new Vector2(0, r + 2));
+                    road = MathF.Max(road, MathF.Abs(g.Height(a.X, a.Z) - g.Height(b.X, b.Z)) / 2);
+                }
                 VillagePlan p = s.Plan;
                 for (int i = 0; i < p.Buildings.Count; i++)
                 {
@@ -273,15 +279,64 @@ public static class UnitTests
                 for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++)
                     wild += SurfaceProps.Generate(g, Mathf.FloorToInt(s.Position.X / 32) + x, Mathf.FloorToInt(s.Position.Z / 32) + z, 1).Count(t => (t.Def.Solid && t.Position.DistanceTo(s.Position) < 27) || p.Buildings.Any(b => b.Covers(s.ToLocal(t.Position.X, t.Position.Z), 0.3f)));
             }
-            GD.Print($"        graine {seed} ({ms:0} ms) : " + string.Join(", ", v.Select(s => $"{s.Name} ({WorldGen.BiomeName(s.Biome)}, {s.Position.DistanceTo(home):0} m)")));
+            GD.Print($"        graine {seed} ({ms:0} ms, pente {steepest:0.00}) : " + string.Join(", ", v.Select(s => $"{s.Name} ({WorldGen.BiomeName(s.Biome)}, {s.Position.DistanceTo(home):0} m)")));
         }
         Check(fewest >= 3, $"chaque île a au moins trois villages (minimum {fewest})");
         Check(farthestFirst < 330, $"le premier village est accessible (au pire à {farthestFirst:0} m)");
         Check(clash == 0, "les villages restent à l'écart des donjons et du départ");
-        Check(tilt < 0.05f && steepest < 1.1f, $"le village est à plat et son abord praticable (pente {steepest:0.00})");
+        Check(tilt < 0.05f && steepest < 2 && road < 0.8f, $"le village est à plat et sa route praticable (pente {road:0.00}, ailleurs {steepest:0.00})");
         Check(overlap == 0, $"les bâtiments ne se chevauchent pas ({overlap})");
         Check(wild == 0, $"aucun arbre dans les maisons ({wild})");
         Check(same && named, "la même graine redonne les mêmes villages, aux noms tous différents");
+    }
+
+    private static void Trading()
+    {
+        Merchant[] kinds = Enum.GetValues<Merchant>();
+        Check(Market.All.All(w => Catalog.Items.ContainsKey(w.Item) && w.Lot <= Catalog.Items[w.Item].MaxStack)
+            && Market.Barters.Values.SelectMany(b => b).All(b => Catalog.Items.ContainsKey(b.Result) && b.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "le commerce ne porte que sur des objets connus");
+
+        // Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.
+        var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
+        for (int round = 0; round < 8; round++)
+            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
+                if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
+        string[] leaks = [.. from w in Market.All from m in kinds where Market.Wants(m, w.Item) && Market.Offer(m, w) >= cost[w.Item] * w.Lot select $"{w.Item} chez {m} ({cost[w.Item] * w.Lot:0.0} contre {Market.Offer(m, w)})"];
+        Check(leaks.Length == 0, "acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or " + string.Join(", ", leaks));
+
+        VillageSite site = new WorldGen(77).Villages[0];
+        var state = new StallState();
+        var stall = new Stall(Merchant.General, site, state);
+        stall.Refresh(0.4);
+        Ware wood = Market.Of("bois")!;
+        var bag = new Inventory();
+        Check(stall.Buy(bag, wood) == Deal.NoCoin && bag.CountOf("bois") == 0, "pas d'achat sans argent");
+        bag.Add("or", 60);
+        int purse = stall.Purse, left = stall.Goods.First(g => g.Ware == wood).Left;
+        Check(stall.Buy(bag, wood) == Deal.Done && bag.CountOf("bois") == 5 && bag.CountOf("or") == 56 && stall.Purse == purse + 4 && stall.Goods.First(g => g.Ware == wood).Left == left - 1, "un achat déplace l'or et la marchandise");
+        Check(stall.Sell(bag, wood) == Deal.Done && bag.CountOf("bois") == 0 && bag.CountOf("or") == 57 && stall.Sell(bag, wood) == Deal.NoGoods, "une vente aussi, tant qu'il reste un lot");
+        while (stall.Buy(bag, wood) == Deal.Done) { }
+        Check(stall.Goods.First(g => g.Ware == wood).Left == 0 && stall.Buy(bag, wood) == Deal.NoGoods, "un étal s'épuise");
+        var full = new Inventory();
+        full.Add("or", 50); full.Add("hache", Inventory.Size);
+        int before = full.CountOf("or");
+        Check(stall.Buy(full, Market.Of("pain")!) == Deal.NoRoom && full.CountOf("or") == before, "un sac plein ne perd pas d'or");
+        full = new Inventory();
+        full.Add("amulette_feu", 6);
+        while (stall.Sell(full, Market.Of("amulette_feu")!) == Deal.Done) { }
+        Check(full.CountOf("amulette_feu") > 0 && stall.Purse >= 0, "la bourse du marchand est limitée");
+        Barter swap = stall.Swaps[0].Swap;
+        foreach ((string item, int n) in swap.Cost) bag.Add(item, n);
+        Check(stall.Swap(bag, swap) == Deal.Done && bag.CountOf(swap.Result) >= swap.Count && stall.Swap(bag, swap) == Deal.NoGoods, "un troc se fait une fois par arrivage");
+        var again = new Stall(Merchant.General, site, System.Text.Json.JsonSerializer.Deserialize<StallState>(System.Text.Json.JsonSerializer.Serialize(state))!);
+        again.Refresh(0.9);
+        Check(again.Purse == stall.Purse && again.Goods.SequenceEqual(stall.Goods), "la sauvegarde retient l'étal");
+        again.Refresh(1.1);
+        Check(again.Goods.All(g => g.Left > 0) && again.Purse == Market.Purse(Merchant.General, site.Index), "un nouvel arrivage regarnit l'étal");
+        Check(!Market.Wants(Merchant.Smith, "baies") && Market.Offer(Merchant.Smith, Market.Of("epee_fer")!) > Market.Offer(Merchant.General, Market.Of("epee_fer")!), "le forgeron paie mieux le fer et refuse les baies");
+        Check(Gossip.Way(Vector3.Zero, Vector3.Forward) == "au nord" && Gossip.Way(Vector3.Zero, Vector3.Right) == "à l'est" && Gossip.Way(Vector3.Zero, new Vector3(-1, 0, 1)) == "au sud-ouest", "les villageois connaissent les points cardinaux");
+        Person[] folk = Person.Of(site, 7);
+        Check(folk.Select(p => p.Name).Distinct().Count() == 7 && Enumerable.Range(0, 12).Select(i => Gossip.Line(folk[4], site, new WorldGen(77), _ => false, i)).Distinct().Count() >= 6, "les habitants ont des noms différents et plusieurs choses à dire");
     }
 
     private static void Heroes()

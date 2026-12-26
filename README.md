@@ -16,7 +16,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Clic droit | Manger, se soigner, sinon lancer le sort choisi |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
-| E | Ramasser, ouvrir un coffre, franchir une porte |
+| E | Ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
 | F | Allumer la torche |
@@ -37,10 +37,13 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
+- Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
+- Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
+- Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
-À venir : villages, métiers, quêtes, puis le château.
+À venir : métiers, quêtes, puis le château.
 
 ## Limites du creusage
 
@@ -61,6 +64,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/World` | Génération de l'île, terrain, végétation, jour et nuit |
 | `src/Entities` | Héros, monstres, personnages animés |
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
+| `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Items` | Objets, recettes, sac, équipement |
 | `src/Art` | Modèles 3D construits par code |
@@ -74,6 +78,14 @@ Les emplacements, les plans et le butin se déduisent de la graine de l'île.
 Le donjon est construit sous la carte au moment d'y entrer, puis retiré à la sortie. La lumière des torches est calculée une fois dans les murs, ce qui coûte très peu à l'affichage.
 La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les runes et les autres monstres reviennent à chaque visite.
 `--essai --donjon --numero=2` joue le donjon n° 2 en entier, et `--essai --galerie-donjon --images=dossier` photographie chaque élément.
+
+### Fonctionnement des villages
+
+Les emplacements, les plans, les noms et les arrivages se déduisent de la graine de l'île. Le terrain est aplani sous chaque village, et aucune grotte n'y débouche.
+Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons ne se visitent pas encore.
+Toutes les règles du commerce sont dans `src/Villages/Market.cs` : une ligne par marchandise, une par troc. Chaque étal se regarnit tous les jours de jeu, et la bourse des marchands est limitée.
+Les tests vérifient qu'acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or.
+`--essai --village` joue une visite complète, `--essai --galerie-village --images=dossier` photographie les villages, et `--essai --mesure-village` mesure leur coût.
 
 ### Fonctionnement du terrain
 
@@ -96,7 +108,8 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | --- | --- |
 | `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
 | `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
-| `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures et gobelin |
+| `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |
+| `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
 | `tools/squelette.py PHOTOS` | Squelette |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.

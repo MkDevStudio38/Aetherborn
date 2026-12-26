@@ -82,9 +82,9 @@ public sealed class VillageKit
         Vector3 s = side * wide / 2, f = front * deep / 2;
         var shift = new Vector2(from.X * 0.41f + from.Z * 0.73f, from.Y * 0.31f + to.X * 0.17f);
         Span<Vector3> ring = [-s + f, s + f, s - f, -s - f];
-        for (int i = 0; i < 4; i++) Pan(from + ring[(i + 1) % 4], from + ring[i], to + ring[i], to + ring[(i + 1) % 4], color, low, 1, shift + Vector2.One * i * 0.23f);
-        Pan(to + ring[1], to + ring[0], to + ring[3], to + ring[2], color);
-        Pan(from + ring[0], from + ring[1], from + ring[2], from + ring[3], color, 0.7f, 0.7f);
+        for (int i = 0; i < 4; i++) Pan(from + ring[i], from + ring[(i + 1) % 4], to + ring[(i + 1) % 4], to + ring[i], color, low, 1, shift + Vector2.One * i * 0.23f);
+        Pan(to + ring[0], to + ring[1], to + ring[2], to + ring[3], color);
+        Pan(from + ring[1], from + ring[0], from + ring[3], from + ring[2], color, 0.7f, 0.7f);
         return this;
     }
 
@@ -107,8 +107,8 @@ public sealed class VillageKit
                 _uv.Add(new Vector2(i / (float)sides * around, -e * length / Tile));
                 _uv2.Add(new Vector2((int)_fabric, _glow));
             }
-            if (i == sides) break;
-            int b = k + i * 2;
+            if (i == 0) continue;
+            int b = k + i * 2 - 2;
             Face(b, b + 1, b + 3);
             Face(b, b + 3, b + 2);
         }
@@ -142,8 +142,8 @@ public sealed class VillageKit
             float shade = 0.72f + 0.28f * d.Y;
             _v.Add(_place * (at + d * r)); _n.Add((_place.Basis * (d / r)).Normalized()); _c.Add(new Color(color.R * shade, color.G * shade, color.B * shade, _sky));
             _uv.Add(new Vector2(i / (float)sides, j / (float)rings) * 0.5f); _uv2.Add(new Vector2((int)_fabric, _glow));
-            if (j == rings || i == sides) continue;
-            int q = k + j * (sides + 1) + i;
+            if (j == 0 || i == 0) continue;
+            int q = k + (j - 1) * (sides + 1) + i - 1;
             Face(q, q + 1, q + sides + 2);
             Face(q, q + sides + 2, q + sides + 1);
         }

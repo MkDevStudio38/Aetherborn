@@ -511,6 +511,32 @@ def goblin():
 VILLAGE = {"skin": (0, 0, 0.5), "tunic": (0.5, 0, 0.25), "apron": (0.75, 0, 0.25), "hair": (0.5, 0.25, 0.25), "hair2": (0.75, 0.25, 0.25), "trousers": (0, 0.5, 0.25), "shirt": (0.25, 0.5, 0.25), "leather": (0.5, 0.5, 0.25), "shoes": (0.75, 0.5, 0.25), "eyes": (0, 0.75, 0.125), "brows": (0.125, 0.75, 0.125)}
 
 
+def cut(v, w, p, faces, uvs, side):
+    """Découpe un maillage le long de side(p) = 0 et garde la partie positive : bord net, quel que soit le découpage d'origine."""
+    v, w, p, uvs, out, made = list(v), list(w), list(p), list(uvs), [], {}
+    g = [side(q) for q in p]
+    def between(a, b):
+        key = tuple(sorted((a, b)))
+        if key not in made:
+            (i, s), (j, t) = key
+            k = g[i] / (g[i] - g[j])
+            for l, m, n in ((v, i, j), (w, i, j), (p, i, j), (uvs, s, t)):
+                l.append(np.asarray(l[m]) * (1 - k) + np.asarray(l[n]) * k)
+            g.append(0.0)
+            made[key] = (len(v) - 1, len(uvs) - 1)
+        return made[key]
+    for f in faces:
+        ring = []
+        for a, b in zip(f, list(f[1:]) + [f[0]]):
+            a, b = tuple(a), tuple(b)
+            if g[a[0]] >= 0:
+                ring.append(a)
+            if g[a[0]] * g[b[0]] < 0:
+                ring.append(between(a, b))
+        out += [[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]
+    return np.array(v), np.array(w), np.array(p), out, np.array(uvs)
+
+
 def villager(name, shape, light, hems, hairs, skin, brows):
     """Habitant : la tunique, le tablier et les coiffures sont des couches à part, teintées par le jeu."""
     outfit = "outfit_male_casualsuit03"
@@ -539,10 +565,12 @@ def villager(name, shape, light, hems, hairs, skin, brows):
     # Tablier : le devant de la tunique, repris un peu plus en avant.
     p = b.posed(v, w)
     n = normals(p, faces)
-    mid = p[:, 2].mean()
-    front = lambda f: all(n[i, 2] > 0.25 and abs(p[i, 0]) < (1.05 if p[i, 1] > waist + 0.6 else 1.75) and max(hem, knee - 1.2) - 0.2 < p[i, 1] < waist + 3.4 for i, _ in f)
+    faces = [f for f in faces if all(n[i, 2] > 0.05 for i, _ in f)]
+    wide = lambda q: np.interp(q[1], [waist - 0.2, waist + 1.4], [1.7, 0.95])
+    for side in (lambda q: wide(q) - q[0], lambda q: wide(q) + q[0], lambda q: waist + 3.2 - q[1], lambda q: q[1] - max(hem, knee - 1.2)):
+        v, w, p, faces, uvs = cut(v, w, p, faces, uvs, side)
     b.parts = b.layers["tablier"] = []
-    b.add(v, w, faces, uvs, "apron", front, 0.2)
+    b.add(v, w, faces, uvs, "apron", None, 0.2)
     for k, hair in enumerate(hairs):
         b.parts = b.layers[f"cheveux{k + 1}"] = []
         b.wear("hair_" + hair, "hair" if k == 0 else "hair2")
