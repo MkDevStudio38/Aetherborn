@@ -178,7 +178,7 @@ public partial class Playtest
                 case GoalKind.Slay:
                     for (int n = 0; n < g.Count; n++)
                     {
-                        var m = new Monster(g.Target switch { "squelette" => MonsterKind.Skeleton, "feu_follet" => MonsterKind.Wisp, _ => MonsterKind.Goblin }, Element.Fire) { Position = P.GlobalPosition + new Vector3(3, 1, n) };
+                        var m = new Monster(Enum.GetValues<MonsterKind>().First(k => Monster.DefOf(k).Id == g.Target), Element.Fire) { Position = P.GlobalPosition + new Vector3(3, 1, n) };
                         m.Setup(W, P, _eventsOf());
                         Q.AddChild(m);
                         await Physics(2);

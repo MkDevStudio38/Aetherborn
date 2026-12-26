@@ -44,9 +44,23 @@ public partial class Player
     private void PassBoons(float dt)
     {
         if (Dead) return;
+        if (Boons.Has(Boon.Venom))
+        {
+            // Le venin affaiblit sans jamais tuer, et empêche de guérir tout seul.
+            if (Health > 5) Health = MathF.Max(5, Health - 2.4f * dt);
+            _sinceHurt = MathF.Min(_sinceHurt, 4);
+        }
         if (Boons.Has(Boon.Healing)) Health = MathF.Min(MaxHealth, Health + 2 * dt);
         Boons.Pass(dt);
         Clamp();
+    }
+
+    /// <summary>Une morsure venimeuse, si le coup a vraiment porté.</summary>
+    public void Envenom(float seconds)
+    {
+        if (Dead || seconds <= 0) return;
+        if (!Boons.Has(Boon.Venom)) _events.OnMessage("Le venin te ronge.");
+        Boons.Grant(Boon.Venom, seconds / 60);
     }
 
     /// <summary>Donne le butin d'une récolte, avec les bonus du métier, et l'expérience qui va avec.</summary>

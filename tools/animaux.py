@@ -356,7 +356,7 @@ def deer(antlers):
     return c
 
 
-def write(animals):
+def write(animals, file="animaux.glb"):
     views, accessors, meshes, nodes, data = [], [], [], [], b""
     for name, animal in animals.items():
         v, n, uv, limb, color, f = animal.build()
@@ -376,7 +376,7 @@ def write(animals):
     js = json.dumps({"asset": {"version": "2.0", "generator": "tools/animaux.py"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],
                      "nodes": nodes, "meshes": meshes, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}]}).encode()
     js += b" " * (-len(js) % 4)
-    with open(os.path.join(OUT, "animaux.glb"), "wb") as out:
+    with open(os.path.join(OUT, file), "wb") as out:
         out.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(data)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(data), 0x004E4942) + data)
 
 

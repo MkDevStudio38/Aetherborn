@@ -61,10 +61,10 @@ public sealed class Journal(QuestLog log, Inventory bag, Func<Goal, int> cleared
     public bool Reached(ActiveQuest a, int goal) => Progress(a, goal) >= a.Quest.Goals[goal].Count;
     public bool Ready(ActiveQuest a) => Enumerable.Range(0, a.Quest.Goals.Count).All(i => Reached(a, i));
 
-    /// <summary>Un monstre vaincu compte pour toutes les quêtes qui le demandent. Un chef gobelin reste un gobelin.</summary>
+    /// <summary>Un monstre vaincu compte pour toutes les quêtes qui le demandent. Un chef gobelin reste un gobelin, un loup blanc reste un loup.</summary>
     public void Slain(string kind)
     {
-        if (kind == "chef_gobelin") kind = "gobelin";
+        kind = kind switch { "chef_gobelin" => "gobelin", "loup_blanc" => "loup", _ => kind };
         foreach (ActiveQuest a in log.Active.ToArray())
             for (int i = 0; i < a.Quest.Goals.Count; i++)
                 if (a.Quest.Goals[i] is { Kind: GoalKind.Slay } g && g.Target == kind) Advance(a, i);

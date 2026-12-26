@@ -35,7 +35,9 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
-- Un premier monstre, le gobelin, et une suite d'objectifs pour débuter.
+- Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
+- Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
+- Une suite d'objectifs pour débuter.
 - Huit donjons par île, avec squelettes, feux follets et un gardien. Une colonne de lumière les signale de loin.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
@@ -88,7 +90,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
 | `src/Magic` | Éléments, sorts et leurs effets |
-| `src/Items` | Objets, recettes, sac, équipement |
+| `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
 | `src/Core` | Déroulement de la partie, sauvegardes, options, sons |
@@ -122,6 +124,14 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
+
+### Fonctionnement des monstres de la nature
+
+`src/Entities/Wilds.cs` dit qui rôde dans chaque région, de jour, de nuit et sous terre. `Spawner` les fait apparaître hors de vue, seuls ou en meute, plus coriaces loin du départ.
+`Monster` contient leur table (vie, vitesse, butin) et leurs attaques : bond, charge, crachat, coup au sol, venin. `Prowler` anime le corps des bêtes avec le shader des animaux de la ferme.
+Ajouter une bête = une sculpture dans `tools/monstres.py`, une allure dans `Prowler.Forms`, une ligne dans la table de `Monster` et une entrée dans `Wilds`.
+Le venin ronge la vie sans jamais tuer. Un conseil s'affiche à la première rencontre de chaque bête.
+`--essai --nature` éprouve les attaques et livre des duels, `--essai --galerie-monstres --images=dossier` photographie, et `--essai --mesure-nature` mesure le coût.
 
 ### Fonctionnement du château
 
@@ -184,6 +194,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
 | `tools/squelette.py PHOTOS` | Squelette |
 | `tools/bete.py` | Bête du château, sans photo |
+| `tools/monstres.py` | Bêtes hostiles de l'île, sans photo |
 | `tools/animaux.py` | Animaux et leur pelage, sans photo |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.

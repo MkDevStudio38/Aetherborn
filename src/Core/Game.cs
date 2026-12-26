@@ -150,7 +150,7 @@ public partial class Game : Node
         Player.Setup(World, events, Settings, save);
         AddChild(Player);
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
-        Spawner.Setup(World, Player, Sky, events);
+        Spawner.Setup(World, Player, Sky, events, save);
         AddChild(Spawner);
         Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(Keeper);

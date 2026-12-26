@@ -445,8 +445,9 @@ public partial class Player : CharacterBody3D
     public void Consume(int slot)
     {
         if (Dead || Bag.Slots[slot] is not { Def: { Consumable: true } def }) return;
-        bool hungry = def.Food > 0 && Hunger <= 97, hurt = def.Heal > 0 && Health <= MaxHealth - 3, drained = def.Ether > 0 && Ether <= MaxEther - 3;
-        if (!hungry && !hurt && !drained && def.Boon == Crafts.Boon.None) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        bool hungry = def.Food > 0 && Hunger <= 97, hurt = def.Heal > 0 && Health <= MaxHealth - 3, drained = def.Ether > 0 && Ether <= MaxEther - 3, sick = def.Cures && Boons.Has(Crafts.Boon.Venom);
+        if (!hungry && !hurt && !drained && !sick && def.Boon == Crafts.Boon.None) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        if (def.Cures) Boons.End(Crafts.Boon.Venom);
         Boons.Grant(def.Boon, def.Minutes);           // avant la vie rendue : la vigueur relève le maximum
         Hunger = MathF.Min(100, Hunger + def.Food);
         Health = MathF.Min(MaxHealth, Health + def.Heal);

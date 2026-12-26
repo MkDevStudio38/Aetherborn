@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --nature (monstres de l'île : attaques, venin, duels), --galerie-monstres, --mesure-nature, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -66,6 +66,9 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--fauve")) await Duel(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-chateau")) await CastleGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-bete")) await BeastGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-monstres")) await WildGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--mesure-nature")) await WildCost(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--nature")) await Wilderness(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure-ferme")) await FarmCost(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--ferme")) await Farming(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-animaux")) await AnimalGallery(seed);
