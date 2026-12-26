@@ -1,17 +1,24 @@
-shader_type spatial;
-render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled;
-// Terrain lisse et texturé.
+// Terrain lisse et texturé, corps commun des quatre shaders terrain_*.gdshader.
+// FINE : relief et relecture en grand, à partir de la qualité moyenne. DISTANT : maillage grossier du lointain.
+// Une version par cas, sans « discard » pour le sol proche : la carte graphique écarte alors d'avance ce qui est caché.
 // COLOR : teinte du biome, et exposition au ciel dans l'alpha (0 au fond des grottes).
 // CUSTOM0 : part de chaque matière (herbe, terre, roche, sable ou neige).
 // ground : une couche par matière, couleur autour du gris dans RVB et hauteur dans A.
 
 #include "res://shaders/wind.gdshaderinc"
 
+#ifdef FINE
+const float SECOND = 0.06;                   // part à partir de laquelle la deuxième matière est lue
+#else
+const float SECOND = 0.2;
+#endif
+const float SIDE_LOG2 = 10.0;                // couches de 1024 pixels
+
 uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
-uniform bool fine = true;                    // qualité légère : ni relief, ni relecture en grand
-uniform bool distant = false;               // maillage grossier du lointain
+#ifdef DISTANT
 uniform sampler2D loaded_mask : filter_nearest, repeat_disable;
 uniform float mask_half_columns = 96.0;
+#endif
 global uniform vec3 ambient_sky;
 
 varying vec3 world_pos;
@@ -27,11 +34,10 @@ void vertex() {
 }
 
 void fragment() {
-	if (distant) {
-		// Le lointain s'efface là où le terrain détaillé est chargé.
-		vec2 uv = (world_pos.xz / 16.0 + mask_half_columns) / (mask_half_columns * 2.0);
-		if (texture(loaded_mask, uv).r > 0.5) discard;
-	}
+#ifdef DISTANT
+	// Le lointain s'efface là où le terrain détaillé est chargé.
+	if (texture(loaded_mask, (world_pos.xz / 16.0 + mask_half_columns) / (mask_half_columns * 2.0)).r > 0.5) discard;
+#endif
 	vec3 n = normalize(world_normal);
 	vec3 p = world_pos * 0.27;
 	// Projection de dessus, ou de côté sur les pentes raides : une seule des deux par pixel, la limite suit le relief de la pierre.
@@ -55,26 +61,29 @@ void fragment() {
 		else if (m[i] > b) { b = m[i]; second = i; }
 	}
 	float la = first == 3 && snow > 0.5 ? 4.0 : float(first), lb = second == 3 && snow > 0.5 ? 4.0 : float(second);
-	vec4 tex = textureGrad(ground, vec3(uv, la), dx, dy);
-	if (b > (fine ? 0.06 : 0.2)) {
-		vec4 other = textureGrad(ground, vec3(uv, lb), dx, dy);
+	// Niveau de détail calculé une seule fois : bien plus rapide qu'une lecture avec dérivées sur les petites cartes graphiques.
+	float lod = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12)) + SIDE_LOG2;
+	vec4 tex = textureLod(ground, vec3(uv, la), lod);
+	if (b > SECOND) {
+		vec4 other = textureLod(ground, vec3(uv, lb), lod);
 		// La matière la plus haute l'emporte : la terre se glisse entre les pierres, l'herbe s'arrête en touffes.
 		float k = smoothstep(-0.14, 0.14, (b + other.a * 0.45) - (a + tex.a * 0.45));
 		tex = mix(tex, other, k);
 	}
 	float grassy = m.r;
 	// De loin, la même photo relue en plus grand casse la répétition du carreau.
-	float dist = length(VERTEX);
 	vec3 shade = 1.0 + (tex.rgb - 0.5) * 2.0;
-	if (fine) {
-		float broad = textureGrad(ground, vec3(uv.yx * 0.13 + 0.37, la), dx.yx * 0.13, dy.yx * 0.13).g;
-		shade *= 1.0 + (broad - 0.5) * mix(0.35, 0.9, smoothstep(8.0, 60.0, dist));
-	}
+#ifdef FINE
+	float dist = length(VERTEX);
+	float broad = textureLod(ground, vec3(uv.yx * 0.13 + 0.37, la), lod - 2.94).g;      // 0,13 = 2^-2,94
+	shade *= 1.0 + (broad - 0.5) * mix(0.35, 0.9, smoothstep(8.0, 60.0, dist));
+#endif
 	// L'herbe couchée par le vent brille un peu : on voit passer les rafales.
 	shade += grassy * (air.x - 0.35) * 0.12;
 	vec3 albedo = COLOR.rgb * max(shade, vec3(0.03));
+#ifdef FINE
 	// Relief : la hauteur de la photo incline la lumière, sans texture supplémentaire.
-	float bump = !fine ? 0.0 : (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
+	float bump = (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
 	if (bump > 0.0) {
 		vec3 vx = dFdx(VERTEX), vy = dFdy(VERTEX), r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx);
 		float det = dot(vx, r1);
@@ -84,6 +93,7 @@ void fragment() {
 		NORMAL = normalize(abs(det) * NORMAL - slope);
 		albedo *= mix(1.0, 0.62 + tex.a * 0.62, bump * 15.0);      // creux assombris
 	}
+#endif
 	ALBEDO = albedo;
 	EMISSION = albedo * ambient_sky * mix(vec3(0.66, 0.62, 0.52), vec3(1.0), n.y * 0.5 + 0.5) * mix(0.05, 1.0, COLOR.a);
 	BACKLIGHT = vec3(COLOR.a * air.y);

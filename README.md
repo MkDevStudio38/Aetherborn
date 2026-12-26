@@ -32,7 +32,8 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
 - Un premier monstre, le gobelin, et une suite d'objectifs pour débuter.
-- Huit donjons par île, avec squelettes, feux follets et un gardien. La boussole indique le plus proche.
+- Huit donjons par île, avec squelettes, feux follets et un gardien. Une colonne de lumière les signale de loin.
+- Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.

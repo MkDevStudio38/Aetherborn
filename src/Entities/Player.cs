@@ -25,6 +25,8 @@ public partial class Player : CharacterBody3D
     public bool Dead { get; private set; }
     public int Slot { get; private set; }
     public ItemStack? InHand => Bag.Slots[Slot];
+    /// <summary>La boussole des donjons repère les entrées ; en main, elle montre le chemin.</summary>
+    public bool HasCompass => Bag.CountOf("boussole") > 0;
     public bool TorchLit { get; private set; }
     /// <summary>Faux quand un menu est ouvert : le héros reste sur place.</summary>
     public bool Controllable { get; set; }

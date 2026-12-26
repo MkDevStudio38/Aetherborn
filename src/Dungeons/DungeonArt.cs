@@ -153,6 +153,18 @@ public static class DungeonArt
 
     // ----- Éléments mobiles -----
 
+    /// <summary>Colonne de lumière qui signale de loin un donjon à explorer.</summary>
+    public static MeshInstance3D Beacon(Color tint)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/phare.gdshader") };
+        m.SetShaderParameter("tint", tint);
+        return new MeshInstance3D
+        {
+            Mesh = new CylinderMesh { TopRadius = 1.6f, BottomRadius = 1.6f, Height = 70, RadialSegments = 20, Rings = 1, CapTop = false, CapBottom = false, Material = m },
+            Position = new Vector3(0, 36, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+    }
+
     public static ArrayMesh Urn(ShaderMaterial m, Vector2 lit, int seed)
     {
         var k = new MeshKit(seed);
