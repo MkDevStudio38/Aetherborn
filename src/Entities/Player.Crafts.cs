@@ -14,6 +14,11 @@ public partial class Player
     public Jobs Jobs { get; private set; } = null!;
     public Boons Boons { get; private set; } = null!;
 
+    /// <summary>Champs et animaux, une fois la partie lancée.</summary>
+    public Farm.FarmKeeper? Farm { get; set; }
+    /// <summary>Le héros tient-il une friandise pour cette espèce ?</summary>
+    public bool Bait(Farm.SpeciesDef s) => InHand is { } held && Array.IndexOf(s.Likes, held.Id) >= 0;
+
     private void SetupCrafts(SaveData save)
     {
         Boons = new Boons(save);
@@ -50,6 +55,7 @@ public partial class Player
         foreach (Drop d in PropDefs.Of(type).Drops) Gain(d.Item, GD.RandRange(d.Min, d.Max) + Jobs.Extra(type, GD.Randf()));
         double hour = _world.Day % 1 * 24;
         if (Jobs.Lucky(type, hour is < 5.5 or > 19.5, GD.Randf()) is { } find) { Gain(find, 1); Sfx.Play("rune", 0.4f); }
+        if (Aetherborn.Farm.Crops.Found(type, GD.Randf()) is { } seed) Gain(seed, GD.RandRange(1, 2));
         (Job job, int xp) = Jobs.Lesson(type);
         Jobs.Practice(job, xp);
     }

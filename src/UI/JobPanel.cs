@@ -10,7 +10,7 @@ using Godot;
 
 namespace Aetherborn.UI;
 
-/// <summary>Les six métiers à gauche ; à droite, ce que donne celui qu'on regarde et ses recettes.</summary>
+/// <summary>Les métiers à gauche ; à droite, ce que donne celui qu'on regarde et ses recettes.</summary>
 public partial class JobPanel : Control
 {
     private Player _player = null!;
@@ -105,6 +105,7 @@ public partial class JobPanel : Control
             _recipes.Add(view);
             _list.AddChild(view);
         }
+        if (job == Job.Farmer) foreach (Control c in Husbandry()) _list.AddChild(c);
         if (_recipes.Count == 0) foreach (Control c in Harvests(job)) _list.AddChild(c);
         _scroll.ScrollVertical = 0;
         Refresh();
@@ -123,6 +124,24 @@ public partial class JobPanel : Control
             var icon = new TextureRect { Texture = UiKit.Icon(g.Key.Item), CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
             yield return UiKit.Row(12).With(icon, names, UiKit.Label($"+{g.Key.Xp} expérience", 16, UiKit.Gold), new Control { CustomMinimumSize = new Vector2(6, 0) });
         }
+    }
+
+    /// <summary>Ce qui se sème et ce que donnent les bêtes.</summary>
+    private static IEnumerable<Control> Husbandry()
+    {
+        static Control Line(string icon, string title, string text)
+        {
+            var view = new TextureRect { Texture = UiKit.Icon(icon), CustomMinimumSize = new Vector2(44, 44), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            Label about = UiKit.Label(text, 15, UiKit.Muted);
+            about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            var words = UiKit.Column(1);
+            words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            return UiKit.Row(12).With(view, words.With(UiKit.Label(title, 17, null, false, true), about));
+        }
+        foreach (Farm.Crop c in Farm.Crops.All)
+            yield return Line(c.Seed, c.Name, $"Mûr en {c.Days * 20:0} minutes, deux fois plus vite en terre humide. Graines : {string.Join(", ", c.Where.Select(t => PropDefs.Of(t).Name.ToLower()))}, ou marchand général.");
+        foreach (Farm.SpeciesDef s in Farm.Species.All.Where(s => s.Tameable))
+            yield return Line(s.Yield?.Item ?? "viande", s.Name, $"Donne : {Catalog.Items[s.Yield?.Item ?? "viande"].Name.ToLower()}. Vit en : {string.Join(", ", s.Lives.Select(b => WorldGen.BiomeName(b).ToLower()))}. Aime : {string.Join(", ", s.Likes.Select(i => Catalog.Items[i].Name.ToLower()))}.");
     }
 
     private void Refresh()

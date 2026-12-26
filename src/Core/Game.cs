@@ -26,6 +26,7 @@ public partial class Game : Node
     public Treasures.TreasureKeeper? Treasures { get; private set; }
     public QuestKeeper? Quests { get; private set; }
     public Castle.CastleKeeper? Castle { get; private set; }
+    public Farm.FarmKeeper? Farm { get; private set; }
     public bool Playing { get; private set; }
 
     public AutoScaler Scaler { get; } = new();
@@ -103,8 +104,8 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; _menuCamera = null; _menu = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; Farm = null; _menuCamera = null; _menu = null;
         _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
@@ -126,6 +127,7 @@ public partial class Game : Node
         Magic.SpellFx.Lights = Settings.Quality > 0;
         if (Villages != null) Villages.Quality = Settings.Quality;
         if (Treasures != null) Treasures.Lights = Settings.Quality > 0;
+        if (Farm != null) Farm.WildCount = Settings.Quality > 0 ? 9 : 6;
         if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
     }
@@ -163,6 +165,9 @@ public partial class Game : Node
         Castle = new Castle.CastleKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 };
         AddChild(Castle);
         Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say);
+        Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Quality > 0 ? 9 : 6 };
+        AddChild(Farm);
+        Farm.Setup(World, Player, Sky, events, save);
         _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle);
         _bag = new BagPanel();
         AddUi(_bag);

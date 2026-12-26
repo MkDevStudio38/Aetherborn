@@ -41,6 +41,7 @@ public static class UnitTests
         Errands();
         Strongholds();
         Trades();
+        Husbandry();
         Chests();
         Heroes();
         Fluidity();
@@ -523,6 +524,50 @@ public static class UnitTests
         Check(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(state))!.Castle is { Open: true, Slain: false } again && again.Count("brasiers") == 1 && again.Count("voile") == 1 && again.Count("princesse") == 0, "la sauvegarde retient où en est le château");
     }
 
+    private static void Husbandry()
+    {
+        var farm = new Farm.FarmState();
+        farm.Plots.Add(new Farm.Plot { X = 1, Crop = "carotte" });
+        farm.Plots.Add(new Farm.Plot { X = 2, Crop = "carotte", WetUntil = 1.35 });
+        farm.Plots.Add(new Farm.Plot { X = 3 });
+        farm.Pass(1, 1.35, 1, _ => 0);
+        Check(farm.Plots[1].Ripe && Math.Abs(farm.Plots[0].Growth - 0.5) < 0.01 && !farm.Plots[2].Ripe, "l'eau double la pousse, une parcelle vide ne donne rien");
+        farm.Pass(1.35, 9, 1, _ => 0);
+        Check(farm.Plots[0].Ripe && farm.Plots[0].Growth == 1, "un champ mûr attend sans s'abîmer");
+        Check(farm.Pass(9, 8, 1, _ => 0).Count == 0, "le temps ne recule pas");
+
+        var trough = new Farm.Trough();
+        Check(Farm.FarmState.Fill(trough, "fibre", 8) == 6 && trough.Rations == 2, "trois fibres font une ration, le reste demeure en main");
+        Check(Farm.FarmState.Fill(trough, "citrouille", 99) == 5 && trough.Rations == 22 && Farm.FarmState.Fill(trough, "citrouille", 9) == 0, "la mangeoire ne déborde pas");
+        Check(Farm.FarmState.Fill(trough, "pierre", 9) == 0, "les bêtes ne mangent pas de cailloux");
+
+        farm = new Farm.FarmState();
+        farm.Join("vache", [0, 0, 0], -5, _ => 0);
+        farm.Join("vache", [2, 0, 0], -5, _ => 0);
+        Check(farm.Herd[0].Name != farm.Herd[1].Name, "chaque bête a son nom");
+        farm.Pass(0, 3, 1, _ => 0);
+        Check(farm.Herd.Count == 2 && farm.Herd.All(b => b.Ready < 1), "sans manger, ni lait ni naissance, mais aucune ne meurt");
+        farm.Troughs.Add(new Farm.Trough { Rations = 24 });
+        int births = 0;
+        for (double d = 3; d < 30; d += 0.01) births += farm.Pass(d, d + 0.01, 1, n => (int)(d * 100) % n).Count;
+        Check(births > 0 && farm.Herd.Count == 2 + births && farm.Herd.Count <= Farm.FarmState.MaxPerTrough, $"le troupeau nourri s'agrandit, sans envahir ({farm.Herd.Count} bêtes)");
+        Check(farm.Troughs[0].Rations == 0 && farm.Herd[0].Ready == 1, "la mangeoire se vide et le lait attend");
+        farm = new Farm.FarmState();
+        farm.Join("mouton", [40, 0, 0], -5, _ => 0);
+        farm.Troughs.Add(new Farm.Trough { Rations = 5 });
+        farm.Pass(1, 1.1, 1, _ => 0);
+        Check(farm.Troughs[0].Rations == 5, "une bête installée trop loin ne profite pas de la mangeoire");
+
+        var save = new SaveData();
+        save.Farm.Water = 7;
+        save.Farm.Plots.Add(new Farm.Plot { X = -4, Z = 9, Y = 3.5f, Crop = "ble", Growth = 0.4, WetUntil = 2 });
+        save.Farm.Join("poule", [1, 2, 3], 0.5, _ => 0);
+        SaveData back = System.Text.Json.JsonSerializer.Deserialize<SaveData>(System.Text.Json.JsonSerializer.Serialize(save))!;
+        Check(back.Farm is { Water: 7, Plots: [{ X: -4, Z: 9, Crop: "ble", Growth: 0.4 }], Herd: [{ Kind: "poule" }] } && back.Farm.Herd[0].At[2] == 3, "la ferme se sauvegarde");
+        Check(System.Text.Json.JsonSerializer.Deserialize<SaveData>("{\"Seed\":3}")!.Farm.Plots.Count == 0, "une partie d'avant la ferme se charge");
+        Check(Farm.Crops.All.All(c => Catalog.Items.ContainsKey(c.Id) && Catalog.Items.ContainsKey(c.Seed)) && Farm.Species.All.SelectMany(s => s.Likes).All(Catalog.Items.ContainsKey), "cultures et friandises existent dans le catalogue");
+    }
+
     private static void Trades()
     {
         string[] unsold = [.. Works.Items.Where(i => Market.Of(i.Id) == null).Select(i => i.Id)];
@@ -532,7 +577,7 @@ public static class UnitTests
         Check(lost.Length == 0, "le livre dit où trouver chaque ingrédient " + string.Join(", ", lost));
         Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
         // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
-        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune"];
+        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune", "graine_ble", "graine_carotte", "graine_chou", "graine_citrouille", "ble", "carotte", "chou", "citrouille", "oeuf", "lait", "laine", "viande"];
         var made = new HashSet<string>(raw);
         for (int l = 0; l <= Jobs.MaxLevel; l++) for (int again = 0; again < 3; again++) foreach (Recipe r in Catalog.Recipes.Where(r => r.Level <= l && r.Cost.All(c => made.Contains(c.Item)))) made.Add(r.Result);
         Check(Catalog.Recipes.All(r => made.Contains(r.Result)), "toutes les recettes sont atteignables");

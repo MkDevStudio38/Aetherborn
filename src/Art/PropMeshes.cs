@@ -29,6 +29,8 @@ public static class PropMeshes
     }
 
     public static ShaderMaterial Glow => Glowing;
+    /// <summary>Feuillage découpé des champs, plus souple que celui des arbres.</summary>
+    public static ShaderMaterial Crop => Grassy;
 
     public static ArrayMesh Get(PropType type, bool far = false)
     {

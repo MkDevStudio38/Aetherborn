@@ -7,7 +7,7 @@ using Aetherborn.World;
 
 namespace Aetherborn.Crafts;
 
-public enum Job { None, Woodcutter, Miner, Gatherer, Smith, Cook, Alchemist }
+public enum Job { None, Woodcutter, Miner, Gatherer, Smith, Cook, Alchemist, Farmer }
 
 /// <summary>Poste de travail d'un village, nécessaire aux recettes avancées.</summary>
 public enum Bench { None, Forge, Kitchen, Alembic }
@@ -39,6 +39,7 @@ public sealed class Jobs
         new(Job.Smith, "forgeron", "Forgeron", "acier", "Fabrique outils, armes et armures.") { Perk = _ => "Chaque niveau ouvre des recettes d'acier, à la forge d'un village." },
         new(Job.Cook, "cuisinier", "Cuisinier", "ragout", "Prépare des plats.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à la marmite. Les meilleurs plats renforcent pour quelques minutes." },
         new(Job.Alchemist, "alchimiste", "Alchimiste", "potion_force", "Prépare remèdes, fioles et potions.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à l'alambic. Les potions renforcent pour quelques minutes." },
+        new(Job.Farmer, "fermier", "Fermier", "ble", "Sème, récolte tes champs et soigne tes bêtes.") { Perk = l => $"Tes cultures poussent {l * 5} % plus vite, et {l * 8} % de chances d'une récolte, d'un œuf, d'un lait ou d'une laine en plus." },
     ];
 
     private static readonly Dictionary<Job, Find> Finds = new()
@@ -115,7 +116,8 @@ public sealed class Jobs
     public float Vigour(PropType t) => Lesson(t).Job is var j && j is Job.Woodcutter or Job.Miner ? 1 + 0.06f * Level(j) : 1;
 
     /// <summary>Quantité en plus pour un butin de récolte.</summary>
-    public int Extra(PropType t, float roll) => roll < 0.08f * Level(Lesson(t).Job) ? 1 : 0;
+    public int Extra(PropType t, float roll) => Bonus(Lesson(t).Job, roll);
+    public int Bonus(Job j, float roll) => roll < 0.08f * Level(j) ? 1 : 0;
 
     /// <summary>Trouvaille rare de cette récolte, s'il y en a une.</summary>
     public string? Lucky(PropType t, bool night, float roll)

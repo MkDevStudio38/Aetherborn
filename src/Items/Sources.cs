@@ -12,7 +12,21 @@ namespace Aetherborn.Items;
 public static class Sources
 {
     /// <summary>Provenances que rien ne permet de déduire. Une ligne par objet.</summary>
-    public static readonly Dictionary<string, string> Extra = [];
+    public static readonly Dictionary<string, string> Extra = new()
+    {
+        ["graine_ble"] = "Trouvaille : herbes hautes",
+        ["graine_carotte"] = "Trouvaille : fleurs",
+        ["graine_chou"] = "Trouvaille : fougères et buissons",
+        ["graine_citrouille"] = "Trouvaille : buissons à baies",
+        ["ble"] = "Culture : graines de blé",
+        ["carotte"] = "Culture : graines de carotte",
+        ["chou"] = "Culture : graines de chou",
+        ["citrouille"] = "Culture : graines de citrouille",
+        ["oeuf"] = "Élevage : poule nourrie",
+        ["lait"] = "Élevage : vache nourrie",
+        ["laine"] = "Élevage : mouton nourri",
+        ["viande"] = "Chasse : animaux sauvages",
+    };
 
     public static List<string> Of(string item)
     {
