@@ -54,6 +54,18 @@ public static class ItemMeshes
                 k.Use(Tex.Plain);
                 for (int i = 0; i < 6; i++) k.Blob(V(MathF.Cos(i * 1.05f) * 0.2f, 0.3f, MathF.Sin(i * 1.05f) * 0.2f), Vector3.One * 0.14f, new Color(i % 3 == 0 ? "d2334b" : i % 3 == 1 ? "6fae4e" : "4b9142"), 0.15f);
                 break;
+            case "pain":
+                k.Use(Tex.Skin).Blob(V(0, 0.2f, 0), V(0.42f, 0.22f, 0.27f), new Color("b5793a"), 0.04f, 2);
+                for (int i = -1; i <= 1; i++) k.Taper(V(i * 0.2f - 0.05f, 0.385f - 0.05f * MathF.Abs(i), -0.13f), V(i * 0.2f + 0.05f, 0.385f - 0.05f * MathF.Abs(i), 0.13f), 0.035f, 0.035f, 6, new Color("e8c48a"), 0, 1);
+                break;
+            case "ragout":
+                k.Use(Tex.Wood).Taper(V(0, 0, 0), V(0, 0.28f, 0), 0.22f, 0.42f, 16, Wood.Darkened(0.1f)).Use(Tex.Skin).Taper(V(0, 0.27f, 0), V(0, 0.285f, 0), 0.38f, 0.38f, 16, new Color("8a4a22"));
+                for (int i = 0; i < 7; i++) k.Blob(V(MathF.Cos(i * 2.4f) * 0.07f * MathF.Sqrt(i * 3), 0.3f, MathF.Sin(i * 2.4f) * 0.07f * MathF.Sqrt(i * 3)), V(0.08f, 0.05f, 0.07f), new Color(i % 3 == 0 ? "d98a35" : i % 3 == 1 ? "6a3a22" : "7a9a4a"), 0.15f);
+                break;
+            case "marteau":
+                Handle(k, 0.42f);
+                k.Use(Tex.Metal).Taper(V(-0.13f, 0.46f, 0), V(0.13f, 0.46f, 0), 0.075f, 0.075f, 4, Iron.Darkened(0.35f));
+                break;
             case "bandage": k.Use(Tex.Cloth).Taper(V(-0.16f, 0.24f, 0), V(0.16f, 0.24f, 0), 0.24f, 0.24f, 10, new Color("efe9da")).Taper(V(-0.17f, 0.24f, 0), V(0.17f, 0.24f, 0), 0.09f, 0.09f, 8, new Color("c9504e")); break;
             case "torche" or "torche_tenue":
                 k.Use(Tex.Wood).Taper(V(0, -0.2f, 0), V(0, 0.42f, 0), 0.035f, 0.045f, 9, id == "torche" ? Wood : new Color("4a382a")).Taper(V(0, 0.36f, 0), V(0, 0.52f, 0), 0.07f, 0.075f, 9, id == "torche" ? Cord : new Color("463a2a"))

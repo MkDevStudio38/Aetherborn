@@ -51,6 +51,7 @@ public partial class Spawner : Node3D
         if (surface < 0.8f || !_world.HasGround(new Vector3(x, 0, z))) return null;
         // La plaine du départ reste calme pendant la journée.
         if (!under && !_sky.IsNight && new Vector2(x - _world.Spawn.X, z - _world.Spawn.Z).Length() < 45) return null;
+        if (!under && _world.Gen.VillageNear(x, z, Villages.VillageSites.Blend) != null) return null;
         if (!under) return _world.DensityAt(new Vector3(x, surface - 0.6f, z)) > 0 ? new Vector3(x, surface + 0.3f, z) : null;
         for (float y = me.Y + 6; y > me.Y - 8; y -= 0.5f)
             if (y < surface - 5 && _world.DensityAt(new Vector3(x, y, z)) > 0 && _world.DensityAt(new Vector3(x, y + 0.9f, z)) < -0.4f && _world.DensityAt(new Vector3(x, y + 1.7f, z)) < -0.3f)

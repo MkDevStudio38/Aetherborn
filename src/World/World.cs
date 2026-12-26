@@ -9,7 +9,7 @@ using Godot;
 
 namespace Aetherborn.World;
 
-public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected }
+public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected, Village }
 
 /// <summary>
 /// Affiche le monde autour du joueur et le modifie. Trois niveaux :
@@ -83,7 +83,9 @@ public partial class World : Node3D
         Spawn = Gen.FindSpawn();
         if (save != null)
         {
-            foreach (float[] d in save.Digs) Remember(new Dig(d[0], d[1], d[2], d[3]));
+            // Une partie commencée avant les villages peut avoir un trou là où se dresse maintenant une maison.
+            foreach (float[] d in save.Digs)
+                if (Gen.VillageNear(d[0], d[2], Villages.VillageSites.Refuge) is not { } v || v.Position.Y - d[1] > 12) Remember(new Dig(d[0], d[1], d[2], d[3]));
             foreach ((string key, double day) in save.Removed) _removed[PropKey.Parse(key)] = day;
         }
         var shader = GD.Load<Shader>("res://shaders/terrain.gdshader");
@@ -619,6 +621,7 @@ public partial class World : Node3D
         loosened = [];
         if (!_columns.TryGetValue(Cell(center, VoxelColumn.Size), out Column? home) || home == null) return DigResult.NotLoaded;
         if (Indoors(center) || (Gen.DungeonNear(center.X, center.Z, 9f + radius) != null && DepthBelowSurface(center) < 12f)) return DigResult.Protected;
+        if (Gen.VillageNear(center.X, center.Z, Villages.VillageSites.Refuge + radius) != null && DepthBelowSurface(center) < 12f) return DigResult.Village;
         if (center.Y - radius * 0.5f < WorldGen.BedrockY) return DigResult.Bedrock;
         // Pas de creusage au bord de l'eau : l'eau ne coule pas, une brèche ferait un trou absurde.
         for (int i = 0; i < 4; i++)

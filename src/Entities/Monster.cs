@@ -139,6 +139,8 @@ public partial class Monster : CharacterBody3D
 
     // ----- Comportement -----
 
+    private Villages.VillageSite? Refuge(Vector3 at) => World.World.Indoors(at) ? null : _world.Gen.VillageNear(at.X, at.Z, Villages.VillageSites.Refuge);
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
@@ -152,6 +154,8 @@ public partial class Monster : CharacterBody3D
         if (Smoulder(dt)) return;
         float speed = Def.Speed * (_slow > 0 ? 0.45f : 1) * (_raged ? 1.25f : 1);
         Vector3 wish = Vector3.Zero;
+        // Les villages sont un refuge : la poursuite s'arrête à la clôture.
+        bool sheltered = Refuge(_player.GlobalPosition) != null;
 
         switch (_state)
         {
@@ -164,12 +168,12 @@ public partial class Monster : CharacterBody3D
                     // En intérieur, il garde sa salle.
                     if (World.World.Indoors(GlobalPosition) && GlobalPosition.DistanceTo(_home) > 3) _wander = (_home - GlobalPosition with { Y = _home.Y }).Normalized() * 1.4f;
                 }
-                wish = _wander;
-                if (!_player.Dead && dist < Def.Sight * (_player.TorchLit ? 1.25f : 1f) && height < 7 && CanSee()) Alert();
+                wish = Refuge(GlobalPosition) is { } village ? (GlobalPosition - village.Position with { Y = GlobalPosition.Y }).Normalized() * speed * 0.7f : _wander;
+                if (!_player.Dead && !sheltered && dist < Def.Sight * (_player.TorchLit ? 1.25f : 1f) && height < 7 && CanSee()) Alert();
                 break;
             case State.Chase:
                 _lost = !Def.Boss && (dist > Def.Sight * 1.6f || height > 6) ? _lost + dt : 0;
-                if (_player.Dead || _lost > 3) { _state = State.Wander; _timer = 0; break; }
+                if (_player.Dead || sheltered || _lost > 3) { _state = State.Wander; _timer = 0; break; }
                 if (Def.Floats)
                 {
                     // Garde ses distances et tourne autour du héros.

@@ -9,6 +9,11 @@ public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, 
     public Color? Cape { get; init; }
     public bool Goblin { get; init; }
     public Breed Breed { get; init; }
+    /// <summary>Villageois : corps à utiliser. Tunique, tablier et cheveux y sont des couches teintées à part.</summary>
+    public string? Folk { get; init; }
+    /// <summary>Numéro de coiffure, 0 pour un crâne nu.</summary>
+    public int Hairdo { get; init; } = 1;
+    public Color? Apron { get; init; }
     /// <summary>Couleur des yeux et des cristaux (monstres de donjon).</summary>
     public Color Glow { get; init; }
 }
@@ -32,6 +37,8 @@ public partial class Humanoid : Node3D
     public bool Climbing;
     public float ClimbPace;
     private float _climbBlend;
+    /// <summary>Inclinaison de la tête, pour saluer ou se pencher sur un ouvrage.</summary>
+    public float Nod;
 
     public Humanoid(Look look) => _look = look;
     public Humanoid() : this(new Look(Colors.White, Colors.White, Colors.White, Colors.White, Colors.White)) { }
@@ -52,7 +59,7 @@ public partial class Humanoid : Node3D
     public override void _Ready()
     {
         if (_look.Breed != Breed.Person) { BuildBreed(); return; }
-        BuildPerson(_look.Goblin ? "gobelin" : "heros");
+        BuildPerson(_look.Folk ?? (_look.Goblin ? "gobelin" : "heros"));
         _life = GD.Randf() * 20;
         // L'objet tenu sort du poing, perpendiculaire à l'avant-bras.
         _foreR.AddChild(_held = new MeshInstance3D { Position = V(0.005f, -0.335f, -0.035f), Rotation = V(-1.75f, 0, 0) });
@@ -62,7 +69,7 @@ public partial class Humanoid : Node3D
     public void Hold(string? item)
     {
         _held.Mesh = item == null ? null : ItemMeshes.Get(item == "torche" ? "torche_tenue" : item);
-        bool tool = item != null && Items.Catalog.Items[item].Tool != Items.ToolKind.None;
+        bool tool = item == "marteau" || item != null && Items.Catalog.Items[item].Tool != Items.ToolKind.None;
         // Tranchant de la hache et pointe de la pioche vers l'avant.
         Basis grip = new Basis(Vector3.Right, -1.75f) * new Basis(Vector3.Up, tool ? MathF.PI / 2 : 0);
         _held.Basis = grip.Scaled(Vector3.One * (tool ? 1f : 0.4f));
@@ -108,7 +115,7 @@ public partial class Humanoid : Node3D
         _torso.Position += V(shift * 0.018f, breath * 0.35f, 0);
         _torso.Rotation += V(0, shift * 0.05f + _glance * 0.15f, shift * 0.025f);
         _torso.Scale = V(1 + breath * 0.5f, 1, 1 + breath);
-        _head.Rotation = V(0.09f * _blend + breath, s * 0.06f * _blend + _glance, -shift * 0.03f);
+        _head.Rotation = V(0.09f * _blend + breath + Nod, s * 0.06f * _blend + _glance, -shift * 0.03f);
         _armL.Rotation = _offhand.Mesh != null ? V(1.15f + s * 0.08f, 0.1f, -0.1f) : V(s * stride * 0.85f + shift * 0.05f, 0, -0.1f - breath * 1.6f);
         _foreL.Rotation = V(0.3f + 0.5f * _blend, 0, 0);
         _armR.Rotation = V(-s * stride * 0.85f - shift * 0.05f, 0, 0.1f + breath * 1.6f);

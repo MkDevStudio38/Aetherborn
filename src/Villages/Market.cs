@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aetherborn.Items;
+using Aetherborn.World;
+
+namespace Aetherborn.Villages;
+
+public enum Merchant { General, Smith, Herbalist }
+
+/// <summary>Prix d'un objet, au lot : 5 bois pour 4 pièces, par exemple.</summary>
+public sealed record Ware(string Item, int Lot, int Price, Merchant Keenest);
+
+/// <summary>Échange sans argent.</summary>
+public sealed record Barter(string Result, int Count, params (string Item, int Count)[] Cost);
+
+/// <summary>Règles du commerce : prix, étals, trocs. Ajouter une marchandise = une ligne dans <see cref="Prices"/>.</summary>
+public static class Market
+{
+    public const string Coin = "or";
+    /// <summary>Un étal se regarnit après ce nombre de jours de jeu.</summary>
+    public const double RestockDays = 1;
+
+    private static readonly Dictionary<string, Ware> Prices = new Ware[]
+    {
+        new("bois", 5, 4, Merchant.General), new("pierre", 5, 3, Merchant.General), new("fibre", 5, 3, Merchant.General), new("tissu", 2, 5, Merchant.General), new("torche", 1, 4, Merchant.General),
+        new("charbon", 3, 6, Merchant.Smith), new("fer", 2, 8, Merchant.Smith), new("hache", 1, 9, Merchant.Smith), new("pioche", 1, 9, Merchant.Smith), new("epee", 1, 10, Merchant.Smith),
+        new("hache_fer", 1, 32, Merchant.Smith), new("pioche_fer", 1, 40, Merchant.Smith), new("epee_fer", 1, 48, Merchant.Smith), new("casque_fer", 1, 40, Merchant.Smith), new("plastron_fer", 1, 78, Merchant.Smith), new("bottes_fer", 1, 34, Merchant.Smith),
+        new("lame_feu", 1, 230, Merchant.Smith), new("lame_eau", 1, 230, Merchant.Smith), new("lame_terre", 1, 230, Merchant.Smith), new("lame_air", 1, 230, Merchant.Smith), new("heaume_ancien", 1, 150, Merchant.Smith), new("plastron_ancien", 1, 220, Merchant.Smith), new("bottes_vent", 1, 160, Merchant.Smith),
+        new("baies", 4, 3, Merchant.Herbalist), new("champignon", 3, 3, Merchant.Herbalist), new("pain", 1, 3, Merchant.Herbalist), new("salade", 1, 6, Merchant.Herbalist), new("ragout", 1, 9, Merchant.Herbalist), new("bandage", 1, 7, Merchant.Herbalist),
+        new("cristal", 1, 12, Merchant.Herbalist), new("fiole_ether", 1, 16, Merchant.Herbalist), new("baton", 1, 60, Merchant.Herbalist),
+        new("amulette_feu", 1, 150, Merchant.Herbalist), new("amulette_eau", 1, 150, Merchant.Herbalist), new("amulette_terre", 1, 150, Merchant.Herbalist), new("amulette_air", 1, 150, Merchant.Herbalist),
+    }.ToDictionary(w => w.Item);
+
+    private static readonly Dictionary<Merchant, (string Item, int Lots)[]> Shelves = new()
+    {
+        [Merchant.General] = [("bois", 8), ("pierre", 8), ("fibre", 6), ("tissu", 4), ("torche", 2), ("charbon", 3), ("pain", 5)],
+        [Merchant.Smith] = [("fer", 6), ("charbon", 5), ("hache", 1), ("pioche", 1), ("epee", 1), ("hache_fer", 1), ("pioche_fer", 1), ("epee_fer", 1), ("casque_fer", 1), ("plastron_fer", 1), ("bottes_fer", 1)],
+        [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1)],
+    };
+
+    /// <summary>Pièces rares : une par marchand, différente d'un village et d'un arrivage à l'autre.</summary>
+    private static readonly Dictionary<Merchant, string[]> Rarities = new()
+    {
+        [Merchant.General] = ["amulette_terre", "bottes_vent", "amulette_air", "fiole_ether"],
+        [Merchant.Smith] = ["bottes_vent", "heaume_ancien", "lame_feu", "lame_terre", "lame_eau", "lame_air"],
+        [Merchant.Herbalist] = ["amulette_eau", "amulette_feu", "amulette_air", "amulette_terre"],
+    };
+
+    public static readonly Dictionary<Merchant, Barter[]> Barters = new()
+    {
+        [Merchant.General] = [new("charbon", 3, ("bois", 10)), new("fer", 2, ("pierre", 15)), new("tissu", 2, ("fibre", 10)), new("pain", 2, ("bois", 10)), new("bandage", 1, ("champignon", 6), ("baies", 4)), new("torche", 1, ("tissu", 2))],
+        [Merchant.Smith] = [new("casque_fer", 1, ("fer", 6), ("charbon", 3)), new("plastron_fer", 1, ("fer", 12), ("tissu", 4)), new("pioche_fer", 1, ("fer", 8), ("bois", 10)), new("charbon", 6, ("bois", 15)), new("fer", 3, ("pierre", 20)), new("epee_fer", 1, ("cristal", 4))],
+        [Merchant.Herbalist] = [new("ragout", 1, ("baies", 8), ("champignon", 3)), new("fiole_ether", 1, ("cristal", 1), ("fibre", 5)), new("bandage", 2, ("tissu", 4)), new("pain", 3, ("champignon", 9)), new("salade", 1, ("fibre", 15)), new("cristal", 4, ("fiole_ether", 3))],
+    };
+
+    public static Ware? Of(string item) => Prices.GetValueOrDefault(item);
+    public static IEnumerable<Ware> All => Prices.Values;
+
+    /// <summary>Le marchand général prend tout ; les autres, seulement ce qu'ils connaissent, mais à meilleur prix.</summary>
+    public static bool Wants(Merchant m, string item) => Of(item) is { } w && (m == Merchant.General || w.Keenest == m);
+
+    /// <summary>Ce que le marchand donne pour un lot.</summary>
+    public static int Offer(Merchant m, Ware w) => Math.Max(1, (int)(w.Price * (m != Merchant.General && w.Keenest == m ? 0.55f : 0.4f)));
+
+    public static int Purse(Merchant m, int village) => (m == Merchant.Smith ? 110 : 80) + village * 20;
+
+    public static IEnumerable<(string Item, int Lots)> Shelf(Merchant m, VillageSite site, int arrival)
+    {
+        foreach ((string item, int lots) in Shelves[m]) yield return (item, lots);
+        string[] rare = Rarities[m];
+        yield return (rare[(int)(Noise.Hash(site.Index * 3 + (int)m, arrival, site.Seed) % (uint)rare.Length)], 1);
+    }
+
+    /// <summary>Trois trocs parmi ceux du marchand, renouvelés à chaque arrivage.</summary>
+    public static List<Barter> Swaps(Merchant m, VillageSite site, int arrival)
+    {
+        Barter[] all = Barters[m];
+        int from = (int)(Noise.Hash(site.Index * 5 + (int)m, arrival, site.Seed + 1) % (uint)all.Length);
+        return [all[from], all[(from + 1) % all.Length], all[(from + 3) % all.Length]];
+    }
+}
+
+/// <summary>Ce qui reste d'un étal, dans la sauvegarde.</summary>
+public sealed class StallState
+{
+    /// <summary>Numéro de l'arrivage auquel ces ventes se rapportent.</summary>
+    public int Arrival { get; set; } = -1;
+    /// <summary>Lots vendus au héros.</summary>
+    public Dictionary<string, int> Sold { get; set; } = [];
+    public List<string> Swapped { get; set; } = [];
+    public int Purse { get; set; }
+}
+
+public enum Deal { Done, NoCoin, NoRoom, NoGoods, NoPurse }
+
+/// <summary>Étal d'un marchand : ses affaires avec le héros.</summary>
+public sealed class Stall(Merchant kind, VillageSite site, StallState state)
+{
+    public Merchant Kind => kind;
+    public VillageSite Site => site;
+    public int Purse => state.Purse;
+    public List<(Ware Ware, int Left)> Goods { get; private set; } = [];
+    public List<(Barter Swap, bool Left)> Swaps { get; private set; } = [];
+    public event Action? Changed;
+
+    /// <summary>Regarnit l'étal si un arrivage a eu lieu depuis la dernière visite.</summary>
+    public void Refresh(double day)
+    {
+        int arrival = (int)(day / Market.RestockDays);
+        if (arrival != state.Arrival)
+        {
+            state.Arrival = arrival;
+            state.Sold.Clear();
+            state.Swapped.Clear();
+            state.Purse = Market.Purse(kind, site.Index);
+        }
+        List();
+    }
+
+    private void List()
+    {
+        Goods = [.. Market.Shelf(kind, site, state.Arrival).GroupBy(s => s.Item).Select(g => (Market.Of(g.Key)!, g.Sum(s => s.Lots) - state.Sold.GetValueOrDefault(g.Key)))];
+        Swaps = [.. Market.Swaps(kind, site, state.Arrival).Select(b => (b, !state.Swapped.Contains(b.Result)))];
+        Changed?.Invoke();
+    }
+
+    public Deal Buy(Inventory bag, Ware w)
+    {
+        if (Goods.FirstOrDefault(g => g.Ware == w).Left <= 0) return Deal.NoGoods;
+        if (bag.CountOf(Market.Coin) < w.Price) return Deal.NoCoin;
+        if (!bag.Exchange([(Market.Coin, w.Price)], w.Item, w.Lot)) return Deal.NoRoom;
+        state.Sold[w.Item] = state.Sold.GetValueOrDefault(w.Item) + 1;
+        state.Purse += w.Price;
+        List();
+        return Deal.Done;
+    }
+
+    /// <summary>Vend un lot au marchand, dans la limite de sa bourse.</summary>
+    public Deal Sell(Inventory bag, Ware w)
+    {
+        int price = Market.Offer(kind, w);
+        if (!Market.Wants(kind, w.Item) || bag.CountOf(w.Item) < w.Lot) return Deal.NoGoods;
+        if (price > state.Purse) return Deal.NoPurse;
+        if (!bag.Exchange([(w.Item, w.Lot)], Market.Coin, price)) return Deal.NoRoom;
+        state.Purse -= price;
+        List();
+        return Deal.Done;
+    }
+
+    public Deal Swap(Inventory bag, Barter b)
+    {
+        if (!Swaps.Any(s => s.Swap == b && s.Left) || b.Cost.Any(c => bag.CountOf(c.Item) < c.Count)) return Deal.NoGoods;
+        if (!bag.Exchange(b.Cost, b.Result, b.Count)) return Deal.NoRoom;
+        state.Swapped.Add(b.Result);
+        List();
+        return Deal.Done;
+    }
+}

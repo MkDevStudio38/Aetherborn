@@ -9,6 +9,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
 
@@ -32,6 +33,7 @@ public static class UnitTests
         Bags();
         Saves();
         Dungeons();
+        Places();
         Heroes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
@@ -219,6 +221,60 @@ public static class UnitTests
         Check(loose == 0, $"les murs se referment ({loose} ouverts)");
         Check(stray == 0 && crowded == 0, $"rien n'est placé dans un mur ou un pilier ({stray}, {crowded})");
         Check(steep == 0 && tight == 0, $"les couloirs se parcourent ({steep} trop raides, {tight} bouchés)");
+    }
+
+    private static void Places()
+    {
+        int fewest = 99, clash = 0, overlap = 0, wild = 0;
+        float farthestFirst = 0, tilt = 0, steepest = 0;
+        bool same = true, named = true;
+        var watch = Stopwatch.StartNew();
+        int[] seeds = [1, 2, 3, 77, 2615, 20260, 991234, 1234567, 2000000000, 5, 6, 7];
+        foreach (int seed in seeds)
+        {
+            var g = new WorldGen(seed);
+            _ = g.Dungeons;
+            watch.Restart();
+            VillageSite[] v = g.Villages;
+            double ms = watch.Elapsed.TotalMilliseconds;
+            Vector3 home = g.FindSpawn();
+            fewest = Math.Min(fewest, v.Length);
+            if (v.Length > 0) farthestFirst = MathF.Max(farthestFirst, v[0].Position.DistanceTo(home));
+            named &= v.Select(s => s.Name).Distinct().Count() == v.Length;
+            same &= new WorldGen(seed).Villages.SequenceEqual(v);
+            foreach (VillageSite s in v)
+            {
+                clash += g.Dungeons.Count(d => new Vector2(d.Position.X - s.Position.X, d.Position.Z - s.Position.Z).Length() < 70);
+                if (s.Position.DistanceTo(home) < VillageSites.Blend + 5) clash++;
+                for (float a = 0; a < MathF.Tau; a += 0.2f)
+                {
+                    float H(float r) => g.Height(s.Position.X + MathF.Cos(a) * r, s.Position.Z + MathF.Sin(a) * r);
+                    tilt = MathF.Max(tilt, MathF.Abs(H(26) - s.Position.Y));
+                    for (float r = 27; r < 48; r += 2) steepest = MathF.Max(steepest, MathF.Abs(H(r + 2) - H(r)) / 2);
+                }
+                VillagePlan p = s.Plan;
+                for (int i = 0; i < p.Buildings.Count; i++)
+                {
+                    Building b = p.Buildings[i];
+                    // Points du pourtour de chaque bâtiment : aucun ne tombe chez le voisin, sur la place ou hors du plat.
+                    for (int k = 0; k < 24; k++)
+                    {
+                        Vector2 e = new((k % 6 / 5f - 0.5f) * b.Width, (k / 6 / 3f - 0.5f) * b.Depth), f = b.Front, q = b.At + new Vector2(f.Y, -f.X) * e.X + f * e.Y;
+                        if (q.Length() < VillagePlan.Plaza + 1 || q.Length() > VillageSites.Flat || p.Buildings.Any(o => o != b && o.Covers(q, 0.6f)) || p.Things.Any(t => t.Kind != ThingKind.Fence && t.At.DistanceTo(q) < 0.25f)) overlap++;
+                    }
+                }
+                for (int z = -1; z <= 1; z++) for (int x = -1; x <= 1; x++)
+                    wild += SurfaceProps.Generate(g, Mathf.FloorToInt(s.Position.X / 32) + x, Mathf.FloorToInt(s.Position.Z / 32) + z, 1).Count(t => (t.Def.Solid && t.Position.DistanceTo(s.Position) < 27) || p.Buildings.Any(b => b.Covers(s.ToLocal(t.Position.X, t.Position.Z), 0.3f)));
+            }
+            GD.Print($"        graine {seed} ({ms:0} ms) : " + string.Join(", ", v.Select(s => $"{s.Name} ({WorldGen.BiomeName(s.Biome)}, {s.Position.DistanceTo(home):0} m)")));
+        }
+        Check(fewest >= 3, $"chaque île a au moins trois villages (minimum {fewest})");
+        Check(farthestFirst < 330, $"le premier village est accessible (au pire à {farthestFirst:0} m)");
+        Check(clash == 0, "les villages restent à l'écart des donjons et du départ");
+        Check(tilt < 0.05f && steepest < 1.1f, $"le village est à plat et son abord praticable (pente {steepest:0.00})");
+        Check(overlap == 0, $"les bâtiments ne se chevauchent pas ({overlap})");
+        Check(wild == 0, $"aucun arbre dans les maisons ({wild})");
+        Check(same && named, "la même graine redonne les mêmes villages, aux noms tous différents");
     }
 
     private static void Heroes()

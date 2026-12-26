@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aetherborn.Dungeons;
+using Aetherborn.World;
+using Godot;
+using Noise = Aetherborn.World.Noise;
+
+namespace Aetherborn.Villages;
+
+/// <summary>Identité d'un habitant, tirée de la graine du village.</summary>
+public sealed record Person(string Name, bool Woman, int Seed)
+{
+    private static readonly string[] Women = ["Maëlle", "Isaure", "Aliénor", "Brunehilde", "Oriane", "Mahaut", "Ysolde", "Perrine", "Clothilde", "Enora", "Sibylle", "Hermine"];
+    private static readonly string[] Men = ["Gauvain", "Thibault", "Anselme", "Renaud", "Foulques", "Perceval", "Aubin", "Gontran", "Enguerrand", "Tristan", "Baudouin", "Lancelin"];
+
+    /// <summary>Habitants d'un village : les trois marchands d'abord, puis les promeneurs. Jamais deux fois le même nom.</summary>
+    public static Person[] Of(VillageSite site, int count)
+    {
+        var people = new Person[count];
+        int w = (int)(Noise.Unit(1, 1, site.Seed) * Women.Length), m = (int)(Noise.Unit(2, 1, site.Seed) * Men.Length);
+        for (int i = 0; i < count; i++)
+        {
+            bool woman = i switch { 0 => Noise.Unit(3, 1, site.Seed) < 0.5f, 1 => false, 2 => true, _ => i % 2 == 0 };
+            people[i] = new Person(woman ? Women[(w++) % Women.Length] : Men[(m++) % Men.Length], woman, site.Seed + i * 71);
+        }
+        return people;
+    }
+
+    public float Roll(int k) => Noise.Unit(k, 9, Seed);
+}
+
+/// <summary>Ce que racontent les villageois : de vraies indications sur l'île, et des rumeurs.</summary>
+public static class Gossip
+{
+    private static readonly string[] Winds = ["au nord", "au nord-est", "à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ouest", "au nord-ouest"];
+
+    public static string Way(Vector3 from, Vector3 to)
+    {
+        float a = Mathf.PosMod(MathF.Atan2(to.X - from.X, -(to.Z - from.Z)), MathF.Tau);
+        return Winds[(int)MathF.Round(a / (MathF.Tau / 8)) % 8];
+    }
+
+    /// <summary>Distance arrondie à la dizaine de pas : assez pour s'orienter.</summary>
+    private static string Far(Vector3 from, Vector3 to) => $"{MathF.Round(new Vector2(to.X - from.X, to.Z - from.Z).Length() / 10) * 10:0} pas";
+
+    private static readonly string[] Rumours =
+    [
+        "On raconte qu'une princesse est retenue dans un château, et que la bête qui la garde ne dort jamais.",
+        "Les gobelins n'osent pas entrer au village. Passé la clôture, méfie-toi, surtout la nuit.",
+        "Le feu craint l'eau, l'air craint la terre. Choisis bien ton sort face à un gardien.",
+        "Le forgeron paie mieux le fer que le marchand. Va voir celui qui connaît ta marchandise.",
+        "Chaque jour, les étals se regarnissent. Les pièces rares, elles, ne restent pas longtemps.",
+        "Pas un sou en poche ? Propose un troc. Ici, un sac de bois vaut bien une miche de pain.",
+        "Les cristaux d'éther poussent tout au fond des grottes. Il faut une pioche de fer pour les briser.",
+        "Grand-père disait que les donjons donnent leur savoir à qui touche leur autel.",
+        "Belle journée pour marcher ! Enfin, tant qu'on reste près du puits.",
+    ];
+
+    public static string Greeting(Merchant m, int roll) => (m, roll % 3) switch
+    {
+        (Merchant.General, 0) => "Approche, approche ! Un peu de tout, au juste prix.",
+        (Merchant.General, 1) => "Tu as des choses à vendre ? Je prends tout, ou presque.",
+        (Merchant.General, _) => "Regarde sans te presser. Si l'argent manque, on s'arrange.",
+        (Merchant.Smith, 0) => "Du bon fer, forgé ce matin. Touche, mais ne te coupe pas.",
+        (Merchant.Smith, 1) => "Rapporte-moi du minerai, je t'en donnerai mieux que les autres.",
+        (Merchant.Smith, _) => "Tu pars au donjon ? Pas sans un plastron, j'espère.",
+        (_, 0) => "Une fiole, un remède, un bol chaud ? Tu as l'air d'en avoir besoin.",
+        (_, 1) => "Les champignons du matin sont les meilleurs. Je les achète aussi.",
+        _ => "L'éther pique un peu la langue. C'est normal.",
+    };
+
+    /// <summary>Réplique numéro <paramref name="turn"/> d'un habitant. Une sur deux aide à trouver quelque chose.</summary>
+    public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn)
+    {
+        int k = turn + (int)(who.Roll(40) * 12);
+        if (k % 2 == 0)
+        {
+            DungeonSite[] left = [.. gen.Dungeons.Where(d => !cleared(d)).OrderBy(d => d.Position.DistanceSquaredTo(home.Position)).Take(2)];
+            VillageSite? next = gen.Villages.Where(v => v != home).MinBy(v => v.Position.DistanceSquaredTo(home.Position));
+            int pick = k / 2 % 3;
+            if (pick < left.Length) return $"{left[pick].Name} ? C'est {Way(home.Position, left[pick].Position)}, à {Far(home.Position, left[pick].Position)} d'ici. Niveau {left[pick].Level}, à ce qu'on dit.";
+            if (next != null) return $"J'ai de la famille à {next.Name}, {Way(home.Position, next.Position)}. Compte {Far(home.Position, next.Position)} de marche.";
+        }
+        return Rumours[k / 2 % Rumours.Length];
+    }
+}

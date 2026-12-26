@@ -1,5 +1,6 @@
 using System;
 using Aetherborn.Dungeons;
+using Aetherborn.Villages;
 using Godot;
 
 namespace Aetherborn.World;
@@ -31,6 +32,22 @@ public sealed class WorldGen
         _dx = Noise.Unit(1, 0, seed) * 4000f;
         _dz = Noise.Unit(2, 0, seed) * 4000f;
         _dungeons = new Lazy<DungeonSite[]>(() => DungeonSites.Find(this));
+        _villages = new Lazy<VillageSite[]>(() => VillageSites.Find(this));
+    }
+
+    private readonly Lazy<VillageSite[]> _villages;
+    /// <summary>Villages, du plus proche du départ au plus lointain.</summary>
+    public VillageSite[] Villages => _villages.Value;
+
+    /// <summary>Village dont le centre est à moins de cette distance, s'il y en a un.</summary>
+    public VillageSite? VillageNear(float x, float z, float radius)
+    {
+        foreach (VillageSite v in Villages)
+        {
+            float dx = v.Position.X - x, dz = v.Position.Z - z;
+            if (dx * dx + dz * dz < radius * radius) return v;
+        }
+        return null;
     }
 
     private readonly Lazy<DungeonSite[]> _dungeons;
@@ -48,10 +65,15 @@ public sealed class WorldGen
         return null;
     }
 
-    /// <summary>Relief final : celui de la nature, aplani devant les donjons.</summary>
+    /// <summary>Relief final : celui de la nature, aplani devant les donjons et sous les villages.</summary>
     public GroundSample Sample(float x, float z)
     {
         GroundSample s = Natural(x, z);
+        if (VillageNear(x, z, VillageSites.Blend) is { } village)
+        {
+            float far = new Vector2(x - village.Position.X, z - village.Position.Z).Length();
+            return s with { Height = Mathf.Lerp(village.Position.Y, s.Height, Noise.SmoothStep(VillageSites.Flat, VillageSites.Blend, far)) };
+        }
         if (DungeonNear(x, z, DungeonSites.Blend) is not { } site) return s;
         float d = new Vector2(x - site.Position.X, z - site.Position.Z).Length();
         return s with { Height = Mathf.Lerp(site.Position.Y, s.Height, Noise.SmoothStep(DungeonSites.Flat, DungeonSites.Blend, d)) };
@@ -176,11 +198,26 @@ public sealed class WorldGen
             c = patch > 0 ? c.Lightened(patch * 0.16f) : c.Darkened(-patch * 0.2f);
             // La terre affleure par endroits sous l'herbe.
             if (matter == Grass && Noise.Sample(x / 7f, z / 7f, Seed + 83) > 0.42f) (c, matter) = (c.Lerp(Dirt, 0.55f), 0xB060);
+            // Chemins et place des villages, en terre battue.
+            if (VillageNear(x, z, VillageSites.Blend) is { } village && village.Plan.Trodden(village.ToLocal(x, z)) is > 0.02f and var worn)
+            {
+                Color track = b switch { Biome.Desert => Sand.Darkened(0.12f), Biome.Tundra => Dirt.Lerp(Snow, 0.35f), _ => Dirt.Lightened(0.12f) };
+                c = c.Lerp(track, worn * 0.9f);
+                if (matter == Grass || b == Biome.Tundra) matter = Mix(matter, Soil, worn);
+            }
         }
         float grain = Noise.Unit(Mathf.RoundToInt(x * 2f), Mathf.RoundToInt(z * 2f + y * 31f), Seed) - 0.5f;
         c = grain > 0 ? c.Lightened(grain * 0.05f) : c.Darkened(-grain * 0.06f);
         c.A = 1f - Noise.SmoothStep(2f, 8f, depth);
         return c;
+    }
+
+    /// <summary>Mélange deux matières, canal par canal.</summary>
+    private static uint Mix(uint a, uint b, float k)
+    {
+        uint r = 0;
+        for (int i = 0; i < 32; i += 8) r |= (uint)Mathf.Lerp((a >> i) & 255, (b >> i) & 255, k) << i;
+        return r;
     }
 
     /// <summary>Cherche un point de départ : prairie ou forêt, plat, près du centre.</summary>
