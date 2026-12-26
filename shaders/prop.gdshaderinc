@@ -20,12 +20,15 @@ void vertex() {
 	if (sway > 0.0) {
 		// Le vent souffle dans une seule direction pour tout le monde : on la ramène dans le repère du modèle.
 		float g = gust(origin.xz, TIME), phase = origin.x * 0.7 + origin.z * 0.4;
-		float bend = sway * VERTEX.y * VERTEX.y * 0.016;
-		vec3 push = vec3(g * 1.1 + sin(TIME * (1.5 + g) + phase) * (0.35 + 0.5 * g), 0.0, cos(TIME * 1.3 + phase) * 0.4) * bend;
+		// Les hautes cimes plient à peine, les herbes davantage. La cadence reste fixe : la multiplier par la rafale
+		// ferait vibrer les arbres de plus en plus vite à mesure que TIME grandit.
+		float bend = sway * VERTEX.y * VERTEX.y * 0.016 / (1.0 + VERTEX.y * 0.9);
+		vec3 push = vec3(g * 1.1 + sin(TIME * 1.3 + phase) * (0.2 + 0.4 * g), 0.0, cos(TIME * 1.05 + phase) * 0.25) * bend;
 #ifdef CUTOUT
-		// Chaque bouquet de feuilles frémit pour son compte.
-		vec3 leaf = floor(VERTEX * 1.7);
-		push += vec3(sin(TIME * 4.3 + leaf.x * 2.1 + leaf.y), sin(TIME * 5.1 + leaf.z * 1.7 + leaf.x), cos(TIME * 3.7 + leaf.y * 2.3)) * (0.012 + 0.035 * g) * clamp(VERTEX.y - 0.2, 0.0, 1.0);
+		// Le feuillage ondule doucement, loin du tronc seulement ; la phase varie sans saut pour ne pas déformer les bouquets.
+		vec3 leaf = VERTEX * 1.1 + phase;
+		float loose = smoothstep(0.35, 1.3, length(VERTEX.xz)) * clamp(VERTEX.y - 0.2, 0.0, 1.0);
+		push += vec3(sin(TIME * 1.7 + leaf.x + leaf.y), sin(TIME * 2.1 + leaf.z + leaf.x) * 0.7, cos(TIME * 1.5 + leaf.y + leaf.z)) * (0.025 + 0.055 * g) * loose;
 #endif
 		mat3 basis = mat3(MODEL_MATRIX);
 		VERTEX += (push * basis) / dot(basis[1], basis[1]);

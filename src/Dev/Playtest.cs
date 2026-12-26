@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --donjon (visite complète, --numero=N), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -63,6 +63,7 @@ public partial class Playtest : Node
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--vent")) await Wind(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));
@@ -327,6 +328,54 @@ public partial class Playtest : Node
         void Line(string n, List<double> l) { l.Sort(); GD.Print($"        {n,-10} n {l.Count,5}  moyenne {l.Average():0.00}  p95 {l[(int)(l.Count * 0.95)]:0.00}  p99 {l[(int)(l.Count * 0.99)]:0.00}  max {l[^1]:0.00} ms"); }
         GD.Print($"        finesse {GetViewport().Scaling3DScale:0.00}, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");
         Line("image", frame); Line("process", proc); Line("physique", phys); Line("rendu cpu", cpu); Line("rendu gpu", gpu);
+    }
+
+    /// <summary>
+    /// Mouvement des arbres au début puis après un quart d'heure de jeu : l'image doit bouger autant dans les deux cas.
+    /// À lancer avec un affichage et --fixed-fps 30.
+    /// </summary>
+    private async Task Wind(int seed)
+    {
+        RenderingServer.RenderLoopEnabled = true;
+        await Load(new SaveData { Name = "Vent", Seed = seed });
+        Game.ShowHud(false);
+        P.ProcessMode = ProcessModeEnum.Disabled;
+        var cam = new Camera3D { Fov = 65, Far = 400 };
+        AddChild(cam);
+        cam.MakeCurrent();
+        Vector3 at = P.GlobalPosition;
+        cam.LookAtFromPosition(at + new Vector3(0, 2.4f, 0), at + new Vector3(0, 4.2f, -8));
+        var moves = new List<float>();
+        foreach (string when in new[] { "debut", "apres" })
+        {
+            await Frames(10);
+            var images = new List<Image>();
+            for (int i = 0; i < 24; i++) { await Frames(1); images.Add(GetViewport().GetTexture().GetImage()); }
+            foreach (int i in new[] { 0, 8, 16 }) if (_shots != null) images[i].SavePng($"{_shots}/vent_{when}{i}.png");
+            foreach (Image i in images) { i.Resize(320, 180, Image.Interpolation.Bilinear); i.Convert(Image.Format.L8); }
+            float sum = 0;
+            for (int i = 1; i < images.Count; i++)
+            {
+                byte[] a = images[i - 1].GetData(), b = images[i].GetData();
+                for (int k = 0; k < a.Length; k++) sum += Math.Abs(a[k] - b[k]);
+            }
+            moves.Add(sum / (320 * 180 * 23));
+            // Avance l'horloge des effets sans toucher à l'heure du jeu.
+            double clock = Game.Sky!.Clock;
+            Engine.TimeScale = 100;
+            for (int i = 0; i < 270; i++)
+            {
+                // Pas de gobelin : l'écran de défaite fausserait la mesure.
+                foreach (Monster m in Monster.Alive(GetTree())) m.QueueFree();
+                Game.Sky.Clock = clock;
+                await Frames(1);
+            }
+            Engine.TimeScale = 1;
+            Game.Sky.Clock = clock;
+        }
+        GD.Print($"        mouvement moyen de l'image : {moves[0]:0.00} au début, {moves[1]:0.00} après 15 minutes");
+        Check(P.Health > 0, "le héros est resté en vie pendant la mesure");
+        Check(moves[1] < moves[0] * 1.6f && moves[1] < 3, "les arbres ne tremblent pas quand la partie dure");
     }
 
     private static void Press(string action, bool on)
