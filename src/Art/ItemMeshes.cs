@@ -145,7 +145,7 @@ public static class ItemMeshes
                 k.Taper(V(0, 0.16f, -0.03f), V(0, 0.16f, 0.03f), 0.17f, 0.17f, 18, Gold).Use(Tex.Plain).Blob(V(0, 0.16f, 0.03f), V(0.115f, 0.115f, 0.07f), gem, 0, 2);
                 break;
             default:
-                if (CraftMeshes.Draw(k, id) || FarmMeshes.Draw(k, id) || SpoilMeshes.Draw(k, id)) break;
+                if (ShieldMeshes.Draw(k, id) || CraftMeshes.Draw(k, id) || FarmMeshes.Draw(k, id) || SpoilMeshes.Draw(k, id)) break;
                 k.Blob(V(0, 0.25f, 0), Vector3.One * 0.25f, Colors.Magenta); break;
         }
         return k.Build(id is "cristal" or "fiole_ether" || CraftMeshes.Glows(id) ? PropMeshes.Glow : PropMeshes.Matte);

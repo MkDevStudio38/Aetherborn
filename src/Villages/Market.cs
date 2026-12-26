@@ -26,6 +26,7 @@ public static class Market
         new("bois", 5, 4, Merchant.General), new("pierre", 5, 3, Merchant.General), new("fibre", 5, 3, Merchant.General), new("tissu", 2, 5, Merchant.General), new("torche", 1, 4, Merchant.General), new("boussole", 1, 14, Merchant.General),
         new("charbon", 3, 6, Merchant.Smith), new("fer", 2, 8, Merchant.Smith), new("hache", 1, 9, Merchant.Smith), new("pioche", 1, 9, Merchant.Smith), new("epee", 1, 8, Merchant.Smith),
         new("hache_fer", 1, 32, Merchant.Smith), new("pioche_fer", 1, 40, Merchant.Smith), new("epee_fer", 1, 48, Merchant.Smith), new("casque_fer", 1, 40, Merchant.Smith), new("plastron_fer", 1, 78, Merchant.Smith), new("bottes_fer", 1, 34, Merchant.Smith),
+        new("bouclier_bois", 1, 10, Merchant.Smith), new("bouclier_fer", 1, 46, Merchant.Smith), new("bouclier_acier", 1, 86, Merchant.Smith), new("bouclier_ancien", 1, 190, Merchant.Smith),
         new("lame_feu", 1, 230, Merchant.Smith), new("lame_eau", 1, 230, Merchant.Smith), new("lame_terre", 1, 230, Merchant.Smith), new("lame_air", 1, 230, Merchant.Smith), new("heaume_ancien", 1, 150, Merchant.Smith), new("plastron_ancien", 1, 220, Merchant.Smith), new("bottes_vent", 1, 160, Merchant.Smith),
         new("baies", 4, 3, Merchant.Herbalist), new("champignon", 3, 3, Merchant.Herbalist), new("pain", 1, 3, Merchant.Herbalist), new("salade", 1, 6, Merchant.Herbalist), new("ragout", 1, 9, Merchant.Herbalist), new("bandage", 1, 7, Merchant.Herbalist),
         new("cristal", 1, 12, Merchant.Herbalist), new("fiole_ether", 1, 16, Merchant.Herbalist), new("baton", 1, 44, Merchant.Herbalist),
@@ -49,7 +50,7 @@ public static class Market
     private static readonly Dictionary<Merchant, (string Item, int Lots)[]> Shelves = new()
     {
         [Merchant.General] = [("bois", 8), ("pierre", 8), ("fibre", 6), ("tissu", 4), ("torche", 2), ("boussole", 1), ("charbon", 3), ("pain", 5), ("resine", 2), ("graine_ble", 4), ("graine_carotte", 3), ("graine_chou", 3), ("graine_citrouille", 2), ("arrosoir", 1)],
-        [Merchant.Smith] = [("fer", 6), ("charbon", 5), ("hache", 1), ("pioche", 1), ("epee", 1), ("hache_fer", 1), ("pioche_fer", 1), ("epee_fer", 1), ("casque_fer", 1), ("plastron_fer", 1), ("bottes_fer", 1), ("houe", 1)],
+        [Merchant.Smith] = [("fer", 6), ("charbon", 5), ("hache", 1), ("pioche", 1), ("epee", 1), ("hache_fer", 1), ("pioche_fer", 1), ("epee_fer", 1), ("casque_fer", 1), ("plastron_fer", 1), ("bottes_fer", 1), ("bouclier_bois", 1), ("bouclier_fer", 1), ("houe", 1)],
         [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1), ("herbe_lune", 2), ("oeuf", 3), ("lait", 3), ("antidote", 2)],
     };
 
@@ -57,7 +58,7 @@ public static class Market
     private static readonly Dictionary<Merchant, string[]> Rarities = new()
     {
         [Merchant.General] = ["amulette_terre", "bottes_vent", "amulette_air", "fiole_ether"],
-        [Merchant.Smith] = ["bottes_vent", "heaume_ancien", "lame_feu", "lame_terre", "lame_eau", "lame_air"],
+        [Merchant.Smith] = ["bottes_vent", "heaume_ancien", "bouclier_ancien", "lame_feu", "lame_terre", "lame_eau", "lame_air"],
         [Merchant.Herbalist] = ["amulette_eau", "amulette_feu", "amulette_air", "amulette_terre"],
     };
 

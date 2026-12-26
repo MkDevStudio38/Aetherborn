@@ -65,6 +65,7 @@ public sealed class Objectives
         new("Récolte ton champ quand il est mûr", "feat", "moisson", 1),
         new("Apprivoise un animal en lui offrant trois fois à manger", "feat", "apprivoise", 1),
         new("Bâtis ta maison et passes-y la nuit dans ton lit", "feat", "nuit", 1),
+        new("Porte un bouclier et réussis une parade parfaite, en le levant juste avant le coup", "feat", "parade", 1),
     ];
 
     private readonly GameEvents _events;

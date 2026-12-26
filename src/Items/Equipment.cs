@@ -7,11 +7,11 @@ namespace Aetherborn.Items;
 /// <summary>Ce que le héros porte : un objet par emplacement.</summary>
 public sealed class Equipment
 {
-    public static readonly EquipSlot[] Slots = [EquipSlot.Head, EquipSlot.Chest, EquipSlot.Feet, EquipSlot.Neck];
+    public static readonly EquipSlot[] Slots = [EquipSlot.Head, EquipSlot.Chest, EquipSlot.Feet, EquipSlot.Neck, EquipSlot.Shield];
     private readonly Dictionary<EquipSlot, string> _worn = [];
     public event Action? Changed;
 
-    public static string Name(EquipSlot s) => s switch { EquipSlot.Head => "Tête", EquipSlot.Chest => "Torse", EquipSlot.Feet => "Pieds", _ => "Cou" };
+    public static string Name(EquipSlot s) => s switch { EquipSlot.Head => "Tête", EquipSlot.Chest => "Torse", EquipSlot.Feet => "Pieds", EquipSlot.Shield => "Bouclier", _ => "Cou" };
 
     public ItemDef? this[EquipSlot s] => _worn.TryGetValue(s, out string? id) ? Catalog.Items[id] : null;
     public float Sum(Func<ItemDef, float> stat) => _worn.Values.Sum(id => stat(Catalog.Items[id]));

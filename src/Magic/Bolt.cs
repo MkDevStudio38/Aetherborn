@@ -17,6 +17,8 @@ public partial class Bolt : Node3D
     private float _life = 3.2f;
     /// <summary>Secondes de venin infligées par ce trait.</summary>
     public float Venom { get; init; }
+    /// <summary>Tireur, vers qui une parade parfaite renvoie le trait.</summary>
+    public Monster? Shooter { get; init; }
 
     public Bolt() { }
 
@@ -47,25 +49,34 @@ public partial class Bolt : Node3D
             Vector3 near = Geometry3D.GetClosestPointToSegment(chest, from, to), gap = chest - near;
             if (!_player.Dead && new Vector2(gap.X, gap.Z).Length() < 0.5f && MathF.Abs(gap.Y) < 0.95f)
             {
-                float life = _player.Health;
-                _player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 });
-                if (life - _player.Health > _damage * 0.3f) _player.Envenom(Venom);
-                End(near);
+                Parry parry = _player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 });
+                if (parry == Parry.None) _player.Envenom(Venom);
+                if (parry == Parry.Perfect) SendBack(near); else End(near);
                 return;
             }
         }
         else
         {
             foreach (Farm.Critter c in Farm.Critter.All(GetTree()))
-                if (c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
+                if (_radius > 0 && c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
             foreach (Monster m in Monster.Alive(GetTree()))
             {
                 Vector3 near = Geometry3D.GetClosestPointToSegment(m.Heart, from, to);
-                if (near.DistanceTo(m.Heart) < m.Def.Radius + 0.45f || (m.Def.Height > 2 && MathF.Abs(near.Y - m.Heart.Y) < m.Def.Height * 0.5f && new Vector2(near.X - m.Heart.X, near.Z - m.Heart.Z).Length() < m.Def.Radius + 0.4f)) { End(near); return; }
+                if (near.DistanceTo(m.Heart) < m.Def.Radius + 0.45f || (m.Def.Height > 2 && MathF.Abs(near.Y - m.Heart.Y) < m.Def.Height * 0.5f && new Vector2(near.X - m.Heart.X, near.Z - m.Heart.Z).Length() < m.Def.Radius + 0.4f)) { if (_radius <= 0) m.TakeDamage(_damage, _velocity); End(near); return; }
             }
         }
         if (hit.Count > 0) { End(to); return; }
         GlobalPosition = to;
+    }
+
+    /// <summary>Renvoyé par le bouclier, il repart plus vite et plus fort. Le choc l'a vidé de son élément : le tireur n'y résiste pas.</summary>
+    private void SendBack(Vector3 at)
+    {
+        Vector3 way = IsInstanceValid(Shooter) && !Shooter!.Dead ? (Shooter.Heart - at).Normalized() : -_velocity.Normalized();
+        var back = new Bolt(_element, way * _velocity.Length() * 1.8f, _damage * 2, 0, _player, false);
+        GetParent().AddChild(back);
+        back.GlobalPosition = at + way * 0.5f;
+        QueueFree();
     }
 
     private void End(Vector3 at)

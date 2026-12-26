@@ -8,7 +8,7 @@ namespace Aetherborn.Items;
 
 public enum ToolKind { None, Axe, Pickaxe, Sword, Hoe }
 
-public enum EquipSlot { None, Head, Chest, Feet, Neck }
+public enum EquipSlot { None, Head, Chest, Feet, Neck, Shield }
 
 public sealed record ItemDef(string Id, string Name, string Info)
 {
@@ -32,6 +32,9 @@ public sealed record ItemDef(string Id, string Name, string Info)
     public Element Element { get; init; }
     /// <summary>Part des dégâts absorbée, en pour cent.</summary>
     public float Armor { get; init; }
+    /// <summary>Bouclier : part d'un coup arrêtée une fois levé, en pour cent, et énergie dépensée par point de dégât.</summary>
+    public float Block { get; init; }
+    public float Burden { get; init; }
     public float MoreHealth { get; init; }
     public float MoreEther { get; init; }
     /// <summary>Puissance des sorts en plus, en pour cent. Limitée à <see cref="Element"/> s'il est précisé.</summary>
@@ -45,6 +48,7 @@ public sealed record ItemDef(string Id, string Name, string Info)
         {
             var l = new List<string>();
             if (Tool != ToolKind.None) l.Add($"{Damage:0} dégâts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
+            if (Block > 0) l.Add($"Pare {Block:0} % des coups de face");
             if (Armor > 0) l.Add($"Armure {Armor:0} %");
             if (MoreHealth > 0) l.Add($"+{MoreHealth:0} vie");
             if (MoreEther > 0) l.Add($"+{MoreEther:0} éther");
@@ -118,6 +122,7 @@ public static class Catalog
             new("bottes_vent", "Bottes du vent", "Elles effleurent le sol.") { MaxStack = 1, Slot = EquipSlot.Feet, Armor = 5, MoreSpeed = 12 },
             Amulet(Element.Fire, "Une braise y dort."), Amulet(Element.Water, "Froide, même au soleil."),
             Amulet(Element.Earth, "Pèse plus lourd qu'elle n'en a l'air."), Amulet(Element.Air, "Elle bourdonne avant l'orage."),
+            .. Shields.Items,
             .. Works.Items,
             .. Farm.Goods.Items,
             .. Spoils.Items,
@@ -144,6 +149,7 @@ public static class Catalog
         new("bottes_fer", 1, ("fer", 3), ("charbon", 1), ("tissu", 2)) { Job = Job.Smith, Xp = 20 },
         new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)) { Job = Job.Alchemist, Xp = 20 },
         new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)) { Job = Job.Alchemist, Xp = 12 },
+        .. Shields.Recipes,
         .. Works.Recipes,
         .. Farm.Goods.Recipes,
         .. Spoils.Recipes,

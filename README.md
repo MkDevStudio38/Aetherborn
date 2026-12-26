@@ -13,7 +13,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
 | Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner, sinon lancer le sort choisi |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ; sans bouclier, lancer le sort choisi |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
@@ -43,6 +43,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
+- Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
 - Sept métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste, fermier.
@@ -132,6 +133,13 @@ Une annonce paie toujours moins que le prix d'achat de la marchandise demandée,
 Ajouter une bête = une sculpture dans `tools/monstres.py`, une allure dans `Prowler.Forms`, une ligne dans la table de `Monster` et une entrée dans `Wilds`.
 Le venin ronge la vie sans jamais tuer. Un conseil s'affiche à la première rencontre de chaque bête.
 `--essai --nature` éprouve les attaques et livre des duels, `--essai --galerie-monstres --images=dossier` photographie, et `--essai --mesure-nature` mesure le coût.
+
+### Fonctionnement du bouclier
+
+`src/Items/Shields.cs` contient les boucliers et la règle de la garde : un coup de face est amorti contre de l'énergie. À bout d'énergie, la garde se brise.
+Levé moins d'un quart de seconde avant le coup, il l'annule, déséquilibre l'attaquant et renvoie les traits à leur tireur. Les coups au sol et les charges s'amortissent, sans parade parfaite.
+`Player.TakeDamage` lit la direction du coup dans son élan : une nouvelle attaque se pare d'elle-même si son élan va de l'attaquant vers le héros.
+`--essai --bouclier` vérifie tout, et photographie les modèles avec `--images=dossier`. `--garde=1` avec `--melee`, ou `--garde=bouclier_fer` avec `--fauve`, fait combattre le robot au bouclier.
 
 ### Fonctionnement du château
 

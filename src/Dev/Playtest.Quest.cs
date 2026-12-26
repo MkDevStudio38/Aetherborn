@@ -251,7 +251,7 @@ public partial class Playtest
         int won = 0;
         for (int round = 0; round < 5; round++)
         {
-            await Load(new SaveData { Name = "Mêlée", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1)], Worn = new() { ["Head"] = "casque_fer", ["Chest"] = "plastron_fer", ["Feet"] = "bottes_fer" } });
+            await Load(new SaveData { Name = "Mêlée", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1)], Worn = new() { ["Head"] = "casque_fer", ["Chest"] = "plastron_fer", ["Feet"] = "bottes_fer", ["Shield"] = Arg("garde") != null ? "bouclier_fer" : "" } });
             Quest q = Arg("roi") != null ? Q.Book.Tale[2] : Q.Book.Side.First(s => s.Id.EndsWith(":pillards"));
             Q.Accept(q);
             Goal g = q.Goals[0];
@@ -269,10 +269,16 @@ public partial class Playtest
                 bool back = t % 75 > 45;
                 void Set(string key, bool on) { if (on) Input.ActionPress(key); else Input.ActionRelease(key); }
                 Set(Controls.Forward, d > 1.9f && !back); Set(Controls.Back, back && d < 5); Set(Controls.Attack, d < 2.5f && t % 12 < 6);
+                if (Arg("garde") != null)
+                {
+                    // Il tient sa position, et lève le bouclier dès qu'un bras se lève près de lui.
+                    bool threat = camp != null && camp.Guards.Any(m => m.GlobalPosition.DistanceTo(P.GlobalPosition) < 3 && m.GetChildren().OfType<Humanoid>().Any(h => h.Windup > 0.35f || h.Swing is >= 0 and < 0.4f));
+                    Set(Controls.Back, false); Set(Controls.Forward, d > 1.9f && !threat); Set(Controls.Use, threat); Set(Controls.Attack, d < 2.5f && !threat && t % 12 < 6);
+                }
                 await Physics(1);
                 lowest = MathF.Min(lowest, P.Health);
             }
-            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Attack }) Input.ActionRelease(key);
+            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Attack, Controls.Use }) Input.ActionRelease(key);
             if (!P.Dead) won++;
             GD.Print($"        {(P.Dead ? "défaite" : "victoire")} en {t / 60} s, vie la plus basse {lowest:0}, restent {Q.Places.Sum(p => p.Guards.Count())}");
         }

@@ -96,7 +96,7 @@ public partial class Monster : CharacterBody3D
     private MeshInstance3D _bar = null!;
     private State _state = State.Wander;
     private Attack _attack;
-    private float _timer, _swing = -1, _stun, _poise, _lost, _slow, _burn, _burnTime, _burnTick, _volley = 4, _slam = 3, _age, _strafe = 1, _charge = 5, _daze;
+    private float _timer, _swing = -1, _stun, _poise, _lost, _slow, _burn, _burnTime, _burnTick, _volley = 4, _slam = 3, _age, _strafe = 1, _charge = 5, _daze, _open;
     private Vector3 _wander, _knock, _home;
     private CpuParticles3D? _aura;
     private Vector3 _rush;
@@ -118,6 +118,8 @@ public partial class Monster : CharacterBody3D
     public Func<Vector3, Vector3, Vector3>? Detour { get; init; }
     /// <summary>Assommée contre un mur : le moment de frapper.</summary>
     public bool Dazed => _daze > 0;
+    /// <summary>Déséquilibré par une parade parfaite.</summary>
+    public bool Reeling => _open > 0;
     /// <summary>Appelé une fois, à sa mort.</summary>
     public event Action<Monster>? Slain;
 
@@ -219,7 +221,7 @@ public partial class Monster : CharacterBody3D
         to.Y = 0;
         float dist = to.Length();
         Vector3 toward = dist > 0.1f ? to / dist : Vector3.Forward;
-        _age += dt; _stun -= dt; _poise -= dt; _timer -= dt; _slow -= dt; _volley -= dt; _slam -= dt; _charge -= dt; _daze -= dt;
+        _age += dt; _stun -= dt; _poise -= dt; _timer -= dt; _slow -= dt; _volley -= dt; _slam -= dt; _charge -= dt; _daze -= dt; _open -= dt;
         if (Smoulder(dt)) return;
         float speed = Def.Speed * (_slow > 0 ? 0.45f : 1) * (_raged ? 1.25f : 1);
         Vector3 wish = Vector3.Zero;
@@ -271,10 +273,11 @@ public partial class Monster : CharacterBody3D
                 break;
             case State.Rush:
                 wish = _rush * _rushSpeed;
-                if (!_struck && dist < (_beast != null ? 2.6f : Def.Radius + 1) && height < 1.9f && !Walled) { _struck = true; Wound((Def.Damage * 1.3f + GD.Randf() * 4) * _power, _rush * (_beast != null ? 6 : _attack == Attack.Leap ? 2 : 4.5f)); }
+                if (!_struck && dist < (_beast != null ? 2.6f : Def.Radius + 1) && height < 1.9f && !Walled) { _struck = true; Wound((Def.Damage * 1.3f + GD.Randf() * 4) * _power, _rush * (_beast != null ? 6 : _attack == Attack.Leap ? 2 : 4.5f), _attack == Attack.Charge); }
                 if (_timer <= 0) { _state = State.Recover; _timer = _beast != null ? 0.5f : 0.9f; }
                 break;
             case State.Recover:
+                if (_open > 0) break;
                 if (_timer <= 0) { _state = State.Chase; if (Def.Floats) { _timer = 0.6f + GD.Randf(); _strafe = GD.Randf() < 0.5f ? -1 : 1; } }
                 else if (dist < 1.4f && dist > 0.1f && !Def.Boss) wish = -toward * 1.4f;
                 break;
@@ -314,12 +317,11 @@ public partial class Monster : CharacterBody3D
         return Leash <= 0 || Alive(GetTree()).Count(m => m != this && m.Leash > 0 && m._state is (State.Windup or State.Recover) && m.GlobalPosition.DistanceTo(_player.GlobalPosition) < 4) < 2;
     }
 
-    /// <summary>Blesse le héros. Le venin ne passe que si le coup a vraiment porté.</summary>
-    private void Wound(float hurt, Vector3 push)
+    /// <summary>Blesse le héros. Le venin ne passe pas à travers un bouclier levé.</summary>
+    /// <param name="heavy">Coup trop lourd pour une parade parfaite.</param>
+    private void Wound(float hurt, Vector3 push, bool heavy = false)
     {
-        float life = _player.Health;
-        _player.TakeDamage(hurt, push);
-        if (life - _player.Health > hurt * 0.3f) _player.Envenom(Def.Venom);
+        if (_player.TakeDamage(hurt, push, this, heavy) == Parry.None) _player.Envenom(Def.Venom);
     }
 
     private float _rushSpeed = RushSpeed, _rushTime = RushTime, _hop;
@@ -352,7 +354,7 @@ public partial class Monster : CharacterBody3D
                 Effects.Burst(parent, GlobalPosition + Vector3.Up * 0.3f, new Color("8b8c90"), 24);
                 Sfx.Play("secousse");
                 // Un saut au bon moment suffit à l'éviter.
-                if (dist < Def.Slam && height < 0.45f) _player.TakeDamage(hurt * 1.5f, toward * 4);
+                if (dist < Def.Slam && height < 0.45f) _player.TakeDamage(hurt * 1.5f, toward * 4, this, true);
                 break;
             case Attack.Charge:
                 // Elle part droit devant : un pas de côté, et elle finit dans le mur.
@@ -372,7 +374,7 @@ public partial class Monster : CharacterBody3D
                 for (int i = 0; i < n; i++)
                 {
                     Vector3 dir = aim.Rotated(Vector3.Up, (i - (n - 1) / 2f) * 0.24f);
-                    var bolt = new Bolt(_element, dir * (Def.Floats ? 9.5f : 11), hurt * (Def.Floats ? 1 : 0.7f), 0, _player, true) { Venom = Def.Venom };
+                    var bolt = new Bolt(_element, dir * (Def.Floats ? 9.5f : 11), hurt * (Def.Floats ? 1 : 0.7f), 0, _player, true) { Venom = Def.Venom, Shooter = this };
                     GetParent().AddChild(bolt);
                     bolt.GlobalPosition = Hand + dir * (Def.Radius + 0.4f);
                 }
@@ -396,20 +398,21 @@ public partial class Monster : CharacterBody3D
         if (_swing >= 0 && (_swing += dt * (Def.Boss ? 1.5f : 2.2f)) > 1) _swing = -1;
         if (_beast != null)
         {
-            (_beast.Swing, _beast.Windup, _beast.Asleep, _beast.Dazed, _beast.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, _state == State.Wander, _daze > 0, _state == State.Rush);
+            (_beast.Swing, _beast.Windup, _beast.Asleep, _beast.Dazed, _beast.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, _state == State.Wander, _daze > 0 || _open > 0, _state == State.Rush);
             _beast.Move = _attack switch { Attack.Slam => BeastMove.Slam, Attack.Volley => BeastMove.Breath, Attack.Charge => BeastMove.Charge, _ => BeastMove.Claw };
             _beast.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length() / _beast.Scale.X);
             return;
         }
         if (_prowler != null)
         {
-            (_prowler.Swing, _prowler.Windup, _prowler.Angry, _prowler.Dazed, _prowler.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, Angry, _daze > 0, _state == State.Rush);
+            (_prowler.Swing, _prowler.Windup, _prowler.Angry, _prowler.Dazed, _prowler.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, Angry, _daze > 0 || _open > 0, _state == State.Rush);
             _prowler.Move = _attack switch { Attack.Leap => ProwlerMove.Leap, Attack.Charge => ProwlerMove.Charge, Attack.Volley => ProwlerMove.Spit, _ => ProwlerMove.Bite };
             _prowler.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length());
             return;
         }
         _body!.Swing = _swing;
         _body.Windup = ready;
+        _body.Nod = Mathf.MoveToward(_body.Nod, _open > 0 ? -0.6f : 0, dt * 5);
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length() / _body.Scale.X, IsOnFloor(), false);
     }
 
@@ -503,6 +506,14 @@ public partial class Monster : CharacterBody3D
         Aura(Element.Water, _slow);
     }
 
+    /// <summary>Déséquilibré par une parade parfaite : il n'attaque plus et prend plus de dégâts. Un gardien se reprend deux fois plus vite.</summary>
+    public void Reel(float time)
+    {
+        if (Dead) return;
+        _open = Def.Boss ? time * 0.5f : time;
+        if (!Def.Boss) (_stun, _poise) = (MathF.Max(_stun, time), MathF.Max(_poise, time));
+    }
+
     public void Stun(float time)
     {
         if (Dead || Def.Boss) return;
@@ -540,7 +551,7 @@ public partial class Monster : CharacterBody3D
         if (Dead) return;
         Alert();
         float k = element.Against(_element);
-        amount *= k * (_daze > 0 ? 1.5f : 1);
+        amount *= k * (_daze > 0 || _open > 0 ? 1.5f : 1);
         // Un coup l'interrompt, mais il reprend ses esprits : pas moyen de l'immobiliser en martelant.
         if (_poise <= 0 && !Def.Boss && !Def.Sturdy && _state != State.Rush) { _stun = MathF.Max(_stun, 0.28f); _poise = 1.9f; }
         push.Y = 0;
