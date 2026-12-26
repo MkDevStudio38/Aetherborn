@@ -46,7 +46,8 @@ public sealed class Objectives
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),
         new("Forge une épée de fer", "craft", "epee_fer", 1),
-        new("Trouve un donjon : suis la porte sur la boussole", "feat", "donjon", 1),
+        new("Fabrique une boussole des donjons", "craft", "boussole", 1),
+        new("Trouve un donjon : prends la boussole en main et suis la flèche", "feat", "donjon", 1),
         new("Touche l'autel du donjon pour apprendre un sort", "feat", "autel", 1),
         new("Lance ton sort", "feat", "sort", 1),
         new("Éveille les runes et terrasse le gardien du donjon", "kill", "gardien", 1),
@@ -63,7 +64,13 @@ public sealed class Objectives
     public Objectives(GameEvents events, int index, Dictionary<string, int> totals)
     {
         (_events, Index, _totals) = (events, index, totals);
-        events.ItemGained += (id, n) => Report("item", id, n);
+        // Partie d'une version précédente : les étapes ajoutées depuis et déjà accomplies sont passées sans bruit.
+        while (Index < Steps.Length && Done(Steps[Index]) >= Steps[Index].Count) Index++;
+        events.ItemGained += (id, n) =>
+        {
+            Report("item", id, n);
+            if (id == "boussole") Report("craft", id, n);          // achetée ou trouvée, elle compte aussi
+        };
         events.ItemCrafted += id => Report("craft", id, 1);
         events.EnemyKilled += kind => Report("kill", kind, 1);
         events.Feat += kind => Report("feat", kind, 1);

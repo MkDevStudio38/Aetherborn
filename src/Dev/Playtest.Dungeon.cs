@@ -103,6 +103,28 @@ public partial class Playtest
         P.LookAtPoint(site.Position + Vector3.Up * 2.2f);
         await Frames(20);
         await Shot("d1_entree");
+        Check(!P.HasCompass, "pas de boussole au départ");
+        foreach ((string id, int n) in new[] { ("fer", 1), ("bois", 2), ("fibre", 2) }) P.Bag.Add(id, n);
+        Check(P.Craft(Catalog.Recipes.First(r => r.Result == "boussole")) && P.HasCompass, "la boussole des donjons se fabrique");
+        int before = P.Slot, held = Array.FindIndex(P.Bag.Slots, s => s?.Id == "boussole");
+        Check(held is >= 0 and < 8, "la boussole arrive dans la barre");
+        P.Select(held);
+        foreach ((string name, float far, float turn) in new[] { ("face", 70f, 0f), ("dos", 70f, 2.6f) })
+        {
+            Vector3 q = site.Position + site.Facing * far;
+            q.Y = W.Gen.Height(q.X, q.Z) + 0.4f;
+            P.Teleport(q, (-site.Facing).Rotated(Vector3.Up, turn));
+            for (int i = 0; i < 900 && (W.Readiness(P.GlobalPosition) < 1 || !W.HasGround(P.GlobalPosition)); i++) await Frames(1);
+            await Physics(40);
+            await Frames(10);
+            await Shot("d1_boussole_" + name);
+        }
+        P.Select(before);
+        P.Teleport(front, -site.Facing);
+        for (int i = 0; i < 900 && (W.Readiness(P.GlobalPosition) < 1 || !W.HasGround(P.GlobalPosition)); i++) await Frames(1);
+        await Physics(30);
+        P.LookAtPoint(site.Position + Vector3.Up * 2.2f);
+        await Frames(5);
         Check(await WalkTo(site.Position + site.Facing * 2.6f), "on marche jusqu'à la porte");
         await Frames(3);
         Check(P.Near != null, $"la porte s'annonce ({P.Near?.Prompt})");

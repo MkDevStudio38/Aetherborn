@@ -23,6 +23,8 @@ public partial class DungeonKeeper : Node3D
     private ColorRect _veil = null!;
     private Label _title = null!;
     private readonly List<Interactable> _doors = [];
+    private readonly List<MeshInstance3D> _beacons = [];
+    private DungeonPointer _pointer = null!;
 
     public Dungeon? Inside { get; private set; }
     /// <summary>Vrai pendant le passage d'une porte : les commandes et les menus attendent.</summary>
@@ -32,6 +34,7 @@ public partial class DungeonKeeper : Node3D
     {
         (_world, _player, _sky, _events, _states, _save, _announce) = (world, player, sky, events, save.Dungeons, saveNow, announce);
         foreach (DungeonSite site in world.Gen.Dungeons) AddGate(site);
+        AddChild(_pointer = new DungeonPointer());
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
         layer.AddChild(_veil = new ColorRect { Color = new Color(0.03f, 0.035f, 0.05f), Modulate = Colors.Transparent, Visible = false });
@@ -72,10 +75,18 @@ public partial class DungeonKeeper : Node3D
         var door = new Interactable("", () => Enter(site)) { Position = new Vector3(0, 0, 1.1f), Reach = 3 };
         gate.AddChild(door);
         _doors.Add(door);
+        MeshInstance3D beacon = DungeonArt.Beacon(site.Element.Tint());
+        gate.AddChild(beacon);
+        _beacons.Add(beacon);
         Label(site);
     }
 
-    private void Label(DungeonSite site) => _doors[site.Index].Prompt = $"entrer : {site.Name}, niveau {site.Level}{(_states.TryGetValue(site.Index, out DungeonState? s) && s.Cleared ? " (vaincu)" : "")}";
+    private void Label(DungeonSite site)
+    {
+        bool cleared = _states.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
+        _doors[site.Index].Prompt = $"entrer : {site.Name}, niveau {site.Level}{(cleared ? " (vaincu)" : "")}";
+        _beacons[site.Index].Visible = !cleared;
+    }
 
     private SignalAwaiter Fade(float to, float time)
     {
@@ -149,6 +160,8 @@ public partial class DungeonKeeper : Node3D
 
     public override void _Process(double delta)
     {
+        DungeonSite? guide = _player.InHand?.Id == "boussole" && !_player.Dead ? Guide : null;
+        _pointer.Point(_player.GlobalPosition, guide?.Position, guide?.Element.Tint() ?? Colors.White, (float)delta);
         if (Inside == null || Busy) return;
         // Relevé dehors après une défaite.
         if (!World.World.Indoors(_player.GlobalPosition)) Close(); else _sky.Indoor = Inside.Ambient;

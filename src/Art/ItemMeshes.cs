@@ -39,6 +39,14 @@ public static class ItemMeshes
                 for (int i = 0; i < 9; i++) k.Taper(V((i - 4) * 0.035f, 0, (i % 3) * 0.05f), V((i - 4) * 0.1f, 0.72f - 0.04f * MathF.Abs(i - 4), (i % 3) * 0.06f), 0.026f, 0.008f, 3, new Color(i % 2 == 0 ? "a8bb5c" : "8ba54a"));
                 k.Use(Tex.Cloth).Taper(V(0, 0.24f, 0.05f), V(0, 0.32f, 0.05f), 0.21f, 0.21f, 9, Cord);
                 break;
+            case "boussole":
+                // Boîtier de bois cerclé de fer, cadran clair, aiguille rouge et blanche.
+                k.Use(Tex.Wood).Taper(V(0, 0, 0), V(0, 0.13f, 0), 0.4f, 0.42f, 20, Wood).Use(Tex.Metal).Taper(V(0, 0.1f, 0), V(0, 0.17f, 0), 0.44f, 0.42f, 20, Iron)
+                 .Use(Tex.Plain).Taper(V(0, 0.16f, 0), V(0, 0.18f, 0), 0.36f, 0.36f, 20, new Color("e9dfc4"));
+                for (int i = 0; i < 4; i++) k.Blob(V(MathF.Cos(i * MathF.PI / 2) * 0.3f, 0.185f, MathF.Sin(i * MathF.PI / 2) * 0.3f), V(0.025f, 0.012f, 0.025f), new Color("4a382a"), 0);
+                k.Taper(V(0, 0.21f, 0), V(0.05f, 0.21f, -0.28f), 0.055f, 0, 4, new Color("b8322a"), 0, 0.4f).Taper(V(0, 0.21f, 0), V(-0.05f, 0.21f, 0.28f), 0.055f, 0, 4, new Color("8d97a3"), 0, 0.4f)
+                 .Use(Tex.Metal).Blob(V(0, 0.22f, 0), V(0.045f, 0.03f, 0.045f), Gold, 0);
+                break;
             case "tissu": k.Use(Tex.Cloth).Taper(V(-0.32f, 0.16f, 0), V(0.32f, 0.16f, 0), 0.16f, 0.16f, 9, new Color("9a4f58")).Taper(V(-0.1f, 0.16f, 0), V(0.04f, 0.16f, 0), 0.18f, 0.18f, 9, Cord); break;
             case "or":
                 for (int i = 0; i < 4; i++) k.Taper(V(0.03f * (i % 2), i * 0.08f, 0), V(0.03f * (i % 2), i * 0.08f + 0.065f, 0), 0.2f, 0.2f, 9, Gold);
