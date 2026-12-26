@@ -98,8 +98,37 @@ public partial class Humanoid
     {
         if (_helmet == null) _head.AddChild(_helmet = new MeshInstance3D { Position = V(0, -0.01f, -0.012f), Scale = V(0.5f, 0.6f, 0.56f) });
         _helmet.Mesh = worn[EquipSlot.Head]?.Id is { } helmet ? ItemMeshes.Get(helmet + "#porte") : null;
+        if (_shield == null) { _foreL.AddChild(_shield = new MeshInstance3D()); RollShield(0); }
+        _shield.Mesh = worn[EquipSlot.Shield]?.Id is { } shield ? ItemMeshes.Get(shield) : null;
         ShowLayer("plastron", worn[EquipSlot.Chest]?.Id);
         ShowLayer("bottes", worn[EquipSlot.Feet]?.Id);
+    }
+
+    private MeshInstance3D? _shield;
+    /// <summary>Bouclier sanglé à l'avant-bras gauche : sa face regarde vers l'extérieur, sa pointe vers la main.</summary>
+    private static readonly Basis Strapped = new Basis(Vector3.Up, -MathF.PI / 2).Scaled(Vector3.One * 0.72f);
+    /// <summary>Bouclier levé devant soi, de 0 à 1.</summary>
+    public float Guard;
+
+    /// <summary>L'écu reste droit : il tourne sur l'avant-bras pendant que celui-ci se lève.</summary>
+    private void RollShield(float angle)
+    {
+        Basis b = new Basis(Vector3.Right, angle) * Strapped;
+        _shield!.Transform = new Transform3D(b, V(-0.075f, -0.15f, 0) - b * ShieldMeshes.Center);
+    }
+
+    private void PoseGuard()
+    {
+        const float Rise = 0.3f;
+        // L'avant-bras passe en travers de la poitrine, face du bouclier vers l'avant.
+        Basis upper = new Basis(Vector3.Back, -0.15f) * new Basis(Vector3.Right, 1.0f), across = new(Vector3.Back, Vector3.Left, Vector3.Down);
+        float k = Smooth(Guard);
+        if (_shield != null) RollShield(k * (-MathF.PI / 2 - Rise));
+        if (Guard <= 0) return;
+        _armL.Quaternion = _armL.Quaternion.Slerp(upper.GetRotationQuaternion(), k);
+        _foreL.Quaternion = _foreL.Quaternion.Slerp((upper.Inverse() * new Basis(Vector3.Back, Rise) * across).GetRotationQuaternion(), k);
+        _torso.Rotation += V(-0.06f * k, -0.18f * k, 0);
+        _head.Rotation += V(0, 0.18f * k, 0);
     }
 
     /// <summary>Bras gauche tendu pendant un sort, de 0 à 1.</summary>

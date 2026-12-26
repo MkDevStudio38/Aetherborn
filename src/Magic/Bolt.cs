@@ -15,6 +15,8 @@ public partial class Bolt : Node3D
     private readonly bool _hostile;
     private readonly float _damage, _radius;
     private float _life = 3.2f;
+    /// <summary>Tireur, vers qui une parade parfaite renvoie le trait.</summary>
+    public Monster? Shooter { get; init; }
 
     public Bolt() { }
 
@@ -45,23 +47,33 @@ public partial class Bolt : Node3D
             Vector3 near = Geometry3D.GetClosestPointToSegment(chest, from, to), gap = chest - near;
             if (!_player.Dead && new Vector2(gap.X, gap.Z).Length() < 0.5f && MathF.Abs(gap.Y) < 0.95f)
             {
-                _player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 });
-                End(near);
+                if (_player.TakeDamage(_damage, _velocity.Normalized() with { Y = 0 }) == Parry.Perfect) SendBack(near);
+                else End(near);
                 return;
             }
         }
         else
         {
             foreach (Farm.Critter c in Farm.Critter.All(GetTree()))
-                if (c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
+                if (_radius > 0 && c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
             foreach (Monster m in Monster.Alive(GetTree()))
             {
                 Vector3 near = Geometry3D.GetClosestPointToSegment(m.Heart, from, to);
-                if (near.DistanceTo(m.Heart) < m.Def.Radius + 0.45f || (m.Def.Height > 2 && MathF.Abs(near.Y - m.Heart.Y) < m.Def.Height * 0.5f && new Vector2(near.X - m.Heart.X, near.Z - m.Heart.Z).Length() < m.Def.Radius + 0.4f)) { End(near); return; }
+                if (near.DistanceTo(m.Heart) < m.Def.Radius + 0.45f || (m.Def.Height > 2 && MathF.Abs(near.Y - m.Heart.Y) < m.Def.Height * 0.5f && new Vector2(near.X - m.Heart.X, near.Z - m.Heart.Z).Length() < m.Def.Radius + 0.4f)) { if (_radius <= 0) m.TakeDamage(_damage, _velocity); End(near); return; }
             }
         }
         if (hit.Count > 0) { End(to); return; }
         GlobalPosition = to;
+    }
+
+    /// <summary>Renvoyé par le bouclier, il repart plus vite et plus fort. Le choc l'a vidé de son élément : le tireur n'y résiste pas.</summary>
+    private void SendBack(Vector3 at)
+    {
+        Vector3 way = IsInstanceValid(Shooter) && !Shooter!.Dead ? (Shooter.Heart - at).Normalized() : -_velocity.Normalized();
+        var back = new Bolt(_element, way * _velocity.Length() * 1.8f, _damage * 2, 0, _player, false);
+        GetParent().AddChild(back);
+        back.GlobalPosition = at + way * 0.5f;
+        QueueFree();
     }
 
     private void End(Vector3 at)
