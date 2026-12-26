@@ -18,7 +18,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb * (0.28 + texture(sheet, UV).r * 1.2);
+	vec3 c = COLOR.rgb * (0.28 + texture(sheet, UV).rgb * 1.2);
 	ALBEDO = c;
 	EMISSION = c * (torch_color * lit.x + element_color * lit.y);
 }

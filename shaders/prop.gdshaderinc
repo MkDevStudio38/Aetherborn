@@ -39,7 +39,7 @@ void fragment() {
 #endif
 	// Godot retourne la normale des faces arrière : on la remet, une feuille reçoit la même lumière des deux côtés.
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	vec3 c = COLOR.rgb * (0.28 + t.r * 1.2);
+	vec3 c = COLOR.rgb * (0.28 + t.rgb * 1.2);
 	ALBEDO = c;
 	EMISSION = c * (ambient + glow);
 }

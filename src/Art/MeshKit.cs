@@ -94,8 +94,8 @@ public sealed class MeshKit
 
     private static readonly int[] IcoFaces = [0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1];
 
-    /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 2).</summary>
-    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, int level = 1)
+    /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 3). <paramref name="cuts"/> : plans de cassure, pour les rochers.</summary>
+    public MeshKit Blob(Vector3 center, Vector3 radius, Color color, float jitter = 0.12f, int level = 1, int cuts = 0)
     {
         const float P = 1.618034f;
         List<Vector3> pts =
@@ -123,6 +123,12 @@ public sealed class MeshKit
                 next.AddRange([a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca]);
             }
             f = next;
+        }
+        for (int c = 0; c < cuts; c++)
+        {
+            Vector3 d = new Vector3(Rnd(1), Rnd(0.8f), Rnd(1)).Normalized();
+            float limit = 0.66f + Rnd(0.14f);
+            for (int i = 0; i < pts.Count; i++) { float over = pts[i].Dot(d) - limit; if (over > 0) pts[i] -= d * over * 0.92f; }
         }
         // Normales moyennées à partir des faces : les bosses prennent la lumière.
         var pos = new Vector3[pts.Count]; var nor = new Vector3[pts.Count];
@@ -167,19 +173,19 @@ public sealed class MeshKit
     /// </summary>
     public MeshKit Foliage(Vector3 center, Vector3 radius, Color color, int clumps, float size)
     {
-        Use(Tex.Plain).Blob(center, radius * 0.72f, color.Darkened(0.3f), 0.06f, 0);
+        Use(Tex.Leaves).Blob(center, radius * 0.6f, color.Darkened(0.55f), 0.2f, 0);
         Use(Tex.Leaves);
         for (int i = 0; i < clumps; i++)
         {
             // Spirale de Fibonacci : répartition régulière sur la boule.
             float y = 1 - 2 * (i + 0.5f) / clumps, a = i * 2.39996f + Rnd(0.3f), ring = MathF.Sqrt(1 - y * y);
             var dir = new Vector3(MathF.Cos(a) * ring, y, MathF.Sin(a) * ring);
-            Vector3 at = center + dir * radius * (0.80f + Rnd(0.08f));
+            Vector3 at = center + dir * radius * (0.74f + Rnd(0.24f));
             // Orientation entre « face au dehors » et hasard, pour casser l'effet de coquille.
             Vector3 n = (dir + new Vector3(Rnd(0.55f), Rnd(0.55f), Rnd(0.55f))).Normalized();
             Vector3 u = n.Cross(MathF.Abs(n.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(n, Rnd(MathF.PI)), w = n.Cross(u);
-            float s = size * (1 + Rnd(0.2f));
-            Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.2f) : color.Darkened(-dir.Y * 0.35f)).Lightened(Rnd(0.04f) + 0.04f);
+            float s = size * (1 + Rnd(0.28f));
+            Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.1f) : color.Darkened(-dir.Y * 0.42f)).Lerp(new Color("8a8440"), 0.1f + Rnd(0.1f));
             Card(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c);
         }
         return this;
