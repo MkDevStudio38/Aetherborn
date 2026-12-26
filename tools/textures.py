@@ -5,6 +5,7 @@ sol.png     cinq carrés raccordables de 1024 px, l'un sous l'autre : herbe, ter
             RVB = couleur autour du gris moyen, A = hauteur (relief et mélange des matières).
 decor.png   planche de 4 x 4 cases de 512 px pour les objets : couleur autour du gris dans RVB, découpe dans A.
 eau.png     vaguelettes raccordables.
+ciel.png    vapeur raccordable pour les nuages.
 La teinte vient toujours des sommets du modèle : une même texture sert à tous les biomes.
 
 Terre, roche, sable, neige, écorce, tissu, métal et bois viennent de photos CC0 (voir assets/textures/SOURCES.md).
@@ -318,14 +319,13 @@ def tiles():
     leather = 0.5 + 0.22 * (noise(n, 1.0, 4) - 0.5) + relief(noise(n, 1.1, 14), 0.5) + 0.05 * (noise(n, 0.2, 60) - 0.5)
     hair = 0.5 + 0.26 * (0.5 + 0.5 * np.sin(x * 46 + wob * 1.5)) * (0.5 + 0.5 * noise(n, 1, 2)) + 0.16 * (noise(n, 0.9, 3) - 0.5)
     skin = 0.6 + 0.07 * (noise(n, 1.5, 2) - 0.5) + 0.05 * (noise(n, 0.2, 50) - 0.5)
-    cloth = photo("Fabric026_2K-JPG/Fabric026_2K_Color.jpg", 2048)[:1024, :1024]
-    cloth = np.asarray(Image.fromarray((cloth * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS), np.float32) / 255
+    cloth = np.tile(photo("Fabric026_2K-JPG/Fabric026_2K_Color.jpg", n // 4), (4, 4, 1))
     pic = lambda name, **k: solid(neutral(photo(name, n), 0.6, **k))
     return {
         "plain": solid(np.full((n, n), 0.6)), "birch": solid(np.asarray(birch_im.filter(ImageFilter.GaussianBlur(0.7)), np.float32) / 255),
         "bark": pic("bark_brown_02_2k_jpg/bark_brown_02_diff_2k.jpg", flatten=0.5, contrast=1.1, chroma=0.7),
         "rock": pic("rock_05_2k_jpg/rock_05_diff_2k.jpg", flatten=0.3, contrast=1.3, chroma=0.6),
-        "cloth": solid(neutral(cloth, 0.6, contrast=0.8, chroma=0.3)), "leather": solid(leather), "hair": solid(hair),
+        "cloth": solid(neutral(cloth, 0.6, contrast=0.55, chroma=0.3)), "leather": solid(leather), "hair": solid(hair),
         "metal": pic("Metal009_2K-JPG/Metal009_2K_Color.jpg", contrast=1.6, chroma=0.4),
         "wood": pic("Wood027_2K-JPG/Wood027_2K_Color.jpg", contrast=0.9, chroma=0.5), "skin": solid(skin),
     }
@@ -343,7 +343,7 @@ def ground():
     fine = noise(n, 0.15, 60)[..., None]
     sand = neutral(dune, contrast=0.35, flatten=0.8) * (0.72 + 0.56 * ripples[..., None]) * (0.94 + 0.12 * fine)
     layers = [
-        (neutral(blades, contrast=0.95, flatten=0.4), high),
+        (neutral(blades, contrast=0.72, flatten=0.4), high),
         (neutral(soil, contrast=1.15, flatten=0.7, chroma=0.8), norm(soil.mean(-1) - lowpass(soil.mean(-1), 8))),
         (neutral(stone, contrast=1.3, flatten=0.6, chroma=0.7), photo("rock_05_2k_jpg/rock_05_disp_2k.jpg", n, True)),
         (neutral(sand), ripples),
@@ -371,6 +371,13 @@ def main():
     k = 0.5 / max(abs(gx).max(), abs(gy).max())
     water = np.stack([gx * k + 0.5, gy * k + 0.5, h], -1)
     Image.fromarray((water * 255).astype(np.uint8), "RGB").save(os.path.join(OUT, "eau.png"))
+
+    # Vapeur : R masses des cumulus, V voiles étirés, B bourgeonnement des bords.
+    n = 512
+    puffs = 1 - np.abs(noise(n, 1.1, 4) * 2 - 1)
+    mass = norm(noise(n, 1.9, 2, 40) * 0.8 + lowpass(puffs, 40) * 0.35)
+    air = np.stack([mass, noise(n, 1.5, 2), norm(noise(n, 1.0, 5) * 0.6 + puffs * 0.4)], -1)
+    Image.fromarray((air * 255).astype(np.uint8), "RGB").save(os.path.join(OUT, "ciel.png"))
 
 
 if __name__ == "__main__":

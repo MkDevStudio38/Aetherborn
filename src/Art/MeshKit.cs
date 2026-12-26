@@ -167,6 +167,39 @@ public sealed class MeshKit
         return this;
     }
 
+    /// <summary>Pan d'étoffe qui tombe en plis depuis les épaules, avec son envers.</summary>
+    public MeshKit Drape(float top, float bottom, float length, Color color)
+    {
+        const int Across = 22, Down = 9;
+        Vector3 At(int i, int j)
+        {
+            float u = i / (float)Across * 2 - 1, v = j / (float)Down;
+            float fold = MathF.Sin(u * 8.5f) * 0.035f * v + MathF.Sin(u * 15f + 1.3f) * 0.012f * v;
+            // En haut l'étoffe épouse les épaules, en bas elle s'ouvre.
+            return new Vector3(u * Mathf.Lerp(top, bottom, MathF.Pow(v, 0.7f)), 0.03f - v * length - u * u * 0.05f * (1 - v), 0.045f + 0.09f * v - u * u * 0.10f * (1 - v * 0.5f) + fold);
+        }
+        Vector3 Normal(int i, int j) => (At(Math.Max(i - 1, 0), j) - At(Math.Min(i + 1, Across), j)).Cross(At(i, Math.Max(j - 1, 0)) - At(i, Math.Min(j + 1, Down))).Normalized();
+        for (int side = 0; side < 2; side++)
+        {
+            Vector3 back = Vector3.Forward * 0.012f * side;
+            Color c = side == 0 ? color : color.Darkened(0.3f);
+            Vert Of(int i, int j)
+            {
+                Vector3 n = Normal(i, j);
+                if (n.Z < 0) n = -n;
+                float shade = MathF.Sin(i / (float)Across * 17 - 8.5f) * 0.12f * j / Down;
+                return new(At(i, j) + back, side == 0 ? n : -n, shade > 0 ? c.Lightened(shade) : c.Darkened(-shade), new(i / (float)Across, j / (float)Down));
+            }
+            for (int j = 0; j < Down; j++)
+                for (int i = 0; i < Across; i++)
+                {
+                    Tri(Of(i, j), Of(i + 1, j), Of(i, j + 1));
+                    Tri(Of(i + 1, j), Of(i + 1, j + 1), Of(i, j + 1));
+                }
+        }
+        return this;
+    }
+
     /// <summary>
     /// Masse de feuillage : un cœur sombre entouré de bouquets de feuilles tournés vers l'extérieur.
     /// Les normales suivent la boule, ce qui donne une lumière douce malgré les cartes plates.

@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using Aetherborn.Art;
+using Godot;
+
+namespace Aetherborn.Entities;
+
+/// <summary>
+/// Corps réaliste d'une seule pièce (assets/corps, fabriqué par tools/corps.py). Ses dix os suivent les articulations :
+/// les animations, les objets tenus et l'armure ne connaissent que ces dernières.
+/// </summary>
+public partial class Humanoid
+{
+    private static readonly string[] Bones = ["torso", "head", "armR", "foreR", "armL", "foreL", "legR", "shinR", "legL", "shinL"];
+    private static readonly Dictionary<string, ShaderMaterial> Skins = [];
+    private Skeleton3D? _bones;
+    private Node3D[] _joints = [];
+
+    private static ShaderMaterial SkinOf(string name)
+    {
+        if (Skins.TryGetValue(name, out ShaderMaterial? m)) return m;
+        m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/corps.gdshader") };
+        m.SetShaderParameter("sheet", GD.Load<Texture2D>($"res://assets/corps/{name}.png"));
+        return Skins[name] = m;
+    }
+
+    private void BuildPerson(string name)
+    {
+        var scene = GD.Load<PackedScene>($"res://assets/corps/{name}.glb").Instantiate<Node3D>();
+        AddChild(scene);
+        _bones = (Skeleton3D)scene.FindChildren("*", nameof(Skeleton3D), true, false)[0];
+        foreach (Node n in scene.FindChildren("*", nameof(MeshInstance3D), true, false))
+        {
+            var body = (MeshInstance3D)n;
+            body.MaterialOverride = SkinOf(name);
+            body.CustomAabb = new Aabb(V(-1.3f, -0.6f, -1.3f), V(2.6f, 3.2f, 2.6f));      // bras levés compris
+        }
+        _joints = new Node3D[Bones.Length];
+        for (int i = 0; i < Bones.Length; i++)
+        {
+            int bone = _bones.FindBone(Bones[i]), parent = _bones.GetBoneParent(bone);
+            var joint = new Node3D { Position = _bones.GetBoneRest(bone).Origin };
+            (parent < 0 ? this : _joints[System.Array.IndexOf(Bones, _bones.GetBoneName(parent))]).AddChild(joint);
+            _joints[i] = joint;
+        }
+        (_torso, _head, _armR, _foreR, _armL, _foreL, _legR, _shinR, _legL, _shinL) =
+            (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
+        _hips = _torso.Position.Y;
+        if (_look.Cape is not { } cape) return;
+        _cape = Joint(_torso, V(0, 0.52f, 0.085f), k => k.Use(Tex.Cloth).Drape(0.2f, 0.36f, 1.12f, cape));
+    }
+
+    private void PoseSkin()
+    {
+        if (_bones == null) return;
+        for (int i = 0; i < Bones.Length; i++)
+        {
+            int bone = _bones.FindBone(Bones[i]);
+            Transform3D t = _joints[i].Transform;
+            _bones.SetBonePosePosition(bone, t.Origin);
+            _bones.SetBonePoseRotation(bone, t.Basis.GetRotationQuaternion());
+            _bones.SetBonePoseScale(bone, t.Basis.Scale);
+        }
+    }
+}

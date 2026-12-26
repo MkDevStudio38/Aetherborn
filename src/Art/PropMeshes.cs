@@ -183,7 +183,7 @@ public static class PropMeshes
                 }
                 return k.Build(Grassy);
             case PropType.RedMushroom:
-                Shroom(k, new Color("a5301f"), new Color("d9cfb8"));
+                Shroom(k, new Color("8a2c1d"), new Color("cfc3a8"));
                 return k.Build(Matte);
             case PropType.CaveMushroom:
                 Shroom(k, new Color("5fd0c0"), new Color("a7d8cf"));
@@ -270,10 +270,10 @@ public static class PropMeshes
 
     private static void Shroom(MeshKit k, Color cap, Color stem)
     {
-        foreach ((Vector3 p, float s) in new[] { (V(0, 0, 0), 1f), (V(0.24f, 0, 0.1f), 0.55f), (V(-0.14f, 0, 0.2f), 0.4f) })
+        foreach ((Vector3 p, float s) in new[] { (V(0, 0, 0), 0.62f), (V(0.16f, 0, 0.07f), 0.38f), (V(-0.1f, 0, 0.13f), 0.27f) })
         {
             k.Taper(p + V(0, -0.1f, 0), p + V(0, 0.3f * s, 0), 0.07f * s, 0.055f * s, 7, stem).Taper(p + V(0, 0.27f * s, 0), p + V(0, 0.3f * s, 0), 0.23f * s, 0.24f * s, 10, stem.Darkened(0.15f))
-             .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.16f, 0.25f) * s, cap, 0.02f, 1);
+             .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.17f, 0.25f) * s, cap, 0.05f, 2);
             for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.41f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
         }
     }
