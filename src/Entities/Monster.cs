@@ -406,7 +406,7 @@ public partial class Monster : CharacterBody3D
         }
         if (_prowler != null)
         {
-            (_prowler.Swing, _prowler.Windup, _prowler.Angry, _prowler.Dazed, _prowler.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, Angry, _daze > 0, _state == State.Rush);
+            (_prowler.Swing, _prowler.Windup, _prowler.Angry, _prowler.Dazed, _prowler.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, Angry, _daze > 0 || _open > 0, _state == State.Rush);
             _prowler.Move = _attack switch { Attack.Leap => ProwlerMove.Leap, Attack.Charge => ProwlerMove.Charge, Attack.Volley => ProwlerMove.Spit, _ => ProwlerMove.Bite };
             _prowler.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length());
             return;

@@ -123,14 +123,23 @@ public partial class Villager : Node3D
         bool close = dist < (Trade == null ? 2.2f : 5f) && Visible;
         // Un promeneur salue un moment, puis reprend son chemin ; il ne s'arrête plus tant que le héros reste collé à lui.
         _patience = close ? _patience - dt : 6;
-        bool greeting = close && (Trade != null || _patience > 0);
+        // Le héros est dans la maison, lui devant la porte : il s'écarte, sans s'arrêter pour saluer.
+        bool barring = Trade == null && !Host && !Inside && Barring(new Vector2(hero.X, hero.Z));
+        bool greeting = close && !barring && (Trade != null || _patience > 0);
         float speed = 0;
-        if (Trade == null && !Host && !greeting) speed = Stroll(dt, night && !Waiting);
+        if (Trade == null && !Host && !greeting) speed = Stroll(dt, night && !Waiting, barring);
         if (Trade == Merchant.Smith) Hammer(dt, greeting, dist);
         if (greeting) Turn(MathF.Atan2(-to.X, -to.Z), dt); else if (Trade != null || Host) Turn(_yaw, dt);
         else if (Inside && _route.Count == 0) Turn(Rest(Home!.Room.Spot), dt);
         _body.Swing = _swing;
         _body.Animate(dt, speed, true, false);
+    }
+
+    private bool Barring(Vector2 hero)
+    {
+        Vector2 at = new(Position.X, Position.Z);
+        foreach (Building b in _plan.Buildings) if (b.Covers(hero, 0)) return at.DistanceTo(b.Door) < 2.6f;
+        return false;
     }
 
     /// <summary>Direction du regard, dans son repère.</summary>
@@ -153,7 +162,7 @@ public partial class Villager : Node3D
 
     // ----- Promenade -----
 
-    private float Stroll(float dt, bool night)
+    private float Stroll(float dt, bool night, bool barring)
     {
         if (_route.Count == 0)
         {
@@ -166,9 +175,9 @@ public partial class Villager : Node3D
             }
             if (night && _door == _home && AtDoor) { Cross(true); return 0; }
             if (!Visible) Show(true);
-            if ((_rest -= dt) > 0 && !night) return 0;
+            if ((_rest -= dt) > 0 && !night && !barring) return 0;
             _rest = 3 + GD.Randf() * 9;
-            int next = night ? _home : GD.Randf() < 0.3f ? -1 : (int)(GD.Randi() % (uint)_plan.Buildings.Count);
+            int next = night ? _home : barring || GD.Randf() < 0.3f ? -1 : (int)(GD.Randi() % (uint)_plan.Buildings.Count);
             Plan(next);
             return 0;
         }
@@ -229,6 +238,15 @@ public partial class Villager : Node3D
         for (int i = 0; i <= steps; i++) _route.Enqueue(VillagePlan.Dir(from + turn * i / steps) * ring);
         if (door >= 0) _route.Enqueue(_plan.Buildings[door].Door);
         _door = door;
+    }
+
+    /// <summary>Le pose devant une porte, arrêté pour un moment.</summary>
+    public void Stand(int door)
+    {
+        Vector2 at = _plan.Buildings[door].Door;
+        (Position, _door, Inside, _crossing, _rest) = (new Vector3(at.X, 0, at.Y), door, false, false, 60);
+        _route.Clear();
+        Show(true);
     }
 
     /// <summary>À l'arrivée du héros, la nuit : tout le monde est déjà rentré.</summary>

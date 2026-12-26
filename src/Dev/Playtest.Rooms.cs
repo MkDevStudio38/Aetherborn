@@ -80,7 +80,14 @@ public partial class Playtest
             await Physics(5); await Frames(5);
             await Press(Key.E);
             await Frames(30); await Physics(3);
-            Check(await WalkTo(site.ToWorld(r.Out(new Vector2(r.Door, r.Of.Depth / 2 + 2.6f))), 0.6f, 240) && !d.Entered, $"{name} : on ressort");
+            Villager idler = v.People.First(p => p.Trade == null);
+            idler.Stand(site.Plan.Buildings.ToList().IndexOf(d.Of));
+            await Frames(150);
+            Check(d.Entered && idler.GlobalPosition.DistanceTo(site.ToWorld(d.Of.Door)) > 1, $"{name} : un passant arrêté devant la porte s'écarte (à {idler.GlobalPosition.DistanceTo(site.ToWorld(d.Of.Door)):0.0} m)");
+            bool left = false;
+            for (int t = 0; t < 3 && !left; t++) left = await WalkTo(site.ToWorld(r.Out(new Vector2(r.Door, r.Of.Depth / 2 + 2.6f))), 0.6f, 240) && !d.Entered;          // un passant s'écarte
+            float crowd = v.People.Concat(v.Hosts).Min(p => p.GlobalPosition.DistanceTo(P.GlobalPosition));
+            Check(left, $"{name} : on ressort (porte {(d.Open ? "ouverte" : "close")}, voisin le plus proche à {crowd:0.0} m)");
             P.Teleport(site.ToWorld(new Vector2(0, 5), 0.3f), Vector3.Forward);
             await Physics(5);
             await Await(() => !d.Seen, 200);
