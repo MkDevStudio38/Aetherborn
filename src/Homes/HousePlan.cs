@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace Aetherborn.Building;
+namespace Aetherborn.Homes;
 
 /// <summary>
 /// Plan d'une maison et règles de construction : ce qui tient, ce qui se touche, ce qui gêne.
@@ -99,7 +99,7 @@ public sealed class HousePlan
         for (int far = 0; far <= span; far++)
         {
             if (ring.Any(c => Borne(c.X, c.Z, l))) return true;
-            ring = [.. ring.SelectMany(c => new[] { (X: c.X + 1, c.Z), (c.X - 1, c.Z), (c.X, c.Z + 1), (c.X, c.Z - 1) }).Where(c => (roof ? HasRoof(c.X, c.Z, l) : HasFloor(c.X, c.Z, l)) && seen.Add(c))];
+            ring = [.. ring.SelectMany(c => new (int X, int Z)[] { (c.X + 1, c.Z), (c.X - 1, c.Z), (c.X, c.Z + 1), (c.X, c.Z - 1) }).Where(c => (roof ? HasRoof(c.X, c.Z, l) : HasFloor(c.X, c.Z, l)) && seen.Add(c))];
         }
         return false;
     }
@@ -119,7 +119,7 @@ public sealed class HousePlan
         if (p.Def.Fit == Fit.Edge)
         {
             var (a, b) = Beside(p.X, p.Z, p.Side);
-            return HasFloor(a.X, a.Z, p.Level) || HasFloor(b.X, b.Z, p.Level) ? null : "Un mur se pose au bord d'un plancher.";
+            return HasFloor(a.X, a.Z, p.Level) || HasFloor(b.X, b.Z, p.Level) || EdgeAt(p.X, p.Z, p.Level - 1, p.Side)?.Def.Bears == true ? null : "Un mur se pose au bord d'un plancher.";
         }
         return Cells(p).All(c => HasFloor(c.X, c.Z, p.Level)) ? null : "Il faut un plancher sous tout le meuble.";
     }
@@ -158,9 +158,9 @@ public sealed class HousePlan
             return Loose(p);
         }
         if (Loose(p) is { } why) return why;
+        if (_furniture.Any(f => f.Level == l && Overlaps(f, p))) return "Un autre meuble occupe la place.";
         if (Cells(p).Any(c => _stairs.ContainsKey((c.X, c.Z, l)) || l > 0 && _stairs.ContainsKey((c.X, c.Z, l - 1)))) return "L'escalier a besoin de cette place.";
         if (_edges.Values.FirstOrDefault(e => e.Level == l && Clashes(e, p)) is { } edge) return edge.Def.Passage ? "Cela bloquerait le passage." : "Un mur gêne.";
-        if (_furniture.Any(f => f.Level == l && Overlaps(f, p))) return "Un autre meuble occupe la place.";
         return null;
     }
 
@@ -245,6 +245,8 @@ public sealed class HousePlan
                 foreach (var (dx, dz) in Steps) { spots.Add((x + dx, z + dz, l + 1, 0)); if (l > 0) spots.Add((x + dx, z + dz, l, 0)); }
             }
         }
+        // Autour d'un escalier, un mur monte sur celui du dessous.
+        if (def.Fit == Fit.Edge) foreach (Part e in _edges.Values) if (e.Def.Bears && e.Level < TopFloor) spots.Add((e.X, e.Z, e.Level + 1, e.Side));
         if (def.Id == Parts.Roof) foreach (Part r in _roofs.Values) foreach (var (dx, dz) in Steps) spots.Add((r.X + dx, r.Z + dz, r.Level, 0));
         foreach ((int x, int z, int l, int side) in spots)
         {

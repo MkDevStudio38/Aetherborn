@@ -104,6 +104,27 @@ public sealed class Inventory
         return false;
     }
 
+    /// <summary>Ajoute plusieurs objets : tous, ou aucun s'ils ne tiennent pas.</summary>
+    public bool AddAll(IReadOnlyCollection<(string Item, int Count)> items)
+    {
+        ItemStack?[] backup = [.. Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
+        if (items.Sum(i => Add(i.Item, i.Count)) == 0) return true;
+        backup.CopyTo(Slots, 0);
+        Changed?.Invoke();
+        return false;
+    }
+
+    /// <summary>Passe une pile dans un autre sac : là où elle trouve place, ou dans la case choisie. Ce qui ne tient pas reste ici.</summary>
+    public void Send(int from, Inventory to, int slot = -1)
+    {
+        if (to == this || Slots[from] is not { } s) return;
+        if (slot >= 0 && to.Slots[slot] == null) (to.Slots[slot], Slots[from]) = (s, null);
+        else if (slot >= 0 && to.Slots[slot] is { } there && there.Id != s.Id) (to.Slots[slot], Slots[from]) = (s, there);
+        else if ((s.Count = to.Add(s.Id, s.Count)) == 0) Slots[from] = null;
+        Changed?.Invoke();
+        to.Changed?.Invoke();
+    }
+
     public List<SavedStack> Save() => [.. Slots.Select((s, i) => (s, i)).Where(p => p.s != null).Select(p => new SavedStack(p.i, p.s!.Id, p.s.Count))];
 
     public void Load(IEnumerable<SavedStack> saved)

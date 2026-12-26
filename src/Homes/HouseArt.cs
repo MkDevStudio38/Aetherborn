@@ -4,14 +4,14 @@ using System.Linq;
 using Aetherborn.Villages;
 using Godot;
 
-namespace Aetherborn.Building;
+namespace Aetherborn.Homes;
 
 /// <summary>Modèles des pièces de maison, assemblés en un seul maillage. Matières et rendu sont ceux des villages.</summary>
 public static class HouseArt
 {
     private const float C = HousePlan.C, H = HousePlan.H;
     /// <summary>Lumière du jour qui reste sous un toit.</summary>
-    private const float Dim = 0.5f;
+    private const float Dim = 0.7f;
     private const float Pitch = 0.8f, Eave = 0.5f, Rim = 0.17f, Deep = 3.3f;
     public const float DoorFrom = 0.675f, DoorWide = 1.15f, DoorHigh = 2.15f;
 
@@ -62,7 +62,7 @@ public static class HouseArt
     /// <summary>Une pièce seule, dans le repère de sa case, de son arête ou de son centre : aperçu avant la pose et icône du menu.</summary>
     public static ArrayMesh Model(PartDef def, int finish, int turn = 0)
     {
-        if (def.Fit != Fit.Cell && def.Id != Parts.Door) turn = 0;
+        if (def.Id is not (Parts.Stairs or Parts.Door)) turn = 0;
         if (Models.TryGetValue((def.Id, finish, turn), out ArrayMesh? done)) return done;
         VillageKit k;
         if (def.Fit is Fit.Span or Fit.Spot) k = Outdoors([new Outdoor { Id = def.Id, From = V(-1.2f, 0, 0), To = V(1.2f, 0, 0) }]);

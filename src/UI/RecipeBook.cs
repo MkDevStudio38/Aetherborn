@@ -4,6 +4,7 @@ using System.Linq;
 using Aetherborn.Core;
 using Aetherborn.Crafts;
 using Aetherborn.Entities;
+using Aetherborn.Homes;
 using Aetherborn.Items;
 using Godot;
 
@@ -29,7 +30,8 @@ public partial class RecipeBook : Control
     private readonly Dictionary<Recipe, (Button Row, Label State)> _rows = [];
     private CheckButton _ready = null!;
     private Label _none = null!;
-    private VBoxContainer _page = null!;
+    private VBoxContainer _page = null!, _pieces = null!;
+    private Control _recipes = null!, _house = null!;
 
     public void Setup(Player player)
     {
@@ -41,10 +43,11 @@ public partial class RecipeBook : Control
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         var tabs = UiKit.Row(6);
-        for (int i = 0; i < Shelves.Length; i++)
+        // Le dernier onglet montre les pièces de la maison, qui se posent en mode construction.
+        for (int i = 0; i <= Shelves.Length; i++)
         {
             int at = i;
-            Button b = UiKit.Button(Shelves[i].Name, () => { _shelf = at; Refresh(); });
+            Button b = UiKit.Button(i < Shelves.Length ? Shelves[i].Name : "Maison", () => { _shelf = at; Refresh(); });
             b.ToggleMode = true;
             _tabs.Add(b);
             tabs.AddChild(b);
@@ -62,7 +65,8 @@ public partial class RecipeBook : Control
         _page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var right = new ScrollContainer { CustomMinimumSize = new Vector2(530, 450), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
 
-        var all = UiKit.Column(12).With(UiKit.Row().With(UiKit.Label("Recettes", 24, UiKit.Gold, true), gap, _ready), tabs, UiKit.Row(20).With(scroll.With(list), right.With(_page)));
+        var all = UiKit.Column(12).With(UiKit.Row().With(UiKit.Label("Recettes", 24, UiKit.Gold, true), gap, _ready), tabs, _recipes = UiKit.Row(20).With(scroll.With(list), right.With(_page)), _house = Pieces());
+        _house.Visible = false;
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center.With(new PanelContainer().With(all)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -76,7 +80,7 @@ public partial class RecipeBook : Control
     public void Open(Recipe r)
     {
         _shown = r;
-        if (!Shelves[_shelf].Holds(Catalog.Items[r.Result])) _shelf = 0;
+        if (_shelf >= Shelves.Length || !Shelves[_shelf].Holds(Catalog.Items[r.Result])) _shelf = 0;
         _ready.SetPressedNoSignal(false);
         Refresh();
     }
@@ -102,6 +106,9 @@ public partial class RecipeBook : Control
     {
         if (!Visible) return;
         for (int i = 0; i < _tabs.Count; i++) _tabs[i].SetPressedNoSignal(i == _shelf);
+        bool house = _shelf == Shelves.Length;
+        (_recipes.Visible, _house.Visible, _ready.Visible) = (!house, house, !house);
+        if (house) { Price(); return; }
         var seen = new List<Recipe>();
         foreach ((Recipe r, (Button row, Label state)) in _rows)
         {
@@ -115,6 +122,37 @@ public partial class RecipeBook : Control
         if (seen.Count > 0 && !seen.Contains(_shown)) _shown = seen[0];
         foreach ((Recipe r, (Button row, _)) in _rows) row.SetPressedNoSignal(r == _shown);
         Detail(_shown);
+    }
+
+    /// <summary>Onglet de la maison : toutes les pièces et ce qu'elles coûtent.</summary>
+    private Control Pieces()
+    {
+        _pieces = UiKit.Column(6);
+        _pieces.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(940, 420), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        return UiKit.Column(8).With(QuestView.Text($"Ces pièces se posent dehors : la touche {Controls.Label(Controls.Build)} ouvre la construction. Démonter une pièce rend tous ses matériaux.", 16, UiKit.Muted, 930), scroll.With(_pieces));
+    }
+
+    private void Price()
+    {
+        foreach (Node n in _pieces.GetChildren()) { _pieces.RemoveChild(n); n.QueueFree(); }
+        foreach (PartGroup g in Enum.GetValues<PartGroup>())
+        {
+            _pieces.AddChild(UiKit.Label(Parts.GroupName(g), 16, UiKit.Gold, false, true));
+            foreach (PartDef d in Parts.All.Where(d => d.Group == g))
+            {
+                var text = UiKit.Column(0).With(UiKit.Label(d.Name, 17, null, false, true), QuestView.Text(d.Info, 14, UiKit.Muted, 390));
+                var costs = UiKit.Column(0);
+                foreach (Homes.Finish f in d.Finishes)
+                {
+                    var line = UiKit.Row(12);
+                    if (d.Finishes.Length > 1) line.AddChild(UiKit.Label($"en {f.Name} :", 15, UiKit.Muted));
+                    foreach ((string item, int n) in f.Cost) line.AddChild(UiKit.Label($"{Catalog.Items[item].Name} {_player.Bag.CountOf(item)}/{n}", 15, _player.Bag.CountOf(item) >= n ? UiKit.Green.Lightened(0.15f) : null));
+                    costs.AddChild(line);
+                }
+                _pieces.AddChild(UiKit.Row(12).With(QuestView.Icon("piece:" + d.Id, 48), text, costs));
+            }
+        }
     }
 
     private void Detail(Recipe r)

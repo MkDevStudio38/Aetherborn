@@ -137,6 +137,22 @@ public static class UiKit
             await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             Icons[item.Id] = ImageTexture.CreateFromImage(view.GetTexture().GetImage());
         }
+        // Les pièces de maison, de trois quarts.
+        foreach (Homes.PartDef def in Homes.Parts.All)
+        {
+            ArrayMesh mesh = Homes.HouseArt.Model(def, 0);
+            Basis pose = new Basis(Vector3.Right, 0.45f) * new Basis(Vector3.Up, def.Fit is Homes.Fit.Edge or Homes.Fit.Span ? -0.45f : -0.7f);
+            Aabb whole = mesh.GetAabb();
+            // Une fondation s'enfonce loin dans le sol : on n'en montre que le haut.
+            if (def.Id == Homes.Parts.Foundation) whole = new Aabb(whole.Position with { Y = -0.7f }, whole.Size with { Y = 0.7f });
+            Aabb box = new Transform3D(pose, Vector3.Zero) * whole;
+            float scale = 0.9f / MathF.Max(box.Size.X, box.Size.Y);
+            model.Mesh = mesh;
+            model.Transform = new Transform3D(pose.Scaled(Vector3.One * scale), -box.GetCenter() * scale);
+            view.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+            await host.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            Icons["piece:" + def.Id] = ImageTexture.CreateFromImage(view.GetTexture().GetImage());
+        }
         view.QueueFree();
     }
 }
@@ -152,6 +168,8 @@ public partial class SlotView : PanelContainer
     public int Index { get; init; }
     public Inventory? Bag { get; init; }
     public Action<int>? Used { get; init; }
+    /// <summary>Remplace l'aide du clic droit dans l'infobulle.</summary>
+    public string UseHint { get; init; } = "";
 
     public SlotView() { }
     public SlotView(int size, string key = "")
@@ -181,7 +199,7 @@ public partial class SlotView : PanelContainer
     {
         _icon.Texture = stack == null ? null : UiKit.Icon(stack.Id);
         _count.Text = stack is { Count: > 1 } ? stack.Count.ToString() : "";
-        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Stats is { Length: > 0 } s ? "\n" + s : "")}{(stack.Def.Consumable ? "\nClic droit pour consommer" : stack.Def.Slot != EquipSlot.None ? "\nClic droit pour porter" : "")}";
+        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Stats is { Length: > 0 } s ? "\n" + s : "")}{(UseHint != "" ? "\n" + UseHint : stack.Def.Consumable ? "\nClic droit pour consommer" : stack.Def.Slot != EquipSlot.None ? "\nClic droit pour porter" : "")}";
         if (selected != _selected) { _selected = selected; Restyle(); }
     }
 
@@ -190,9 +208,13 @@ public partial class SlotView : PanelContainer
         if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) { Used?.Invoke(Index); AcceptEvent(); }
     }
 
+    /// <summary>Sac d'où vient l'objet que l'on fait glisser.</summary>
+    private static Inventory? _source;
+
     public override Variant _GetDragData(Vector2 at)
     {
         if (Bag?.Slots[Index] is not { } s) return default;
+        _source = Bag;
         var preview = new Control();
         preview.AddChild(new TextureRect { Texture = UiKit.Icon(s.Id), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Size = new Vector2(52, 52), Position = new Vector2(-26, -26) });
         SetDragPreview(preview);
@@ -200,5 +222,8 @@ public partial class SlotView : PanelContainer
     }
 
     public override bool _CanDropData(Vector2 at, Variant data) => Bag != null && data.VariantType == Variant.Type.Int;
-    public override void _DropData(Vector2 at, Variant data) => Bag!.Move((int)data, Index);
+    public override void _DropData(Vector2 at, Variant data)
+    {
+        if (_source == Bag || _source == null) Bag!.Move((int)data, Index); else _source.Send((int)data, Bag!, Index);
+    }
 }
