@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Aetherborn.Art;
+using Aetherborn.Crafts;
 using Aetherborn.Magic;
 using Godot;
 
@@ -13,13 +14,16 @@ public sealed record ItemDef(string Id, string Name, string Info)
 {
     public int MaxStack { get; init; } = 50;
     public ToolKind Tool { get; init; }
-    /// <summary>Niveau de l'outil : 1 = pierre, 2 = fer.</summary>
+    /// <summary>Niveau de l'outil : 1 = pierre, 2 = fer, 3 = acier.</summary>
     public int Tier { get; init; }
     public float Damage { get; init; } = 3;
     public float Food { get; init; }
     public float Heal { get; init; }
     public float Ether { get; init; }
-    public bool Consumable => Food > 0 || Heal > 0 || Ether > 0;
+    /// <summary>Renfort passager, et sa durée en minutes.</summary>
+    public Boon Boon { get; init; }
+    public float Minutes { get; init; }
+    public bool Consumable => Food > 0 || Heal > 0 || Ether > 0 || Boon != Boon.None;
 
     // Équipement porté, et armes élémentaires.
     public EquipSlot Slot { get; init; }
@@ -47,12 +51,22 @@ public sealed record ItemDef(string Id, string Name, string Info)
             if (Heal > 0) l.Add($"Rend {Heal:0} vie");
             if (Food > 0) l.Add($"Calme la faim de {Food:0}");
             if (Ether > 0) l.Add($"Rend {Ether:0} éther");
-            return string.Join(", ", l);
+            if (Boon != Boon.None) l.Add($"{Boons.Effect(Boon)} pendant {Minutes:0} min");
+            string all = string.Join(", ", l);
+            return all == "" ? "" : char.ToUpper(all[0]) + all[1..];
         }
     }
 }
 
-public sealed record Recipe(string Result, int Count, params (string Item, int Count)[] Cost);
+public sealed record Recipe(string Result, int Count, params (string Item, int Count)[] Cost)
+{
+    /// <summary>Métier que cette fabrication exerce, niveau demandé et expérience gagnée.</summary>
+    public Job Job { get; init; }
+    public int Level { get; init; }
+    public int Xp { get; init; }
+    /// <summary>Poste de travail nécessaire ; aucun pour ce qui se fabrique depuis le sac.</summary>
+    public Bench Bench { get; init; }
+}
 
 /// <summary>Catalogue des objets et des recettes. Ajouter un objet = une ligne ici, plus son modèle dans ItemMeshes.</summary>
 public static class Catalog
@@ -61,8 +75,8 @@ public static class Catalog
 
     static Catalog()
     {
-        foreach (ItemDef d in new ItemDef[]
-        {
+        foreach (ItemDef d in (ItemDef[])
+        [
             new("bois", "Bois", "La base de tout outil."),
             new("pierre", "Pierre", "Solide et facile à tailler."),
             new("fibre", "Fibres", "Pour nouer et assembler."),
@@ -100,7 +114,8 @@ public static class Catalog
             new("bottes_vent", "Bottes du vent", "Elles effleurent le sol.") { MaxStack = 1, Slot = EquipSlot.Feet, Armor = 5, MoreSpeed = 12 },
             Amulet(Element.Fire, "Une braise y dort."), Amulet(Element.Water, "Froide, même au soleil."),
             Amulet(Element.Earth, "Pèse plus lourd qu'elle n'en a l'air."), Amulet(Element.Air, "Elle bourdonne avant l'orage."),
-        }) Items[d.Id] = d;
+            .. Works.Items,
+        ]) Items[d.Id] = d;
     }
 
     private static ItemDef Amulet(Element e, string info) =>
@@ -108,20 +123,21 @@ public static class Catalog
 
     public static readonly Recipe[] Recipes =
     [
-        new("hache", 1, ("bois", 3), ("pierre", 2), ("fibre", 2)),
-        new("pioche", 1, ("bois", 3), ("pierre", 3), ("fibre", 2)),
-        new("epee", 1, ("bois", 2), ("pierre", 4), ("fibre", 1)),
+        new("hache", 1, ("bois", 3), ("pierre", 2), ("fibre", 2)) { Job = Job.Smith, Xp = 5 },
+        new("pioche", 1, ("bois", 3), ("pierre", 3), ("fibre", 2)) { Job = Job.Smith, Xp = 5 },
+        new("epee", 1, ("bois", 2), ("pierre", 4), ("fibre", 1)) { Job = Job.Smith, Xp = 5 },
         new("torche", 1, ("bois", 2), ("fibre", 2)),
-        new("boussole", 1, ("fer", 1), ("bois", 2), ("fibre", 2)),
-        new("salade", 1, ("baies", 2), ("champignon", 2)),
-        new("bandage", 1, ("tissu", 1), ("fibre", 2)),
-        new("hache_fer", 1, ("bois", 3), ("fer", 3), ("charbon", 2)),
-        new("pioche_fer", 1, ("bois", 3), ("fer", 4), ("charbon", 2)),
-        new("epee_fer", 1, ("bois", 2), ("fer", 5), ("charbon", 3)),
-        new("casque_fer", 1, ("fer", 4), ("charbon", 2), ("tissu", 1)),
-        new("plastron_fer", 1, ("fer", 8), ("charbon", 4), ("tissu", 3)),
-        new("bottes_fer", 1, ("fer", 3), ("charbon", 1), ("tissu", 2)),
-        new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)),
-        new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)),
+        new("boussole", 1, ("fer", 1), ("bois", 2), ("fibre", 2)) { Job = Job.Smith, Xp = 10 },
+        new("salade", 1, ("baies", 2), ("champignon", 2)) { Job = Job.Cook, Xp = 8 },
+        new("bandage", 1, ("tissu", 1), ("fibre", 2)) { Job = Job.Alchemist, Xp = 8 },
+        new("hache_fer", 1, ("bois", 3), ("fer", 3), ("charbon", 2)) { Job = Job.Smith, Xp = 22 },
+        new("pioche_fer", 1, ("bois", 3), ("fer", 4), ("charbon", 2)) { Job = Job.Smith, Xp = 26 },
+        new("epee_fer", 1, ("bois", 2), ("fer", 5), ("charbon", 3)) { Job = Job.Smith, Xp = 28 },
+        new("casque_fer", 1, ("fer", 4), ("charbon", 2), ("tissu", 1)) { Job = Job.Smith, Xp = 25 },
+        new("plastron_fer", 1, ("fer", 8), ("charbon", 4), ("tissu", 3)) { Job = Job.Smith, Xp = 45 },
+        new("bottes_fer", 1, ("fer", 3), ("charbon", 1), ("tissu", 2)) { Job = Job.Smith, Xp = 20 },
+        new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)) { Job = Job.Alchemist, Xp = 20 },
+        new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)) { Job = Job.Alchemist, Xp = 12 },
+        .. Works.Recipes,
     ];
 }

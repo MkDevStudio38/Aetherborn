@@ -21,7 +21,7 @@ public partial class Hud : Control
     private readonly SlotView[] _slots = new SlotView[Inventory.HotbarSize];
     private ProgressBar _health = null!, _hunger = null!, _stamina = null!, _ether = null!, _foe = null!;
     private Control _etherBox = null!, _foeBox = null!;
-    private Label _foeName = null!, _points = null!;
+    private Label _foeName = null!, _points = null!, _boons = null!;
     private SpellView _spell = null!;
     private DungeonKeeper _keeper = null!;
     private VillageKeeper _villages = null!;
@@ -103,7 +103,7 @@ public partial class Hud : Control
         var left = UiKit.Column(2);
         left.MouseFilter = MouseFilterEnum.Ignore;
         left.Position = new Vector2(22, 16);
-        left.With(_place = UiKit.Overlay("", 16, UiKit.Muted), UiKit.Overlay("Objectif", 14, UiKit.Gold), _objective = UiKit.Overlay("", 19), _points = UiKit.Overlay("", 16, UiKit.Gold), _stats = UiKit.Overlay("", 14, UiKit.Muted));
+        left.With(_place = UiKit.Overlay("", 16, UiKit.Muted), UiKit.Overlay("Objectif", 14, UiKit.Gold), _objective = UiKit.Overlay("", 19), _points = UiKit.Overlay("", 16, UiKit.Gold), _boons = UiKit.Overlay("", 16, UiKit.Green.Lightened(0.35f)), _stats = UiKit.Overlay("", 14, UiKit.Muted));
         _stats.Visible = false;
         AddChild(left);
         _toasts = UiKit.Column(4);
@@ -220,6 +220,9 @@ public partial class Hud : Control
         int points = _player.Skills.Points;
         _points.Visible = points > 0;
         if (points > 0) _points.Text = $"{points} point{(points > 1 ? "s" : "")} de compétence à dépenser [{Controls.Label(Controls.Skills)}]";
+        string boons = string.Join("\n", _player.Boons.Active.Select(b => $"{Crafts.Boons.Name(b.Boon)}  {(int)b.Left / 60}:{(int)b.Left % 60:00}"));
+        _boons.Visible = boons != "";
+        if (_boons.Text != boons) _boons.Text = boons;
         Monster? boss = _keeper.Inside?.Guardian;
         if (boss != null && (!IsInstanceValid(boss) || boss.Dead || !boss.Angry)) boss = null;
         _foeBox.Visible = boss != null;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aetherborn.Core;
+using Aetherborn.Crafts;
 using Aetherborn.Dungeons;
 using Aetherborn.Items;
 using Aetherborn.Magic;
@@ -28,12 +29,12 @@ public partial class Player
 
     // ----- Caractéristiques -----
 
-    public float MaxHealth => 100 + 15 * Skills.Rank("vigueur") + Worn.Sum(d => d.MoreHealth);
+    public float MaxHealth => 100 + 15 * Skills.Rank("vigueur") + Worn.Sum(d => d.MoreHealth) + Boons.If(Boon.Vigour, 30);
     public float MaxEther => 100 + 20 * Skills.Rank("reserve") + Worn.Sum(d => d.MoreEther);
-    public float Armor => MathF.Min(60, Worn.Sum(d => d.Armor));
-    private float Pace => 1 + Worn.Sum(d => d.MoreSpeed) / 100;
+    public float Armor => MathF.Min(60, Worn.Sum(d => d.Armor) + Boons.If(Boon.Stone, 15));
+    private float Pace => 1 + Worn.Sum(d => d.MoreSpeed) / 100 + Boons.If(Boon.Wind, 0.2f);
     private float Effort => 1 - 0.2f * Skills.Rank("souffle");
-    private float MeleePower => 1 + 0.12f * Skills.Rank("lame");
+    private float MeleePower => (1 + 0.12f * Skills.Rank("lame")) * (1 + Boons.If(Boon.Force, 0.25f));
 
     public float SpellPower(Element e)
     {
@@ -113,7 +114,7 @@ public partial class Player
     {
         _sinceCast += dt;
         // L'éther revient vite hors des combats, lentement entre deux sorts.
-        if (!Dead) Ether = MathF.Min(MaxEther, Ether + dt * (_sinceCast > 3 ? 7.5f : 3f) * (1 + 0.4f * Skills.Rank("source")));
+        if (!Dead) Ether = MathF.Min(MaxEther, Ether + dt * (_sinceCast > 3 ? 7.5f : 3f) * (1 + 0.4f * Skills.Rank("source")) * (1 + Boons.If(Boon.Spring, 1)));
         if (Dead) { _casting = -1; _castAsked = false; return; }
         if (_casting < 0)
         {

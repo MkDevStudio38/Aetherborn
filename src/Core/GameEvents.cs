@@ -16,9 +16,11 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « metier ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
+    /// <summary>Un métier gagne un niveau : son identifiant (« bucheron », « forgeron »…) et le niveau atteint.</summary>
+    public event Action<string, int>? JobRaised;
 
     public void OnItemGained(string id, int count) => ItemGained?.Invoke(id, count);
     public void OnItemCrafted(string id) => ItemCrafted?.Invoke(id);
@@ -26,6 +28,7 @@ public sealed class GameEvents
     public void OnCaveEntered() => CaveEntered?.Invoke();
     public void OnFeat(string kind) => Feat?.Invoke(kind);
     public void OnMessage(string text) => Message?.Invoke(text);
+    public void OnJobRaised(string job, int level) => JobRaised?.Invoke(job, level);
     public void OnBiomeEntered(Biome b) => BiomeEntered?.Invoke(b);
 }
 
@@ -55,6 +58,7 @@ public sealed class Objectives
         new("Éveille les runes et terrasse le gardien du donjon", "kill", "gardien", 1),
         new("Dépense un point de compétence", "feat", "competence", 1),
         new("Apprends les quatre sorts élémentaires", "feat", "autel", 4),
+        new("Forge un lingot d'acier dans un village (forgeron niveau 2)", "craft", "acier", 1),
     ];
 
     private readonly GameEvents _events;

@@ -358,6 +358,14 @@ public static class VillageArt
         for (int i = 0; i < goods.Length; i++) yield return (goods[i], V(-1.05f + i * 0.52f, 0.95f, 0.42f), goods[i] == "torche" ? V(0, 0, -1.45f) : V(0, i * 0.8f, 0), goods[i] switch { "cristal" => 0.26f, "baies" or "champignon" => 0.3f, "fiole_ether" => 0.34f, _ => 0.44f });
     }
 
+    /// <summary>Postes de travail, dans le repère du village.</summary>
+    public static IEnumerable<(Crafts.Bench Bench, string Prompt, Vector3 At)> Benches(VillagePlan plan)
+    {
+        yield return (Crafts.Bench.Forge, "travailler à la forge", At(plan.Forge.At, plan.Forge.Yaw) * V(-plan.Forge.Width / 2 + 1.3f, 0.2f, 0.5f));
+        yield return (Crafts.Bench.Kitchen, "cuisiner à la marmite", At(plan.Cauldron.At, plan.Cauldron.Yaw) * V(0, 0.2f, 0));
+        yield return (Crafts.Bench.Alembic, "distiller à l'alambic", At(plan.Alembic.At, plan.Alembic.Yaw) * V(0, 0.2f, 0));
+    }
+
     // ----- Mobilier -----
 
     private static void Put(VillageKit k, VillageKit small, Thing t, Style s)
@@ -433,6 +441,31 @@ public static class VillageArt
                 foreach (float x in new[] { -0.8f, 0.8f }) k.Post(V(x, -0.4f, 0), V(x, 1.95f, 0), 0.14f, 0.14f, s.Timber, 0.8f);
                 k.Use(Fabric.Planks).Place = k.Place * new Transform3D(new Basis(Vector3.Forward, MathF.PI / 2), V(0, 1.45f, 0.1f));
                 k.Box(V(-0.3f, -1.05f, 0), V(0.62f, 2.1f, 0.07f), new Color("8f6c46"), 1, true, true);
+                break;
+            case ThingKind.Cauldron:
+                // Un cercle de pierres, des braises, une marmite pendue à trois perches.
+                for (int i = 0; i < 9; i++) { float a = i * MathF.Tau / 9; k.Use(Fabric.Stone).Ball(V(MathF.Cos(a) * 0.56f, 0.06f, MathF.Sin(a) * 0.56f), V(0.17f, 0.13f, 0.15f), s.Stone.Darkened(i % 3 * 0.06f), 4, 7); }
+                for (int i = 0; i < 8; i++) { float a = i * 2.4f, r = 0.11f * MathF.Sqrt(i); k.Use(Fabric.Stone, i % 2 == 0 ? 2.2f : 0.8f).Ball(V(MathF.Cos(a) * r, 0.07f, MathF.Sin(a) * r), V(0.12f, 0.08f, 0.11f), new Color("6a2a14"), 3, 6); }
+                k.Use(Fabric.Beam);
+                for (int i = 0; i < 3; i++) { float a = 0.5f + i * MathF.Tau / 3; k.Post(V(MathF.Cos(a) * 0.85f, -0.1f, MathF.Sin(a) * 0.85f), V(-MathF.Cos(a) * 0.05f, 1.75f, -MathF.Sin(a) * 0.05f), 0.08f, 0.08f, s.Timber.Lightened(0.08f), 0.8f); }
+                k.Use(Fabric.Iron).Round(V(0, 1.1f, 0), V(0, 1.62f, 0), 0.014f, 0.014f, 5, iron, false)
+                 .Round(V(0, 0.3f, 0), V(0, 0.42f, 0), 0.2f, 0.36f, 16, iron, false, 0.7f).Round(V(0, 0.42f, 0), V(0, 0.66f, 0), 0.36f, 0.36f, 16, iron, false).Round(V(0, 0.66f, 0), V(0, 0.76f, 0), 0.36f, 0.31f, 16, iron, false).Round(V(0, 0.76f, 0), V(0, 0.8f, 0), 0.35f, 0.35f, 16, iron.Lightened(0.08f), false)
+                 .Use(Fabric.Plaster).Round(V(0, 0.7f, 0), V(0, 0.77f, 0), 0.33f, 0.33f, 16, new Color("8a4a22"));
+                for (int i = 0; i < 6; i++) { float a = i * 2.4f, r = 0.1f * MathF.Sqrt(i); small.Use(Fabric.Plaster).Ball(V(MathF.Cos(a) * r, 0.775f, MathF.Sin(a) * r), V(0.06f, 0.03f, 0.05f), new Color(i % 2 == 0 ? "d98a35" : "7a9a4a"), 3, 6); }
+                foreach (float x in new[] { -1f, 1f }) k.Use(Fabric.Iron).Post(V(x * 0.35f, 0.74f, 0), V(0, 1.1f, 0), 0.018f, 0.018f, iron);
+                break;
+            case ThingKind.Alembic:
+                // Une table, un alambic de cuivre et son serpentin, quelques flacons.
+                Color copper = new("c07a48");
+                k.Use(Fabric.Beam).Box(V(0, 0.8f, 0), V(1.7f, 0.08f, 0.75f), pale, 1, true, true);
+                foreach (float x in new[] { -0.75f, 0.75f }) foreach (float z in new[] { -0.28f, 0.28f }) k.Box(V(x, 0, z), V(0.1f, 0.8f, 0.1f), wood, 0.7f);
+                k.Use(Fabric.Stone).Round(V(-0.4f, 0.88f, 0), V(-0.4f, 1.0f, 0), 0.24f, 0.24f, 14, s.Stone).Use(Fabric.Stone, 2.0f).Round(V(-0.4f, 0.98f, 0), V(-0.4f, 1.02f, 0), 0.19f, 0.19f, 12, new Color("7a2a12"));
+                k.Use(Fabric.Iron).Ball(V(-0.4f, 1.2f, 0), V(0.24f, 0.22f, 0.24f), copper, 8, 14).Round(V(-0.4f, 1.38f, 0), V(-0.4f, 1.52f, 0), 0.1f, 0.08f, 12, copper, false).Ball(V(-0.4f, 1.58f, 0), V(0.14f, 0.12f, 0.14f), copper.Lightened(0.06f), 6, 12)
+                 .Post(V(-0.32f, 1.62f, 0), V(0.22f, 1.46f, 0), 0.05f, 0.05f, copper).Post(V(0.22f, 1.47f, 0), V(0.32f, 1.2f, 0), 0.045f, 0.045f, copper);
+                k.Use(Fabric.Planks).Round(V(0.32f, 0.88f, 0), V(0.32f, 1.22f, 0), 0.17f, 0.2f, 12, wood, true, 0.8f);
+                small.Use(Fabric.Iron).Round(V(0.32f, 1.0f, 0), V(0.32f, 1.04f, 0), 0.192f, 0.196f, 12, iron, false);
+                foreach ((float x, float z, string c) in new[] { (0.66f, 0.16f, "b8432f"), (0.62f, -0.14f, "5a7fd8"), (0.02f, 0.24f, "5d9a4a"), (0.76f, 0.0f, "d8b23c") })
+                    small.Use(Fabric.Plaster, 0.25f).Ball(V(x, 0.95f, z), V(0.07f, 0.075f, 0.07f), new Color(c), 5, 9).Round(V(x, 1.0f, z), V(x, 1.09f, z), 0.025f, 0.025f, 7, new Color("dfe6e4"));
                 break;
             case ThingKind.Cart:
                 small.Use(Fabric.Planks).Box(V(0, 0.62f, 0), V(1.15f, 0.08f, 1.9f), wood, 1, true, true);
@@ -525,7 +558,7 @@ public static class VillageArt
             {
                 ThingKind.Well => (V(0, 1.0f, 0), 1.05f), ThingKind.Stall or ThingKind.HerbStall => (V(3.0f, 1.0f, 0.8f), 0), ThingKind.Lantern => (V(0, 2.4f, 0), 0.12f),
                 ThingKind.Barrel => (V(0, 0.84f, 0), 0.34f), ThingKind.Crate => (V(0.75f, 0.7f, 0.75f), 0), ThingKind.Hay => (V(1.1f, 1.05f, 1.0f), 0), ThingKind.WoodPile => (V(1.7f, 0.9f, 0.7f), 0),
-                ThingKind.Bench => (V(1.7f, 0.5f, 0.4f), 0), ThingKind.Fence => (V(2.3f, 1.05f, 0.18f), 0), ThingKind.Sign => (V(1.9f, 1.9f, 0.2f), 0), _ => (V(1.6f, 1.1f, 2.0f), 0),
+                ThingKind.Bench => (V(1.7f, 0.5f, 0.4f), 0), ThingKind.Fence => (V(2.3f, 1.05f, 0.18f), 0), ThingKind.Sign => (V(1.9f, 1.9f, 0.2f), 0), ThingKind.Cauldron => (V(0, 1.1f, 0), 0.6f), ThingKind.Alembic => (V(1.7f, 1.3f, 0.75f), 0), _ => (V(1.6f, 1.1f, 2.0f), 0),
             };
             Add(At(t.At, t.Yaw), V(0, size.Y / 2, t.Kind is ThingKind.Stall or ThingKind.HerbStall ? 0.45f : 0), round > 0 ? new CylinderShape3D { Radius = round, Height = size.Y } : new BoxShape3D { Size = size });
         }

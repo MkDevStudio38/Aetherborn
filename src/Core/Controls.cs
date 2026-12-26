@@ -9,7 +9,7 @@ public static class Controls
 {
     public const string Forward = "avancer", Back = "reculer", Left = "gauche", Right = "droite", Jump = "sauter", Sprint = "courir",
         Attack = "frapper", Use = "utiliser", Interact = "ramasser", Bag = "inventaire", Torch = "torche", Pause = "pause", Stats = "mesures",
-        Cast = "sort", NextSpell = "sort_suivant", Skills = "competences";
+        Cast = "sort", NextSpell = "sort_suivant", Skills = "competences", Jobs = "metiers";
 
     public static void Register()
     {
@@ -17,7 +17,7 @@ public static class Controls
         Key(Left, Godot.Key.A, Godot.Key.Left); Key(Right, Godot.Key.D, Godot.Key.Right);
         Key(Jump, Godot.Key.Space); Key(Sprint, Godot.Key.Shift); Key(Interact, Godot.Key.E);
         Key(Bag, Godot.Key.Tab, Godot.Key.I); Key(Torch, Godot.Key.F); Key(Pause, Godot.Key.Escape); Key(Stats, Godot.Key.F3);
-        Key(Cast, Godot.Key.Q); Key(NextSpell, Godot.Key.R); Key(Skills, Godot.Key.C, Godot.Key.K);
+        Key(Cast, Godot.Key.Q); Key(NextSpell, Godot.Key.R); Key(Skills, Godot.Key.C); Key(Jobs, Godot.Key.K);
         Mouse(Attack, MouseButton.Left); Mouse(Use, MouseButton.Right);
         for (int i = 0; i < 8; i++) Key(Slot(i), Godot.Key.Key1 + i);
     }

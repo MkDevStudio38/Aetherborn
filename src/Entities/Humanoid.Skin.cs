@@ -93,7 +93,7 @@ public partial class Humanoid
         if (!_layers.TryGetValue(layer, out MeshInstance3D? piece)) return;
         piece.Visible = item != null;
         if (item == null) return;
-        piece.MaterialOverride = SkinOf("heros", item.EndsWith("_ancien") ? new Color("d9b36a") : item.EndsWith("_vent") ? new Color("8fa6d0") : new Color("e6e8ea"));
+        piece.MaterialOverride = SkinOf("heros", item.EndsWith("_ancien") ? new Color("d9b36a") : item.EndsWith("_vent") ? new Color("8fa6d0") : item.EndsWith("_acier") ? new Color("a9bcd2") : new Color("e6e8ea"));
     }
 
     private void PoseSkin()

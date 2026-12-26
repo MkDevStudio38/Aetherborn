@@ -42,6 +42,10 @@ public sealed class SaveData
     public Dictionary<string, string> Worn { get; set; } = [];
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
     public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
+
+    /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>
+    public Dictionary<string, int> Jobs { get; set; } = [];
+    public Dictionary<string, float> Boons { get; set; } = [];
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>
