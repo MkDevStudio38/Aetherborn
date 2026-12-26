@@ -59,7 +59,7 @@ public partial class Playtest : Node
             _skipDrawing = _shots != null && !OS.GetCmdlineUserArgs().Contains("--mesure") && !OS.GetCmdlineUserArgs().Contains("--menus");
             RenderingServer.RenderLoopEnabled = !_skipDrawing;
             int seed = int.Parse(Arg("graine") ?? "20260");
-            Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--mesure");
+            Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);

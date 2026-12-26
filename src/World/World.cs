@@ -107,6 +107,8 @@ public partial class World : Node3D
         (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
         _detail = s.Quality;
         PropMeshes.Detailed = s.Quality > 0;
+        _nearMat.SetShaderParameter("fine", s.Quality > 0);
+        _farMat.SetShaderParameter("fine", s.Quality > 0);
         if (grass != _grass)
         {
             _grass = grass;

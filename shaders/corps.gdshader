@@ -19,7 +19,7 @@ void fragment() {
 	vec4 t = texture(sheet, UV);
 	if (t.a < 0.4) discard;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
-	ALBEDO = t.rgb * tint;
+	ALBEDO = t.rgb * tint * COLOR.rgb;       // COLOR : creux assombris du squelette, blanc ailleurs
 	EMISSION = ALBEDO * ambient;
 	if (shine > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

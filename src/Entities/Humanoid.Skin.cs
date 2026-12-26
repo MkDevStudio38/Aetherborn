@@ -18,11 +18,12 @@ public partial class Humanoid
     private readonly Dictionary<string, MeshInstance3D> _layers = [];
 
     /// <param name="metal">Teinte d'une pièce d'armure, qui brille ; rien pour la peau et les habits.</param>
-    private static ShaderMaterial SkinOf(string name, Color? metal = null)
+    private static ShaderMaterial SkinOf(string name, Color? metal = null, Color? tint = null)
     {
-        string key = name + metal;
+        string key = name + metal + tint;
         if (Skins.TryGetValue(key, out ShaderMaterial? m)) return m;
         m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/corps.gdshader") };
+        if (tint is { } own) m.SetShaderParameter("tint", own);
         m.SetShaderParameter("sheet", GD.Load<Texture2D>($"res://assets/corps/{name}.png"));
         if (metal is { } c)
         {

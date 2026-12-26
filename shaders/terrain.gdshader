@@ -8,6 +8,7 @@ render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disable
 #include "res://shaders/wind.gdshaderinc"
 
 uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
+uniform bool fine = true;                    // qualité légère : ni relief, ni relecture en grand
 uniform bool distant = false;               // maillage grossier du lointain
 uniform sampler2D loaded_mask : filter_nearest, repeat_disable;
 uniform float mask_half_columns = 96.0;
@@ -51,7 +52,7 @@ void fragment() {
 	}
 	float la = first == 3 && snow > 0.5 ? 4.0 : float(first), lb = second == 3 && snow > 0.5 ? 4.0 : float(second);
 	vec4 tex = textureGrad(ground, vec3(uv, la), dx, dy);
-	if (b > 0.06) {
+	if (b > (fine ? 0.06 : 0.2)) {
 		vec4 other = textureGrad(ground, vec3(uv, lb), dx, dy);
 		// La matière la plus haute l'emporte : la terre se glisse entre les pierres, l'herbe s'arrête en touffes.
 		float k = smoothstep(-0.14, 0.14, (b + other.a * 0.45) - (a + tex.a * 0.45));
@@ -61,13 +62,15 @@ void fragment() {
 	// De loin, la même photo relue en plus grand casse la répétition du carreau.
 	float dist = length(VERTEX);
 	vec3 shade = 1.0 + (tex.rgb - 0.5) * 2.0;
-	float broad = textureGrad(ground, vec3(uv.yx * 0.13 + 0.37, la), dx.yx * 0.13, dy.yx * 0.13).g;
-	shade *= 1.0 + (broad - 0.5) * mix(0.35, 0.9, smoothstep(8.0, 60.0, dist));
+	if (fine) {
+		float broad = textureGrad(ground, vec3(uv.yx * 0.13 + 0.37, la), dx.yx * 0.13, dy.yx * 0.13).g;
+		shade *= 1.0 + (broad - 0.5) * mix(0.35, 0.9, smoothstep(8.0, 60.0, dist));
+	}
 	// L'herbe couchée par le vent brille un peu : on voit passer les rafales.
 	shade += grassy * (air.x - 0.35) * 0.12;
 	vec3 albedo = COLOR.rgb * max(shade, vec3(0.03));
 	// Relief : la hauteur de la photo incline la lumière, sans texture supplémentaire.
-	float bump = (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
+	float bump = !fine ? 0.0 : (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
 	if (bump > 0.0) {
 		vec3 vx = dFdx(VERTEX), vy = dFdy(VERTEX), r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx);
 		float det = dot(vx, r1);

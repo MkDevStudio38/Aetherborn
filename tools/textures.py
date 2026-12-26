@@ -347,7 +347,7 @@ def ground():
         (neutral(soil, contrast=1.15, flatten=0.7, chroma=0.8), norm(soil.mean(-1) - lowpass(soil.mean(-1), 8))),
         (neutral(stone, contrast=1.3, flatten=0.6, chroma=0.7), photo("rock_05_2k_jpg/rock_05_disp_2k.jpg", n, True)),
         (neutral(sand), ripples),
-        (neutral(snow, contrast=0.8, flatten=0.6), photo("Snow003_2K-JPG/Snow003_2K_Displacement.jpg", n, True)),
+        (neutral(snow, contrast=0.45, flatten=0.6), photo("Snow003_2K-JPG/Snow003_2K_Displacement.jpg", n, True)),
     ]
     # Hauteur adoucie : c'est elle qui incline la lumière, un détail trop fin scintillerait.
     return np.concatenate([np.dstack([rgb, norm(lowpass(h, c))]) for (rgb, h), c in zip(layers, (120, 150, 150, 60, 60))], 0)

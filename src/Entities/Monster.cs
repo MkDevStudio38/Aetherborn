@@ -113,7 +113,7 @@ public partial class Monster : CharacterBody3D
                 _body = new Humanoid(new Look(new Color("6f9c45").Lerp(new Color("8aa850"), GD.Randf()), tunic, tunic.Darkened(0.25f), new Color("5a4a34"), new Color("333333")) { Goblin = true }) { Scale = Vector3.One * (0.98f + GD.Randf() * 0.1f) };
                 break;
             case MonsterKind.Skeleton:
-                Color bone = new Color("d9cfb4").Lerp(new Color("b8ad94"), GD.Randf());
+                Color bone = GD.Randf() < 0.5f ? new Color("fff6e4") : new Color("d8ccb4");
                 _body = new Humanoid(new Look(bone, new Color("4a3f3a"), bone, bone, bone) { Breed = Breed.Skeleton, Glow = _element.Tint() }) { Scale = Vector3.One * 0.95f };
                 break;
             case MonsterKind.Guardian:

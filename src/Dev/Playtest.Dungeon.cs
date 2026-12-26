@@ -311,6 +311,12 @@ public partial class Playtest
             await Frames(5);
             cam.LookAtFromPosition(mid + new Vector3(0.6f, 1.9f, 4.4f), mid + new Vector3(0.6f, 1.35f, -1));
             await Shot("g_" + e.Id() + "_monstres");
+            if (e == Elements.All[0])
+                foreach ((string name, float x, float y, float far) in new[] { ("squelette", -2f, 1.2f, 0.95f), ("gardien", 0f, 1.7f, 3.6f) })
+                {
+                    cam.LookAtFromPosition(mid + new Vector3(x + 0.45f, y + 0.25f, -1.2f + far), mid + new Vector3(x, y, -1.2f));
+                    await Shot("g_portrait_" + name);
+                }
             foreach (Monster m in Monster.Alive(GetTree())) m.QueueFree();
             await Frames(2);
             // Le sort, vu de côté.

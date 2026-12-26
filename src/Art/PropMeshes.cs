@@ -56,12 +56,12 @@ public static class PropMeshes
                 k.Taper(V(0, -0.6f, 0), V(0.03f, 0.7f, 0), 0.4f, 0.27f, 8, Bark.Darkened(0.25f), 0, 1, Bark).Taper(V(0.03f, 0.7f, 0), V(0.1f, 2.9f, 0), 0.27f, 0.2f, 8, Bark)
                  .Taper(V(0.08f, 1.9f, 0), V(1.15f, 3.1f, 0.35f), 0.14f, 0.06f, 5, Bark).Taper(V(0.08f, 2.1f, 0), V(-0.95f, 3.1f, -0.6f), 0.13f, 0.06f, 5, Bark)
                  .Taper(V(0.1f, 2.7f, 0), V(0.5f, 5.0f, -0.5f), 0.18f, 0.05f, 5, Bark).Taper(V(0.1f, 2.6f, 0), V(-0.4f, 4.6f, 1.1f), 0.13f, 0.04f, 5, Bark)
-                 .Foliage(V(0.1f, 5.0f, -0.1f), V(2.0f, 1.5f, 1.9f), Leaf, Cards(16), 1.25f)
-                 .Foliage(V(1.75f, 3.95f, 0.55f), V(1.35f, 0.95f, 1.25f), new Color("536a35"), Cards(9), 1.0f)
-                 .Foliage(V(-1.55f, 4.0f, -0.95f), V(1.45f, 1.0f, 1.35f), new Color("44592d"), Cards(9), 1.0f)
-                 .Foliage(V(-0.65f, 4.25f, 1.65f), V(1.25f, 0.9f, 1.15f), new Color("4d6331"), Cards(8), 0.95f)
-                 .Foliage(V(0.75f, 4.5f, -1.6f), V(1.2f, 0.95f, 1.1f), new Color("4a5f30"), Cards(8), 0.95f)
-                 .Foliage(V(0.35f, 6.25f, 0.2f), V(1.35f, 0.95f, 1.25f), new Color("5f763b"), Cards(9), 1.0f);
+                 .Foliage(V(0.1f, 5.0f, -0.1f), V(2.0f, 1.5f, 1.9f), Leaf, Cards(16), Span(1.25f))
+                 .Foliage(V(1.75f, 3.95f, 0.55f), V(1.35f, 0.95f, 1.25f), new Color("536a35"), Cards(9), Span(1.0f))
+                 .Foliage(V(-1.55f, 4.0f, -0.95f), V(1.45f, 1.0f, 1.35f), new Color("44592d"), Cards(9), Span(1.0f))
+                 .Foliage(V(-0.65f, 4.25f, 1.65f), V(1.25f, 0.9f, 1.15f), new Color("4d6331"), Cards(8), Span(0.95f))
+                 .Foliage(V(0.75f, 4.5f, -1.6f), V(1.2f, 0.95f, 1.1f), new Color("4a5f30"), Cards(8), Span(0.95f))
+                 .Foliage(V(0.35f, 6.25f, 0.2f), V(1.35f, 0.95f, 1.25f), new Color("5f763b"), Cards(9), Span(1.0f));
                 return k.Build(Windy);
             case PropType.Birch:
                 k.Use(Tex.Birch);
@@ -72,9 +72,9 @@ public static class PropMeshes
                 }
                 k.Taper(V(-0.06f, 2.4f, 0.06f), V(0.6f, 3.3f, -0.2f), 0.06f, 0.03f, 5, BirchBark)
                  .Taper(V(-0.08f, 3.4f, 0.08f), V(-0.15f, 6.0f, 0.15f), 0.1f, 0.03f, 6, BirchBark)
-                 .Foliage(V(-0.12f, 5.4f, 0.12f), V(0.95f, 1.7f, 0.95f), new Color("73823f"), Cards(15), 0.85f)
-                 .Foliage(V(0.65f, 4.1f, -0.2f), V(0.85f, 0.95f, 0.85f), new Color("7d8a45"), Cards(8), 0.72f)
-                 .Foliage(V(-0.65f, 3.9f, 0.45f), V(0.8f, 0.85f, 0.8f), new Color("697839"), Cards(8), 0.7f);
+                 .Foliage(V(-0.12f, 5.4f, 0.12f), V(0.95f, 1.7f, 0.95f), new Color("73823f"), Cards(15), Span(0.85f))
+                 .Foliage(V(0.65f, 4.1f, -0.2f), V(0.85f, 0.95f, 0.85f), new Color("7d8a45"), Cards(8), Span(0.72f))
+                 .Foliage(V(-0.65f, 3.9f, 0.45f), V(0.8f, 0.85f, 0.8f), new Color("697839"), Cards(8), Span(0.7f));
                 return k.Build(Windy);
             case PropType.Pine:
             case PropType.SnowPine:
@@ -112,8 +112,8 @@ public static class PropMeshes
                 return k.Build(Windy);
             case PropType.SwampTree:
                 k.Use(Tex.Bark).Taper(V(0, -0.6f, 0), V(0.25f, 2.9f, 0.1f), 0.55f, 0.25f, 8, new Color("5a4e3c"))
-                 .Foliage(V(0.2f, 3.6f, 0.1f), V(1.85f, 0.95f, 1.8f), new Color("515a35"), Cards(18), 1.15f)
-                 .Foliage(V(-0.6f, 4.1f, 0.5f), V(1.2f, 0.75f, 1.2f), new Color("5b653c"), Cards(9), 0.95f);
+                 .Foliage(V(0.2f, 3.6f, 0.1f), V(1.85f, 0.95f, 1.8f), new Color("515a35"), Cards(18), Span(1.15f))
+                 .Foliage(V(-0.6f, 4.1f, 0.5f), V(1.2f, 0.75f, 1.2f), new Color("5b653c"), Cards(9), Span(0.95f));
                 k.Use(Tex.Vine);
                 for (int i = 0; i < 8; i++)
                 {
@@ -146,7 +146,7 @@ public static class PropMeshes
                  .Blob(V(-0.1f, 0.09f, 0.3f), V(0.12f, 0.09f, 0.1f), new Color("86827b"), 0.2f);
                 return k.Build(Matte);
             case PropType.BerryBush:
-                k.Foliage(V(0, 0.45f, 0), V(0.72f, 0.55f, 0.68f), new Color("40552e"), Cards(14), 0.55f).Use(Tex.Plain);
+                k.Foliage(V(0, 0.45f, 0), V(0.72f, 0.55f, 0.68f), new Color("40552e"), Cards(14), Span(0.55f)).Use(Tex.Plain);
                 for (int i = 0; i < 11; i++)
                 {
                     float a = i * 2.4f, y = 0.35f + 0.055f * i, r = 0.84f * MathF.Sqrt(MathF.Max(0.05f, 1f - MathF.Pow((y - 0.45f) / 0.58f, 2)));
@@ -154,7 +154,7 @@ public static class PropMeshes
                 }
                 return k.Build(Windy);
             case PropType.Bush:
-                k.Foliage(V(0, 0.42f, 0), V(0.72f, 0.5f, 0.66f), new Color("4c6032"), Cards(13), 0.55f).Foliage(V(0.5f, 0.32f, 0.2f), V(0.42f, 0.35f, 0.4f), new Color("586d3a"), Cards(6), 0.42f);
+                k.Foliage(V(0, 0.42f, 0), V(0.72f, 0.5f, 0.66f), new Color("4c6032"), Cards(13), Span(0.55f)).Foliage(V(0.5f, 0.32f, 0.2f), V(0.42f, 0.35f, 0.4f), new Color("586d3a"), Cards(6), Span(0.42f));
                 return k.Build(Windy);
             case PropType.Fern:
                 k.Use(Tex.Frond);
@@ -231,7 +231,10 @@ public static class PropMeshes
     }
 
     /// <summary>Nombre de bouquets de feuilles selon la qualité.</summary>
-    private static int Cards(int n) => Detailed ? n * 2 : n;
+    // En qualité légère, des bouquets moins nombreux et plus petits : les feuilles qui se recouvrent coûtent cher à la carte graphique.
+    private static int Cards(int n) => Detailed ? n * 2 : Math.Max(5, n * 2 / 3);
+    private static float Span(float size) => Detailed ? size : size * 0.86f;
+
 
     private static void FarPine(MeshKit k, Color low, Color high)
     {

@@ -206,7 +206,7 @@ public sealed class MeshKit
     /// </summary>
     public MeshKit Foliage(Vector3 center, Vector3 radius, Color color, int clumps, float size)
     {
-        Use(Tex.Leaves).Blob(center, radius * 0.6f, color.Darkened(0.55f), 0.2f, 0);
+        Use(Tex.Leaves).Blob(center, radius * (PropMeshes.Detailed ? 0.6f : 0.74f), color.Darkened(0.5f), 0.2f, 0);
         Use(Tex.Leaves);
         for (int i = 0; i < clumps; i++)
         {
