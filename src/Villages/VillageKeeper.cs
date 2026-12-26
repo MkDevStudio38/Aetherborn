@@ -34,6 +34,9 @@ public partial class VillageKeeper : Node3D
     private float _lit = -1;
 
     public int Quality { get; set; }
+    /// <summary>Consulté avant de bavarder avec un promeneur ; vrai si la conversation est prise en charge (quêtes).</summary>
+    public Func<Villager, Village, bool>? Errand { get; set; }
+    public IEnumerable<Village> Raised => _shown.Values.OfType<Village>();
 
     /// <summary>Le village où se trouve le héros, s'il y est.</summary>
     public Village? Current => _inside < 0 ? null : _shown.GetValueOrDefault(_inside);
@@ -126,6 +129,7 @@ public partial class VillageKeeper : Node3D
             _trade(stall, who);
             return;
         }
+        if (Errand?.Invoke(who, where) == true) return;
         _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++));
         Sfx.Play("clic", 0.5f);
     }

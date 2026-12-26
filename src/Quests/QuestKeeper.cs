@@ -11,6 +11,9 @@ using Godot;
 
 namespace Aetherborn.Quests;
 
+/// <summary>Ce qu'un habitant ou un panneau présente au héros : des quêtes à prendre (sans suivi), en cours ou à conclure.</summary>
+public sealed record QuestTalk(string Who, string Greeting, List<(Quest Quest, ActiveQuest? Mine)> Cards);
+
 /// <summary>Relie les quêtes au monde : habitants et panneaux qui les proposent, lieux à visiter, monstres vaincus, repère de la boussole.</summary>
 public partial class QuestKeeper : Node3D
 {
@@ -43,7 +46,6 @@ public partial class QuestKeeper : Node3D
         Journal.Changed += () => _timer = 0;
         events.EnemyKilled += Journal.Slain;
         villages.Errand = Meet;
-        villages.Business = who => _business.Contains(who);
     }
 
     private int Count(Goal g) => g.Kind == GoalKind.Clear
@@ -135,6 +137,13 @@ public partial class QuestKeeper : Node3D
         return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{Book.Who(q.EndVillage, q.EndPerson).Name}, à {v.Name}";
     }
 
+    /// <summary>« à Rocheval », ou une indication si le héros n'a pas encore découvert ce village.</summary>
+    public string VillageName(int village)
+    {
+        VillageSite v = _world.Gen.Villages[village];
+        return _villages.State(v).Found ? $"à {v.Name}" : $"à {v.Name}, {Gossip.Way(_player.GlobalPosition, v.Position)} d'ici";
+    }
+
     /// <summary>Où mène la quête suivie, et ce qu'on y trouvera.</summary>
     public (Vector3 To, string Label)? Guide { get; private set; }
 
@@ -175,8 +184,6 @@ public partial class QuestKeeper : Node3D
 
     // ----- Monde -----
 
-    private readonly HashSet<Villager> _business = [];
-
     public override void _Process(double delta)
     {
         if ((_timer -= delta) > 0) return;
@@ -188,7 +195,6 @@ public partial class QuestKeeper : Node3D
 
     private void MarkPeople()
     {
-        _business.Clear();
         foreach (Village v in _villages.Raised)
         {
             if (v.People.Count == 0) continue;
@@ -197,7 +203,6 @@ public partial class QuestKeeper : Node3D
                 bool wanted = Ending(v.Site.Index, p).Any() || Journal.Active.Any(a => a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && (x.g.Village, x.g.Person) == (v.Site.Index, p) && !Journal.Reached(a, x.i)));
                 v.People[p].Mark = wanted ? "?" : Book.Offer(v.Site.Index, p, Journal) != null ? "!" : "";
                 v.People[p].Waiting = wanted;
-                if (wanted) _business.Add(v.People[p]);
             }
             if (!_boards.Add(v.GetInstanceId())) continue;
             Thing board = v.Site.Plan.Notices;
@@ -217,6 +222,8 @@ public partial class QuestKeeper : Node3D
             {
                 string key = $"{a.Quest.Id}@{spot.Key.X:0}:{spot.Key.Z:0}";
                 float far = new Vector2(spot.Key.X - me.X, spot.Key.Z - me.Z).Length();
+                // Quête abandonnée puis reprise : le lieu se remet en place.
+                if (_places.TryGetValue(key, out QuestPlace? old) && old.Quest != a) { old.Clear(); _places.Remove(key); }
                 bool shown = _places.ContainsKey(key);
                 if (under || far > (shown ? 150 : 115)) continue;
                 // Rien à montrer là où tout est déjà ramassé, sauf si le héros y est encore.

@@ -273,7 +273,7 @@ public sealed class QuestBook
         ("bois", 20, "Bûches pour la taverne", "Le feu de la grande salle mange du bois comme un ogre."), ("pierre", 25, "Pavés pour la place", "Trois charrettes embourbées cette semaine. Il faut paver."),
         ("fibre", 20, "Cordes neuves", "Celle du puits ne tient plus que par habitude."), ("baies", 16, "Confitures", "Les pots sont prêts, il ne manque que les baies."),
         ("champignon", 12, "La soupe du soir", "Toutes les sortes, sauf celles qui font voir des étoiles."), ("charbon", 9, "La forge a froid", "Livraison à l'enclume, paiement comptant."),
-        ("fer", 8, "Clous et charnières", "Du minerai, même impur. On le travaillera."), ("tissu", 8, "Voiles et bandages", "Peu importe d'où vient le tissu. On le lavera."), ("cristal", 3, "Pour les lanternes", "Des cristaux d'éther, entiers de préférence."),
+        ("fer", 8, "Clous et charnières", "Du minerai, même impur. On le travaillera."), ("tissu", 8, "Voiles et bandages", "Peu importe d'où vient le tissu. On le lavera."),
     ];
 
     /// <summary>Trois annonces par village et par jour : deux récoltes et une chasse.</summary>

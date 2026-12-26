@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « coffre ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « coffre ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
 
@@ -29,7 +29,7 @@ public sealed class GameEvents
     public void OnBiomeEntered(Biome b) => BiomeEntered?.Invoke(b);
 }
 
-/// <summary>Suite d'objectifs qui guide les premiers pas. Le futur système de quêtes prendra le relais.</summary>
+/// <summary>Suite d'objectifs qui guide les premiers pas. Les quêtes des villages prennent ensuite le relais.</summary>
 public sealed class Objectives
 {
     private readonly record struct Step(string Text, string Kind, string Target, int Count);
@@ -45,6 +45,7 @@ public sealed class Objectives
         new("Terrasse un gobelin", "kill", "gobelin", 1),
         new("Trouve un village : la petite maison sur la boussole en donne la direction", "feat", "village", 1),
         new("Fais affaire avec un marchand : achat, vente ou troc", "feat", "commerce", 1),
+        new("Un « ! » flotte au-dessus d'un villageois : parle-lui et accepte sa quête", "feat", "quete", 1),
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),
         new("Forge une épée de fer", "craft", "epee_fer", 1),

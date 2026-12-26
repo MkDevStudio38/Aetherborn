@@ -9,6 +9,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Quests;
 using Aetherborn.Treasures;
 using Aetherborn.Villages;
 using Aetherborn.World;
@@ -36,6 +37,7 @@ public static class UnitTests
         Dungeons();
         Places();
         Trading();
+        Errands();
         Chests();
         Heroes();
         Fluidity();
@@ -153,11 +155,11 @@ public static class UnitTests
         Check(full.Add("hache", 40) == 8, "un sac plein refuse le surplus");
         // Une partie de la 0.4.1 arrêtée après son premier donjon retombe sur la bonne étape malgré celle ajoutée pour la boussole.
         var events = new GameEvents();
-        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
-        Check(old.Index == 14 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
-        var fresh = new Objectives(events, 12, []);
+        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["item:fer"] = 5, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
+        Check(old.Index == 15 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
+        var fresh = new Objectives(events, 13, []);
         events.OnItemGained("boussole", 1);
-        Check(fresh.Index == 13, "objectifs : une boussole achetée compte comme fabriquée");
+        Check(fresh.Index == 14, "objectifs : une boussole achetée compte comme fabriquée");
         Check(Catalog.Recipes.All(r => Catalog.Items.ContainsKey(r.Result) && r.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "toutes les recettes utilisent des objets connus");
         Check(Enum.GetValues<PropType>().All(t => PropDefs.Of(t).Drops.All(d => Catalog.Items.ContainsKey(d.Item))), "tout ce qui se récolte donne des objets connus");
     }
@@ -298,11 +300,7 @@ public static class UnitTests
         Check(Market.All.All(w => Catalog.Items.ContainsKey(w.Item) && w.Lot <= Catalog.Items[w.Item].MaxStack)
             && Market.Barters.Values.SelectMany(b => b).All(b => Catalog.Items.ContainsKey(b.Result) && b.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "le commerce ne porte que sur des objets connus");
 
-        // Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.
-        var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
-        for (int round = 0; round < 8; round++)
-            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
-                if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
+        var cost = Costs();
         string[] leaks = [.. from w in Market.All from m in kinds where Market.Wants(m, w.Item) && Market.Offer(m, w) >= cost[w.Item] * w.Lot select $"{w.Item} chez {m} ({cost[w.Item] * w.Lot:0.0} contre {Market.Offer(m, w)})"];
         Check(leaks.Length == 0, "acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or " + string.Join(", ", leaks));
 
@@ -393,6 +391,89 @@ public static class UnitTests
         Check(blocked == 0, $"les coffres des villages sont accessibles et tous les butins sont valables ({blocked})");
         Check(same && unique, "la même graine redonne les mêmes coffres, chacun avec sa clé");
         Check(slowest < 60, $"une case se calcule vite (au pire {slowest:0} ms)");
+    }
+
+    private static void Errands()
+    {
+        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0;
+        bool same = true, told = true;
+        foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
+        {
+            var g = new WorldGen(seed);
+            _ = g.Villages; _ = g.Dungeons;
+            var clock = Stopwatch.StartNew();
+            var book = new QuestBook(g);
+            slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
+            Quest[] all = [.. book.Tale, .. book.Side];
+            fewest = Math.Min(fewest, book.Side.Count());
+            same &= JsonSerializer.Serialize(all) == JsonSerializer.Serialize((Quest[])[.. new QuestBook(g).Tale, .. new QuestBook(g).Side]);
+            told &= book.Tale.Count == QuestBook.StorySteps && all.Select(q => q.Id).Distinct().Count() == all.Length && all.Select(q => q.Title).Distinct().Count() == all.Length;
+            foreach (Quest q in all.Concat(g.Villages.SelectMany(v => Enumerable.Range(0, 4).SelectMany(d => book.Notices(v.Index, d)))))
+            {
+                if (q.Goals.Count == 0 || q.Items.Any(i => !Catalog.Items.ContainsKey(i.Id) || i.Count > Catalog.Items[i.Id].MaxStack) || q.Goals.Any(o => o.Kind == GoalKind.Bring && !Catalog.Items.ContainsKey(o.Target) || o.Kind == GoalKind.Talk && (o.Village >= g.Villages.Length || o.Person < 3)) || q.EndVillage >= g.Villages.Length) lost++;
+                foreach (Goal o in q.Goals.Where(o => o.Placed && o.Kind != GoalKind.Clear))
+                {
+                    if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0) bad++;
+                    far = Math.Max(far, (int)new Vector2(o.X - g.Villages[q.Village].Position.X, o.Z - g.Villages[q.Village].Position.Z).Length());
+                }
+            }
+            GD.Print($"        graine {seed} : {book.Side.Count()} quêtes d'habitants en {clock.ElapsedMilliseconds} ms");
+        }
+        Check(fewest >= 9 && told, $"chaque île a son histoire et ses quêtes, toutes différentes (minimum {fewest})");
+        Check(lost == 0, $"buts et récompenses existent ({lost})");
+        Check(bad == 0, $"les lieux de quête sont au sec, loin des villages et des donjons ({bad}, au plus à {far} m)");
+        Check(same, "la même graine redonne les mêmes quêtes");
+
+        // Les annonces reviennent chaque jour : acheter la marchandise ne doit jamais rapporter.
+        var cost = Costs();
+        string[] leaks = [.. QuestBook.Fees.Where(f => f.Gold >= cost[f.Item] * f.Count).Select(f => $"{f.Item} ({cost[f.Item] * f.Count:0.0} contre {f.Gold})")];
+        Check(leaks.Length == 0, "remplir une annonce en achetant la marchandise ne rapporte jamais d'or " + string.Join(", ", leaks));
+        string[] dull = [.. QuestBook.Fees.Where(f => f.Gold <= Enum.GetValues<Merchant>().Where(m => Market.Wants(m, f.Item)).Max(m => Market.Offer(m, Market.Of(f.Item)!) * f.Count / Market.Of(f.Item)!.Lot)).Select(f => f.Item)];
+        Check(dull.Length == 0, "une annonce paie mieux que les étals " + string.Join(", ", dull));
+
+        var log = new QuestLog();
+        var bag = new Inventory();
+        int cleared = 0;
+        var journal = new Journal(log, bag, _ => cleared);
+        Quest fetch = new() { Id = "a", Goals = [new Goal { Kind = GoalKind.Bring, Target = "bois", Count = 5 }, new Goal { Kind = GoalKind.Slay, Target = "gobelin", Count = 2 }], Gold = 10, Items = [new SavedStack(0, "epee_fer", 1)] };
+        Check(journal.Accept(fetch) && !journal.Accept(fetch) && journal.Tracked?.Quest == fetch, "une quête s'accepte une seule fois et se suit aussitôt");
+        ActiveQuest mine = journal.Active[0];
+        bag.Add("bois", 7);
+        journal.Slain("squelette"); journal.Slain("gobelin");
+        Check(!journal.Ready(mine) && !journal.Finish(mine) && bag.CountOf("bois") == 7, "elle ne se conclut pas avant l'heure");
+        journal.Slain("chef_gobelin"); journal.Slain("gobelin");
+        Check(journal.Ready(mine) && journal.Progress(mine, 1) == 2, "un chef gobelin compte comme un gobelin, sans dépasser le but");
+        while (bag.Add("hache", 1) == 0) { }
+        Check(!journal.Finish(mine) && bag.CountOf("bois") == 7 && bag.CountOf("or") == 0 && journal.Active.Count == 1, "sac plein : rien ne se perd et la quête attend");
+        for (int i = 20; i < 24; i++) bag.Discard(i);
+        QuestLog reload = JsonSerializer.Deserialize<QuestLog>(JsonSerializer.Serialize(log))!;
+        var again = new Journal(reload, bag, _ => 0);
+        Check(again.Ready(again.Active[0]) && again.Tracked != null, "la sauvegarde retient l'avancement");
+        Check(journal.Finish(mine) && bag.CountOf("bois") == 2 && bag.CountOf("or") == 10 && bag.CountOf("epee_fer") == 1 && journal.Finished("a") && journal.Tracked == null && !journal.Accept(fetch), "conclure prend les objets et donne la récompense, une fois");
+        Quest seal = new() { Id = "b", Kind = QuestKind.Story, Goals = [new Goal { Kind = GoalKind.Seal, Target = "feu" }] };
+        cleared = 1;
+        journal.Accept(seal);
+        Check(journal.Ready(journal.Active[0]), "un donjon déjà vaincu compte");
+        journal.Abandon(journal.Active[0]);
+        Check(journal.Active.Count == 1, "l'histoire ne s'abandonne pas");
+        for (int i = 0; i < 5; i++) journal.Accept(new Quest { Id = $"annonce:0:{i}:0", Kind = QuestKind.Notice, Goals = [new Goal { Kind = GoalKind.Bring, Target = "terre", Count = 99 }] });
+        Check(journal.Active.Count == 1 + Journal.MaxNotices, "trois annonces à la fois, pas plus");
+        journal.Abandon(journal.Active[1]);
+        Check(journal.Active.Count == Journal.MaxNotices && journal.Open(new Quest { Id = "annonce:0:0:0" }), "une annonce abandonnée peut se reprendre");
+        log.Done.AddRange(["annonce:0:1:2", "annonce:0:4:0"]);
+        journal.Forget(4);
+        Check(!journal.Finished("annonce:0:1:2") && journal.Finished("annonce:0:4:0") && journal.Finished("a"), "les vieilles annonces s'oublient, pas les quêtes");
+        Check(JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Seed":5}""")!.Quests.Active.Count == 0, "une partie d'avant les quêtes se recharge");
+    }
+
+    /// <summary>Coût le plus bas de chaque objet pour qui part avec de l'or : acheter, fabriquer, troquer, et recommencer.</summary>
+    private static Dictionary<string, double> Costs()
+    {
+        var cost = Market.All.ToDictionary(w => w.Item, w => (double)w.Price / w.Lot);
+        for (int round = 0; round < 8; round++)
+            foreach ((string item, int count, (string Item, int Count)[] needs) in Catalog.Recipes.Select(r => (r.Result, r.Count, r.Cost)).Concat(Market.Barters.Values.SelectMany(b => b).Select(b => (b.Result, b.Count, b.Cost))))
+                if (needs.All(n => cost.ContainsKey(n.Item))) cost[item] = Math.Min(cost.GetValueOrDefault(item, double.MaxValue), needs.Sum(n => cost[n.Item] * n.Count) / count);
+        return cost;
     }
 
     private static void Heroes()

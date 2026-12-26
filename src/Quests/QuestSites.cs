@@ -1,4 +1,5 @@
 using System;
+using Aetherborn.Treasures;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -24,12 +25,24 @@ public static class QuestSites
             float rough = Rough(gen, x, z, s.Height, 7);
             if (rough > (high ? 5f : 2.6f) || gen.NaturalEntrance(x, z) > 0) continue;
             if (gen.VillageNear(x, z, VillageSites.Blend + 22) != null || gen.DungeonNear(x, z, 32) != null) continue;
-            if (Rough(gen, x, z, s.Height, 13) > 8) continue;
+            if (Rough(gen, x, z, s.Height, 13) > 8 || Chest(gen, x, z)) continue;
             good++;
             float k = high ? -s.Height : rough;
             if (k < score) (score, best) = (k, new Vector3(x, s.Height, z));
         }
         return best;
+    }
+
+    /// <summary>Un coffre, et peut-être son camp, se trouve déjà là.</summary>
+    private static bool Chest(WorldGen gen, float x, float z)
+    {
+        const float Room = 24;
+        (int i0, int j0) = TreasureSites.CellOf(new Vector3(x - Room, 0, z - Room));
+        (int i1, int j1) = TreasureSites.CellOf(new Vector3(x + Room, 0, z + Room));
+        for (int j = j0; j <= j1; j++)
+        for (int i = i0; i <= i1; i++)
+            if (TreasureSites.Above(gen, i, j) is { } t && new Vector2(t.Position.X - x, t.Position.Z - z).Length() < Room) return true;
+        return false;
     }
 
     private static float Rough(WorldGen gen, float x, float z, float h, float r)

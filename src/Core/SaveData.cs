@@ -42,6 +42,7 @@ public sealed class SaveData
     public Dictionary<string, string> Worn { get; set; } = [];
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
     public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
+    public Quests.QuestLog Quests { get; set; } = new();
     /// <summary>Coffres de l'île déjà vidés, par clé.</summary>
     public HashSet<int> Treasures { get; set; } = [];
 }
