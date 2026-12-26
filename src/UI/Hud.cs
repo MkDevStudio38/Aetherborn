@@ -20,7 +20,7 @@ public partial class Hud : Control
     private readonly SlotView[] _slots = new SlotView[Inventory.HotbarSize];
     private ProgressBar _health = null!, _hunger = null!, _stamina = null!, _ether = null!, _foe = null!;
     private Control _etherBox = null!, _foeBox = null!;
-    private Label _foeName = null!, _guide = null!, _points = null!;
+    private Label _foeName = null!, _points = null!;
     private SpellView _spell = null!;
     private DungeonKeeper _keeper = null!;
     private Label _hint = null!, _place = null!, _objective = null!, _stats = null!, _handName = null!, _banner = null!;
@@ -72,8 +72,6 @@ public partial class Hud : Control
         // En haut : boussole au centre, objectif à gauche, notifications à droite.
         AddChild(_compass = new Compass { MouseFilter = MouseFilterEnum.Ignore });
         _compass.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
-        _guide = UiKit.Overlay("", 14, UiKit.Muted);
-        Place(_guide, 0.5f, 0, new Vector2(0, 52), GrowDirection.Both);
         // Vie du gardien, sous la boussole.
         var foe = UiKit.Column(3);
         foe.MouseFilter = MouseFilterEnum.Ignore;
@@ -197,14 +195,14 @@ public partial class Hud : Control
         if (boss != null && (!IsInstanceValid(boss) || boss.Dead || !boss.Angry)) boss = null;
         _foeBox.Visible = boss != null;
         if (boss != null) { _foeName.Text = _keeper.Inside!.GuardianName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
-        DungeonSite? guide = _keeper.Guide;
-        _guide.Text = guide == null ? "" : $"Donjon à {guide.Position.DistanceTo(_player.GlobalPosition):0} m";
+        // Sans la boussole des donjons, la bande ne montre que les directions et le point de départ.
+        DungeonSite? guide = _player.HasCompass ? _keeper.Guide : null;
         _health.Value = _player.Health;
         _hunger.Value = _player.Hunger;
         _stamina.Value = _player.Stamina;
         _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
         if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
-        _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White);
+        _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
         _place.Text = $"{_keeper.Inside?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
@@ -236,21 +234,22 @@ public partial class Crosshair : Control
     }
 }
 
-/// <summary>Bande de boussole, avec un repère doré vers le point de départ.</summary>
+/// <summary>Bande de boussole : point de départ en doré, donjon à explorer si le héros possède la boussole des donjons.</summary>
 public partial class Compass : Control
 {
     private float _yaw = float.NaN;
     private Vector3 _toSpawn;
     private Vector3? _toDoor;
     private Color _doorTint;
+    private string _doorLabel = "";
 
     /// <summary>Ne redessine que si l'aiguille bouge d'au moins un demi-pixel : inutile de le refaire à chaque image.</summary>
-    public void Turn(float yaw, Vector3 toSpawn, Vector3? toDoor, Color doorTint)
+    public void Turn(float yaw, Vector3 toSpawn, Vector3? toDoor, Color doorTint, string doorLabel)
     {
         static float Bearing(Vector3 v) => MathF.Atan2(v.X, -v.Z);
         if (MathF.Abs(yaw - _yaw) < 0.0035f && MathF.Abs(Bearing(toSpawn) - Bearing(_toSpawn)) < 0.0035f
-            && toDoor.HasValue == _toDoor.HasValue && MathF.Abs(Bearing(toDoor ?? default) - Bearing(_toDoor ?? default)) < 0.0035f) return;
-        (_yaw, _toSpawn, _toDoor, _doorTint) = (yaw, toSpawn, toDoor, doorTint);
+            && doorLabel == _doorLabel && toDoor.HasValue == _toDoor.HasValue && MathF.Abs(Bearing(toDoor ?? default) - Bearing(_toDoor ?? default)) < 0.0035f) return;
+        (_yaw, _toSpawn, _toDoor, _doorTint, _doorLabel) = (yaw, toSpawn, toDoor, doorTint, doorLabel);
         QueueRedraw();
     }
 
@@ -275,14 +274,27 @@ public partial class Compass : Control
                 DrawStringOutline(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, 5, new Color(0, 0, 0, 0.7f * a));
                 DrawString(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, new Color(UiKit.Text, a));
             });
-        // Une petite arche, à la couleur de l'élément, mène au prochain donjon.
+        // Une petite arche, à la couleur de l'élément, mène au donjon. Hors du champ, une flèche dit de quel côté se tourner.
         if (_toDoor is { } door)
-            Mark(Mathf.RadToDeg(MathF.Atan2(door.X, -door.Z)), (x, a) =>
+        {
+            float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(door.X, -door.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
+            if (MathF.Abs(d) < Span)
             {
-                Vector2[] arch = [new(x - 6, 49), new(x - 6, 39), new(x - 4, 35), new(x, 33), new(x + 4, 35), new(x + 6, 39), new(x + 6, 49)];
-                DrawColoredPolygon(arch, new Color(0.05f, 0.05f, 0.08f, a));
-                DrawPolyline([.. arch, arch[0]], new Color(_doorTint, a), 2.5f, true);
-            });
+                Vector2[] arch = [new(x - 7, 51), new(x - 7, 39), new(x - 5, 34), new(x, 32), new(x + 5, 34), new(x + 7, 39), new(x + 7, 51)];
+                DrawColoredPolygon(arch, new Color(0.05f, 0.05f, 0.08f));
+                DrawPolyline([.. arch, arch[0]], _doorTint, 2.5f, true);
+            }
+            else
+            {
+                Vector2[] arrow = [new(x + side * 22, 41), new(x + side * 8, 32), new(x + side * 8, 50)];
+                DrawColoredPolygon(arrow, _doorTint);
+                DrawPolyline([.. arrow, arrow[0]], new Color(0, 0, 0, 0.6f), 1.5f, true);
+            }
+            // Le nom et la distance suivent le repère, sans sortir de la bande.
+            var at = new Vector2(Math.Clamp(x, -Half + 60, Half - 60) - 130, 70);
+            DrawStringOutline(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, 5, new Color(0, 0, 0, 0.75f));
+            DrawString(UiKit.Bold, at, _doorLabel, HorizontalAlignment.Center, 260, 15, _doorTint.Lightened(0.45f));
+        }
         if (new Vector2(_toSpawn.X, _toSpawn.Z).Length() > 12)
             Mark(Mathf.RadToDeg(MathF.Atan2(_toSpawn.X, -_toSpawn.Z)), (x, a) => DrawColoredPolygon([new(x, 33), new(x + 6, 40), new(x, 47), new(x - 6, 40)], new Color(UiKit.Gold, a)));
     }

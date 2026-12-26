@@ -86,12 +86,11 @@ public partial class World : Node3D
             foreach (float[] d in save.Digs) Remember(new Dig(d[0], d[1], d[2], d[3]));
             foreach ((string key, double day) in save.Removed) _removed[PropKey.Parse(key)] = day;
         }
-        var shader = GD.Load<Shader>("res://shaders/terrain.gdshader");
         _mask = Image.CreateEmpty(MaskHalf * 2, MaskHalf * 2, false, Image.Format.R8);
         _maskTexture = ImageTexture.CreateFromImage(_mask);
-        _nearMat = new ShaderMaterial { Shader = shader };
-        _farMat = new ShaderMaterial { Shader = shader };
-        _farMat.SetShaderParameter("distant", true);
+        // Le sol se dessine après le reste, le lointain en dernier : ce que cachent les arbres et le relief n'est pas calculé.
+        _nearMat = new ShaderMaterial { RenderPriority = 5 };
+        _farMat = new ShaderMaterial { RenderPriority = 10 };
         _farMat.SetShaderParameter("loaded_mask", _maskTexture);
         _farMat.SetShaderParameter("mask_half_columns", (float)MaskHalf);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
@@ -107,8 +106,9 @@ public partial class World : Node3D
         (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
         _detail = s.Quality;
         PropMeshes.Detailed = s.Quality > 0;
-        _nearMat.SetShaderParameter("fine", s.Quality > 0);
-        _farMat.SetShaderParameter("fine", s.Quality > 0);
+        string light = s.Quality > 0 ? "" : "_leger";
+        _nearMat.Shader = GD.Load<Shader>($"res://shaders/terrain_proche{light}.gdshader");
+        _farMat.Shader = GD.Load<Shader>($"res://shaders/terrain_lointain{light}.gdshader");
         if (grass != _grass)
         {
             _grass = grass;
