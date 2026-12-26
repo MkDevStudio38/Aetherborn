@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --donjon (visite complète, --numero=N), --mesure (temps par image), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --donjon (visite complète, --numero=N), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -582,6 +582,20 @@ public partial class Playtest : Node
             await Frames(20);
             Check(P.CurrentBiome == b, $"visite : {WorldGen.BiomeName(b)}");
             await Shot("biome_" + b);
+            if (b != Biome.Beach) continue;
+            // La mer, vue du rivage le plus proche.
+            for (int i = 0; i < 900; i++)
+            {
+                float a = i * 2.4f, r = 2f * MathF.Sqrt(i);
+                Vector3 q = p + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), sea = q + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * 9;
+                if (gen.Height(q.X, q.Z) is < 0.5f or > 1.6f || gen.Height(sea.X, sea.Z) > -1) continue;
+                P.Teleport(q with { Y = gen.Height(q.X, q.Z) + 0.3f }, sea - q);
+                for (int k = 0; k < 600 && W.Readiness(P.GlobalPosition) < 1; k++) await Frames(1);
+                P.LookAtPoint(sea with { Y = 1 });
+                await Frames(20);
+                await Shot("eau");
+                break;
+            }
         }
         foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Visite")) SaveStore.Delete(s.Id);
         if (OS.GetCmdlineUserArgs().Contains("--nuit")) foreach ((string name, double clock) in new[] { ("soir", 0.75), ("nuit", 0.93) })

@@ -194,7 +194,7 @@ public static class PropMeshes
                 return k.Build(Matte);
             case PropType.IronOre:
                 Boulder(k, new Color("74737a"));
-                Nuggets(k, new Color("d08a58"));
+                Nuggets(k, new Color("b0663a"));
                 return k.Build(Matte);
             case PropType.Crystal:
                 k.Facets().Taper(V(0, -0.3f, 0), V(0.1f, 1.7f, 0), 0.3f, 0.02f, 6, new Color("6fd9ec"))
@@ -251,11 +251,18 @@ public static class PropMeshes
 
     private static void Nuggets(MeshKit k, Color c)
     {
-        k.Use(Tex.Metal);
-        for (int i = 0; i < 9; i++)
+        // Veines : des éclats anguleux à moitié pris dans la roche. Tous les points sont cherchés avant d'ajouter le premier.
+        var spots = new Vector3[16];
+        for (int i = 0; i < spots.Length; i++)
         {
-            float a = i * 2.4f, y = 0.2f + i * 0.1f, r = 0.88f * MathF.Sqrt(MathF.Max(0.05f, 1 - MathF.Pow((y - 0.4f) / 0.78f, 2)));
-            k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r * 0.9f), Vector3.One * 0.16f, c, 0.2f);
+            float a = i * 2.4f, y = 0.05f + i * 0.055f, ring = MathF.Sqrt(1 - y * y);
+            spots[i] = k.Surface(V(0, 0.35f, 0), V(MathF.Cos(a) * ring, y, MathF.Sin(a) * ring));
+        }
+        k.Use(Tex.Rock);
+        for (int i = 0; i < spots.Length; i++)
+        {
+            float size = 0.06f + 0.06f * ((i * 7 % 5) / 4f);
+            k.Blob(spots[i], V(size * 1.3f, size * 0.8f, size), i % 3 == 0 ? c.Lightened(0.2f) : c, 0.3f, 1, 7);
         }
     }
 

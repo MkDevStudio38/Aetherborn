@@ -144,7 +144,7 @@ public sealed class MeshKit
         for (int i = 0; i < f.Count; i += 3)
         {
             // Texture projetée selon l'axe dominant de la face.
-            Vector3 dir = (pts[f[i]] + pts[f[i + 1]] + pts[f[i + 2]]).Abs();
+            Vector3 dir = (pts[f[i + 1]] - pts[f[i]]).Cross(pts[f[i + 2]] - pts[f[i]]).Abs();
             Vert At(int k)
             {
                 Vector3 q = pts[k] * 0.42f + new Vector3(0.5f, 0.5f, 0.5f);
@@ -154,6 +154,15 @@ public sealed class MeshKit
             Tri(At(f[i]), At(f[i + 1]), At(f[i + 2]));
         }
         return this;
+    }
+
+    /// <summary>Point de la surface déjà construite touché en premier depuis <paramref name="from"/>, en venant du dehors.</summary>
+    public Vector3 Surface(Vector3 from, Vector3 dir)
+    {
+        float far = 0;
+        for (int i = 0; i + 2 < _v.Count; i += 3)
+            if (Geometry3D.RayIntersectsTriangle(from, dir, _v[i], _v[i + 1], _v[i + 2]) is { VariantType: Variant.Type.Vector3 } hit) far = MathF.Max(far, from.DistanceTo(hit.AsVector3()));
+        return from + dir * far;
     }
 
     /// <summary>Carte découpée, du pied vers la pointe ; visible des deux côtés. <paramref name="normal"/> choisit sa lumière.</summary>

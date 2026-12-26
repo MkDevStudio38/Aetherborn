@@ -1,7 +1,7 @@
 # Aetherborn
 
 Jeu d'aventure heroic fantasy en 3D, solo, en vue à la troisième personne. Chaque partie génère une île différente.
-Les formes sont lisses et texturées, et le jeu vise les PC modestes, sous Windows et Linux.
+Le style est réaliste, avec des textures tirées de photos, et le jeu vise les PC modestes, sous Windows et Linux.
 
 ## Jouer
 
@@ -87,9 +87,20 @@ Les quêtes et les métiers pourront s'y brancher.
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
 
-## Textures
+## Textures et personnages
 
-Les images de `assets/textures` sont dessinées par `tools/textures.py` et `tools/textures_donjon.py` (Python, avec numpy et Pillow). Relance le script après l'avoir modifié. La couleur vient toujours des modèles et du terrain : les textures ne portent que le détail et la découpe des feuilles.
+Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, et SciPy pour les donjons), à partir de photos et de modèles CC0 cités dans `assets/textures/SOURCES.md`.
+
+| Script | Produit |
+| --- | --- |
+| `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
+| `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
+| `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures et gobelin |
+| `tools/squelette.py PHOTOS` | Squelette |
+
+`PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
+La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.
+En qualité légère, le sol perd son relief et les arbres ont moins de feuilles.
 
 ## Fluidité
 

@@ -35,15 +35,19 @@ void fragment() {
 	vec3 n = normalize(world_normal);
 	vec3 p = world_pos * 0.27;
 	// Projection de dessus, ou de côté sur les pentes raides : une seule des deux par pixel, la limite suit le relief de la pierre.
-	bool wall = abs(n.y) < 0.66;
-	vec2 uv = p.xz;
-	if (wall) uv = abs(n.x) > abs(n.z) ? p.zy : p.xy;
+	// La pente réelle du triangle compte autant que la normale lissée, sinon la photo s'étire sous les arêtes.
 	vec3 px = dFdx(p), py = dFdy(p);
-	vec2 dx = wall ? (abs(n.x) > abs(n.z) ? px.zy : px.xy) : px.xz;
-	vec2 dy = wall ? (abs(n.x) > abs(n.z) ? py.zy : py.xy) : py.xz;
+	vec3 g = cross(px, py);
+	g *= inversesqrt(max(dot(g, g), 1e-20));
+	vec3 face = abs(n + (dot(g, n) < 0.0 ? -g : g)) * 0.5;
+	bool wall = face.y < 0.66;
+	vec2 uv = p.xz;
+	if (wall) uv = face.x > face.z ? p.zy : p.xy;
+	vec2 dx = wall ? (face.x > face.z ? px.zy : px.xy) : px.xz;
+	vec2 dy = wall ? (face.x > face.z ? py.zy : py.xy) : py.xz;
 	// Les deux matières dominantes ; la seconde n'est lue que si elle compte.
 	vec4 m = matter;
-	float snow = smoothstep(0.45, 0.62, COLOR.b);
+	float snow = COLOR.b > COLOR.r ? smoothstep(0.45, 0.62, COLOR.b) : 0.0;      // la neige est froide, le sable le plus pâle reste chaud
 	int first = 0, second = 1;
 	float a = -1.0, b = -1.0;
 	for (int i = 0; i < 4; i++) {
@@ -74,8 +78,10 @@ void fragment() {
 	if (bump > 0.0) {
 		vec3 vx = dFdx(VERTEX), vy = dFdy(VERTEX), r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx);
 		float det = dot(vx, r1);
-		vec3 slope = sign(det) * (dFdx(tex.a) * r1 + dFdy(tex.a) * r2);
-		NORMAL = normalize(abs(det) * NORMAL - slope * bump);
+		vec3 slope = sign(det) * (dFdx(tex.a) * r1 + dFdy(tex.a) * r2) * bump;
+		// Bornée : à la limite de deux matières, l'écart entre pixels voisins n'est pas une pente.
+		slope *= min(1.0, abs(det) * 1.2 / max(length(slope), 1e-12));
+		NORMAL = normalize(abs(det) * NORMAL - slope);
 		albedo *= mix(1.0, 0.62 + tex.a * 0.62, bump * 15.0);      // creux assombris
 	}
 	ALBEDO = albedo;
