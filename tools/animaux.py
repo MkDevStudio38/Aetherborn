@@ -25,7 +25,8 @@ HEAD, FRONT_L, FRONT_R, BACK_L, BACK_R, TAIL, WING = range(1, 8)
 
 def rgb(code):
     c = np.array([int(code[i:i + 2], 16) for i in (0, 2, 4)]) / 255
-    return np.where(c < 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    # Exposant adouci : la restitution du jeu assombrit et sature les teintes moyennes.
+    return c ** 1.6
 
 
 def ramp(a, b, x):

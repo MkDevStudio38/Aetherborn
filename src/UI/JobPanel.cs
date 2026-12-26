@@ -139,9 +139,9 @@ public partial class JobPanel : Control
             return UiKit.Row(12).With(view, words.With(UiKit.Label(title, 17, null, false, true), about));
         }
         foreach (Farm.Crop c in Farm.Crops.All)
-            yield return Line(c.Seed, c.Name, $"Mûr en {c.Days * 20:0} minutes, moitié moins en terre humide. Graines : {string.Join(", ", c.Where.Select(t => PropDefs.Of(t).Name.ToLower()))}, ou marchand général.");
+            yield return Line(c.Seed, c.Name, $"Mûr en {c.Days * 20:0} minutes, deux fois plus vite en terre humide. Graines : {string.Join(", ", c.Where.Select(t => PropDefs.Of(t).Name.ToLower()))}, ou marchand général.");
         foreach (Farm.SpeciesDef s in Farm.Species.All.Where(s => s.Tameable))
-            yield return Line(s.Yield!.Item, s.Name, $"Vit en : {string.Join(", ", s.Lives.Select(b => WorldGen.BiomeName(b).ToLower()))}. Aime : {string.Join(", ", s.Likes.Select(i => Catalog.Items[i].Name.ToLower()))}.");
+            yield return Line(s.Yield?.Item ?? "viande", s.Name, $"Donne : {Catalog.Items[s.Yield?.Item ?? "viande"].Name.ToLower()}. Vit en : {string.Join(", ", s.Lives.Select(b => WorldGen.BiomeName(b).ToLower()))}. Aime : {string.Join(", ", s.Likes.Select(i => Catalog.Items[i].Name.ToLower()))}.");
     }
 
     private void Refresh()

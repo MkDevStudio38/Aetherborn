@@ -65,6 +65,9 @@ public static class Market
         [Merchant.Herbalist] = [new("ragout", 1, ("baies", 8), ("champignon", 3)), new("fiole_ether", 1, ("cristal", 1), ("fibre", 5)), new("bandage", 2, ("tissu", 4)), new("pain", 3, ("champignon", 9)), new("salade", 1, ("fibre", 15)), new("cristal", 4, ("fiole_ether", 3))],
     };
 
+    /// <summary>Marchands qui ont toujours cet objet à leur étal.</summary>
+    public static IEnumerable<Merchant> Sellers(string item) => Shelves.Where(s => s.Value.Any(w => w.Item == item)).Select(s => s.Key);
+
     public static Ware? Of(string item) => Prices.GetValueOrDefault(item);
     public static IEnumerable<Ware> All => Prices.Values;
 

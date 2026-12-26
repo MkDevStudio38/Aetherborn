@@ -41,6 +41,7 @@ public partial class Game : Node
     private QuestPanel? _journal;
     private TalkPanel? _talk;
     private JobPanel? _jobs;
+    private RecipeBook? _book;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -105,7 +106,7 @@ public partial class Game : Node
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
         World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); _menuCamera?.QueueFree();
         World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; Farm = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _overlay = null; _loading = null; _menuVeil = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -181,6 +182,9 @@ public partial class Game : Node
         _talk.Setup(Quests, Player, ClosePanels);
         AddUi(_jobs = new JobPanel());
         _jobs.Setup(Player);
+        AddUi(_book = new RecipeBook());
+        _book.Setup(Player);
+        _bag.Browse = ToggleBook;
         Villages!.Work = OpenBench;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
@@ -254,6 +258,7 @@ public partial class Game : Node
         GetViewport().SetInputAsHandled();          // la même touche ferme le panneau : elle ne doit pas servir deux fois
     }
 
+    public void ToggleBook() => Toggle(_book!);
     public void ToggleJobs() { _jobs!.At = Crafts.Bench.None; Toggle(_jobs); }
 
     /// <summary>Le héros se met au travail à la forge, à la marmite ou à l'alambic d'un village.</summary>
@@ -275,9 +280,9 @@ public partial class Game : Node
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = false;
 
     private void ClosePanels()
     {
@@ -378,6 +383,7 @@ public partial class Game : Node
         else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Quests)) { ToggleJournal(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible || _jobs!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Recipes)) { ToggleBook(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {

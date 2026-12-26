@@ -148,7 +148,7 @@ public sealed class FarmState
         SpeciesDef d = Species.Of(kind);
         string[] free = [.. d.Names.Where(n => Herd.All(b => b.Name != n))];
         string name = free.Length > 0 ? free[roll(free.Length)] : $"{d.Names[roll(d.Names.Length)]} {Herd.Count + 1}";
-        var b = new Beast { Kind = kind, Name = name, At = at, Home = [.. at], Born = born, BredAt = born, Look = roll(100000) };
+        var b = new Beast { Kind = kind, Name = name, At = at, Home = [.. at], Born = born, BredAt = born, Look = roll(100000), Ready = 0.6 };
         Herd.Add(b);
         return b;
     }

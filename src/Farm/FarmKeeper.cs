@@ -102,7 +102,14 @@ public partial class FarmKeeper : Node3D
             if (c != null && far > HideBeast) { _critters.Remove(c); _herd.Remove(b); c.QueueFree(); }
             else if (c == null && far < ShowBeast && _world.HasGround(new Vector3(b.At[0], 0, b.At[2]))) _herd[b] = Add(new Critter(b.Kind, b.Look, b), new Vector3(b.At[0], b.At[1] + 0.1f, b.At[2]));
         }
-        foreach (Critter c in _critters.Where(c => c.Tame == null && !c.Dead && c.GlobalPosition.DistanceTo(hero) > 74).ToList()) { _critters.Remove(c); c.QueueFree(); }
+        foreach (Critter c in _critters.Where(c => c.Tame == null && !c.Dead && c.GlobalPosition.DistanceTo(hero) > 74).ToList()) Dismiss(c);
+    }
+
+    /// <summary>Retire un animal sauvage du monde.</summary>
+    public void Dismiss(Critter c)
+    {
+        _critters.Remove(c);
+        c.QueueFree();
     }
 
     private Critter Add(Critter c, Vector3 at)
@@ -191,6 +198,8 @@ public partial class FarmKeeper : Node3D
         _player.Jobs.Practice(Job.Farmer, 5);
     }
 
+    public void Hunted() => _events.OnFeat("chasse");
+
     public void Lost(Critter c)
     {
         _critters.Remove(c);
@@ -213,6 +222,7 @@ public partial class FarmKeeper : Node3D
         (_aim, _plot, _refusal) = (null, null, null);
         string? held = _player.InHand?.Id;
         Vector3 hero = _player.GlobalPosition;
+        Filling = held != null && Crops.Fodder.ContainsKey(held) && State.Troughs.Any(t => t.Rations < Trough.Capacity - 3 && Flat(hero, t.X, t.Z) < 2.2f);
         bool tool = Handles(held);
         if (_player.Controllable && !_player.Dead && (tool || State.Plots.Any(p => Flat(hero, p.X, p.Z) < 5)) && _player.AimAtTerrain() is { } hit)
         {
@@ -271,6 +281,7 @@ public partial class FarmKeeper : Node3D
         get
         {
             string? held = _player.InHand?.Id;
+            if (_plot is { Ripe: true } ripe) return $"{Crops.Of(ripe.Crop)!.Name}  [{Controls.Label(Controls.Interact)}] récolter";
             if (held == "arrosoir")
             {
                 string gauge = $"arrosoir {State.Water}/{FarmState.CanSize}";
@@ -278,7 +289,6 @@ public partial class FarmKeeper : Node3D
                 if (_plot == null) return State.Water == 0 ? "Arrosoir vide : remplis-le au bord de l'eau ou à un puits" : gauge;
                 return State.Water > 0 ? $"{Click} arroser ({gauge})" : "Arrosoir vide : remplis-le au bord de l'eau ou à un puits";
             }
-            if (_plot is { Ripe: true } ripe) return $"{Crops.Of(ripe.Crop)!.Name}  [{Controls.Label(Controls.Interact)}] récolter";
             if (_plot is { Crop: not null } p) return $"{Crops.Of(p.Crop)!.Name}, {(int)(p.Growth * 100)} %{(p.WetUntil > _sky.Clock ? ", terre humide" : ", terre sèche")}";
             if (_plot != null) return Crops.OfSeed(held) is { } c ? $"{Click} semer : {c.Name}" : "Parcelle labourée : prends des graines en main";
             if (held == "houe" && _aim != null) return _refusal ?? $"{Click} labourer";
@@ -302,8 +312,8 @@ public partial class FarmKeeper : Node3D
     public bool Work(ItemDef? tool, Vector3 forward, float damage)
     {
         Aim();
-        if (tool?.Id == "arrosoir") { Pour(); return true; }
         if (_plot is { Ripe: true }) return Harvest();
+        if (tool?.Id == "arrosoir") { Pour(); return true; }
         if (tool?.Id == "houe") { Till(); return true; }
         if (tool?.Id == "mangeoire") { PlaceTrough(forward); return true; }
         if (Crops.OfSeed(tool?.Id) is { } crop) { Sow(crop); return true; }
@@ -311,23 +321,23 @@ public partial class FarmKeeper : Node3D
         return Hunt(tool, forward, damage);
     }
 
-    private bool Before(Vector3 at, float radius, Vector3 forward)
+    /// <param name="aim">Précision demandée : plus forte quand un arbre ou un rocher est aussi visé.</param>
+    private bool Before(Vector3 at, float radius, Vector3 forward, float aim = 0.55f)
     {
         Vector3 d = at - _player.GlobalPosition;
         if (MathF.Abs(d.Y) > 1.8f) return false;
         d.Y = 0;
         float reach = d.Length();
-        return reach - radius < 1.9f && (reach < 0.5f || d.Normalized().Dot(forward) > 0.55f);
+        return reach - radius < 1.9f && (reach < 0.5f || d.Normalized().Dot(forward) > aim);
     }
 
     private bool Hunt(ItemDef? tool, Vector3 forward, float damage)
     {
-        Critter? prey = _critters.Where(c => !c.Dead && Before(c.GlobalPosition, c.Def.Radius, forward)).MinBy(c => c.GlobalPosition.DistanceTo(_player.GlobalPosition));
+        Critter? prey = _critters.Where(c => !c.Dead && Before(c.GlobalPosition, c.Def.Radius, forward, _player.Target == null ? 0.55f : 0.85f)).MinBy(c => c.GlobalPosition.DistanceTo(_player.GlobalPosition));
         if (prey == null) return false;
         // Une bête apprivoisée ne craint que l'épée, et jamais en plein combat.
         if (prey.Tame != null && (tool?.Tool != ToolKind.Sword || Monster.Alive(GetTree()).Any(m => m.Angry && m.GlobalPosition.DistanceTo(_player.GlobalPosition) < 16))) return false;
         prey.Hit(damage, forward);
-        if (prey.Dead) _events.OnFeat("chasse");
         return true;
     }
 
@@ -493,6 +503,9 @@ public partial class FarmKeeper : Node3D
             _troughs[t] = node;
         }
     }
+
+    /// <summary>Le héros a du fourrage en main devant une mangeoire qui n'est pas pleine.</summary>
+    public bool Filling { get; private set; }
 
     private void Refill(Trough t)
     {

@@ -108,6 +108,7 @@ public partial class Critter : CharacterBody3D
 
     // ----- Comportement -----
 
+    public Vector3 Heart => GlobalPosition + Vector3.Up * Def.Height * 0.55f;
     private bool Angry => _alarm > 0;
 
     public override void _PhysicsProcess(double delta)
@@ -178,8 +179,8 @@ public partial class Critter : CharacterBody3D
             _turnGoal = 0;
             return;
         }
-        // Une friandise en main : elle approche.
-        if (_player.Bait(Def) && dist < 11 && height < 3 && !_player.Dead)
+        // Une friandise en main : la sauvage ou l'affamée approche, les autres ne se pressent pas autour du héros.
+        if (_player.Bait(Def) && (Tame == null || Hungry(Tame)) && dist < 11 && height < 3 && !_player.Dead)
         {
             if (dist > 1.7f + Def.Radius) Go(_player.GlobalPosition - hero.Normalized() * (1.4f + Def.Radius)); else { _going = false; _yaw = Mathf.LerpAngle(_yaw, MathF.Atan2(-hero.X, -hero.Z), 0.5f); }
             (_bowGoal, _turnGoal, _pause) = (0, 0, 1.5f);
@@ -232,11 +233,14 @@ public partial class Critter : CharacterBody3D
         _skin.SetShaderParameter("flap", _flap);
         bool shorn = Tame is { Kind: "mouton", Ready: < 0.6 } && Growth >= 1;
         if (shorn != _shorn) { _shorn = shorn; _skin.SetShaderParameter("shed", shorn ? 0.045f : 0f); }
-        if (dist < 8) { Resize(); if (_point != null) (_point.Enabled, _point.Prompt) = (true, Offer()); }
+        if (dist < 8) { Resize(); if (_point != null) (_point.Enabled, _point.Prompt) = (!Yields(), Offer()); }
         else if (_point != null) _point.Enabled = false;
     }
 
     // ----- Rapports avec le héros -----
+
+    /// <summary>Devant une mangeoire à remplir, aucune ne s'interpose. Repue et sans rien à donner, une bête du troupeau laisse la place à la sauvage qu'on est en train d'amadouer.</summary>
+    private bool Yields() => Tame != null && _farm.Filling || Tame is { Ready: < 1 } b && !(_player.Bait(Def) && Hungry(b)) && All(GetTree()).Any(c => c.Tame == null && _player.Bait(c.Def) && c.GlobalPosition.DistanceTo(_player.GlobalPosition) < 5);
 
     private bool Hungry(Beast b) => b.FedUntil < _world.Day + 0.4;
 
@@ -317,6 +321,7 @@ public partial class Critter : CharacterBody3D
         foreach (Critter c in All(GetTree())) if (c != this && c.Tame == null && c.Def == Def && c.GlobalPosition.DistanceTo(GlobalPosition) < 12) { c._alarm = 4; c._think = 0; }
         if (Health > 0) return;
         Dead = true;
+        _farm.Hunted();
         CollisionMask = 0;
         if (_point != null) _point.Enabled = false;
         Sfx.Play(Def.Sound, 0.6f);

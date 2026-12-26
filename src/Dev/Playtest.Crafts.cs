@@ -96,6 +96,47 @@ public partial class Playtest
         if (_shots != null) await CraftGallery();
     }
 
+    /// <summary>Parcourt le livre des recettes : --essai --recettes [--images=dossier].</summary>
+    private async Task Reading(int seed)
+    {
+        await Load(new SaveData { Name = "Recettes", Seed = seed, Clock = 0.4, Inventory = [new(8, "bois", 5), new(9, "pierre", 3), new(10, "fibre", 4), new(11, "fer", 9)] });
+        Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
+        int Listed() => Catalog.Recipes.Count(r => GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().Any(b => b.IsVisibleInTree() && b.ToggleMode && b.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == Catalog.Items[r.Result].Name)));
+        await Press(Key.Tab);
+        await Shot("r0_sac");
+        await Click("Voir toutes les recettes");
+        await Frames(3);
+        Check(!P.Controllable && Shown().Contains("Recettes") && !Shown().Contains("Sac"), "le livre s'ouvre depuis le sac");
+        Check(Listed() == Catalog.Recipes.Length, $"toutes les recettes sont visibles ({Listed()}/{Catalog.Recipes.Length})");
+        await Shot("r1_livre");
+        await Click("Tenues");
+        await Frames(3);
+        Check(Listed() == Catalog.Recipes.Count(r => Catalog.Items[r.Result].Slot != EquipSlot.None), "l'onglet Tenues ne montre qu'elles");
+        await Click("Tout");
+        Button lame = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Lame de maître"));
+        lame.EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        Check(Shown().Any(t => t.Contains("forgeron niveau 10")) && Shown().Any(t => t.StartsWith("Trouvaille de mineur")), "une recette inconnue montre ce qu'il faut et où le trouver");
+        await Shot("r2_lame");
+        Buttons("Voir la recette")[0].EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        Check(Shown().Contains("Sert à fabriquer") && Shown().Any(t => t.StartsWith("Minerai de fer  9/2")), "un ingrédient mène à sa propre recette");
+        await Shot("r3_acier");
+        CheckButton ready = GetTree().Root.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().First(b => b.IsVisibleInTree());
+        ready.ButtonPressed = true;
+        await Frames(3);
+        Check(Listed() == Catalog.Recipes.Count(r => P.Jobs.Knows(r) && P.Bag.CanCraft(r)) && Listed() > 0, $"le filtre ne garde que le faisable ({Listed()})");
+        Buttons("Fabriquer")[0].EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        Check(P.Bag.CountOf("bois") < 5, "on fabrique depuis le livre");
+        await Shot("r4_faisables");
+        await Press(Key.L);
+        Check(P.Controllable, "la touche L referme le livre");
+        await Press(Key.L);
+        Check(!P.Controllable && Shown().Contains("Recettes"), "et le rouvre");
+        foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Recettes")) SaveStore.Delete(s.Id);
+    }
+
     /// <summary>Tous les objets des métiers côte à côte, puis l'armure d'acier portée.</summary>
     private async Task CraftGallery()
     {

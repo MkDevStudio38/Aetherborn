@@ -89,7 +89,7 @@ public static class Species
             Neck = new(0.12f, -0.08f), HipFront = new(0.095f, -0.075f), HipBack = new(0.09f, 0.07f), KneeFront = new(0.045f, -0.08f), KneeBack = new(0.035f, 0.09f), Tail = new(0.11f, 0.14f), Bow = 0.45f, Hops = true, Scale = 1.35f,
             Tints = [Colors.White, new("e0d0c0"), new("b0a49c")],
         },
-        new("cerf", "Cerf", 45, 1.2f, 7.4f, 0.36f, 1.35f)
+        new("cerf", "Cerf", 45, 1.2f, 6.5f, 0.36f, 1.35f)
         {
             Lives = [Biome.Forest, Biome.Tundra, Biome.Swamp], Group = (1, 3), Shy = 15, Meat = 4, Meshes = ["cerf", "biche"], FurScale = 1.6f,
             Neck = new(0.90f, -0.38f), HipFront = new(0.80f, -0.32f), HipBack = new(0.84f, 0.34f), KneeFront = new(0.34f, -0.325f), KneeBack = new(0.415f, 0.465f), Tail = new(0.93f, 0.52f), Bow = 1.55f, Scale = 1.08f,

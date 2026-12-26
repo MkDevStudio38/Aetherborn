@@ -143,10 +143,10 @@ public static class FarmMeshes
         }
     }
 
-    private static void Pumpkin(MeshKit k, Vector3 at, float r)
+    private static void Pumpkin(MeshKit k, Vector3 at, float r, int ribs = 10, int detail = 2)
     {
-        // Dix côtes fondues en couronne.
-        for (int i = 0; i < 10; i++) { float a = i * MathF.Tau / 10; Vector3 o = V(MathF.Cos(a), 0, MathF.Sin(a)); k.Use(Tex.Skin).Blob(at + o * r * 0.52f, V(r * (0.3f + 0.2f * MathF.Abs(o.X)), r * 0.72f, r * (0.3f + 0.2f * MathF.Abs(o.Z))), i % 2 == 0 ? Orange : Orange.Darkened(0.06f), 0.02f, 2); }
+        // Des côtes fondues en couronne.
+        for (int i = 0; i < ribs; i++) { float a = i * MathF.Tau / ribs; Vector3 o = V(MathF.Cos(a), 0, MathF.Sin(a)); k.Use(Tex.Skin).Blob(at + o * r * 0.52f, V(r * (0.3f + 0.2f * MathF.Abs(o.X)), r * 0.72f, r * (0.3f + 0.2f * MathF.Abs(o.Z))), i % 2 == 0 ? Orange : Orange.Darkened(0.06f), 0.02f, detail); }
         k.Use(Tex.Bark).Taper(at + V(0, r * 0.55f, 0), at + V(r * 0.12f, r * 1.02f, 0), r * 0.13f, r * 0.08f, 7, new Color("6d7a3a"));
     }
 
@@ -177,7 +177,7 @@ public static class FarmMeshes
                     float z = i / 3f;
                     k.Card(V(0, -0.02f, z - 0.17f), V(0, 0.105f, z), V(0.505f, 0, 0), V(0, 1, -0.75f), soil.Darkened(0.32f), soil.Lightened(0.06f), 0.4f + i * 0.2f, 0.2f + i * 0.2f)
                      .Card(V(0, -0.02f, z + 0.17f), V(0, 0.105f, z), V(0.505f, 0, 0), V(0, 1, 0.75f), soil.Darkened(0.32f), soil.Lightened(0.06f), 0.6f + i * 0.2f, 0.4f + i * 0.2f);
-                    for (int c = 0; c < 4; c++) k.Blob(V(-0.36f + c * 0.24f + i * 0.05f, 0.085f - c % 2 * 0.05f, z + (c % 2 - 0.5f) * 0.12f), V(0.055f, 0.032f, 0.045f), soil.Darkened(c % 3 * 0.07f), 0.25f, 0);
+                    for (int c = 0; c < 2; c++) k.Blob(V(-0.3f + c * 0.48f + i * 0.05f, 0.085f - c % 2 * 0.05f, z + (c % 2 - 0.5f) * 0.12f), V(0.055f, 0.032f, 0.045f), soil.Darkened(c % 3 * 0.07f), 0.25f, 0);
                 }
                 foreach (float s in new[] { -1f, 1f }) k.Card(V(0, -0.35f, 0.5f * s), V(0, 0, 0.5f * s), V(0.505f, 0, 0), V(0, 0.4f, s), soil.Darkened(0.4f), soil.Darkened(0.25f), 0.3f, 0).Card(V(0.505f * s, -0.35f, 0), V(0.505f * s, 0.03f, 0), V(0, 0, 0.5f), V(s, 0.4f, 0), soil.Darkened(0.4f), soil.Darkened(0.2f), 0.3f, 0);
                 return k.Build(PropMeshes.Matte);
@@ -192,7 +192,8 @@ public static class FarmMeshes
                     if (!ripe) continue;
                     for (int e = 0; e < 3; e++)
                     {
-                        Vector3 tip = at + V(MathF.Cos(a + e * 2.1f) * 0.11f, 0.74f + e * 0.045f, MathF.Sin(a + e * 2.1f) * 0.11f);
+                        Vector3 tip = at + V(MathF.Cos(a + e * 2.1f) * 0.11f, 0.56f + e * 0.05f, MathF.Sin(a + e * 2.1f) * 0.11f);
+                        k.Use(Tex.Plain).Taper(at + V(0, 0.1f, 0), tip, 0.008f, 0.007f, 3, foot.Lerp(stem, 0.6f));
                         k.Use(Tex.Hair).Taper(tip, tip + V(0.025f, 0.09f, 0.01f), 0.014f, 0.03f, 5, Straw).Taper(tip + V(0.025f, 0.09f, 0.01f), tip + V(0.05f, 0.21f, 0.02f), 0.03f, 0, 5, Straw.Lightened(0.12f));
                     }
                 }
@@ -211,7 +212,7 @@ public static class FarmMeshes
                 }
                 return k.Build(PropMeshes.Crop);
             case "chou_vert" or "chou_mur":
-                foreach ((float x, float z) in new[] { (-0.25f, -0.25f), (0.25f, 0.25f), (0.26f, -0.24f), (-0.24f, 0.26f) }) Cabbage(k, V(x, layer == "chou_mur" ? 0.12f : 0.07f, z), layer == "chou_mur" ? 0.2f : 0.15f, layer == "chou_mur" ? 9 : 7);
+                foreach ((float x, float z) in new[] { (-0.25f, -0.25f), (0.25f, 0.25f), (0.26f, -0.24f), (-0.24f, 0.26f) }) Cabbage(k, V(x, layer == "chou_mur" ? 0.12f : 0.07f, z), layer == "chou_mur" ? 0.2f : 0.15f, layer == "chou_mur" ? 8 : 5);
                 return k.Build(PropMeshes.Matte);
             case "citrouille_vert" or "citrouille_mur":
                 for (int i = 0; i < 11; i++)
@@ -221,7 +222,7 @@ public static class FarmMeshes
                     k.Use(Tex.Plain).Taper(at, at + V(0, 0.16f + i % 3 * 0.05f, 0), 0.012f, 0.01f, 4, Green.Darkened(0.1f));
                     k.Use(Tex.Leaves).Card(at + V(0, 0.15f + i % 3 * 0.05f, 0) - o * 0.13f, at + V(0, 0.2f + i % 3 * 0.05f, 0) + o * 0.15f, o.Cross(Vector3.Up) * 0.15f, V(0, 1, 0), Green.Darkened(0.12f), Green.Lightened(0.08f));
                 }
-                if (layer == "citrouille_mur") { Pumpkin(k, V(0.13f, 0.17f, 0.1f), 0.27f); Pumpkin(k, V(-0.27f, 0.11f, -0.24f), 0.17f); }
+                if (layer == "citrouille_mur") { Pumpkin(k, V(0.13f, 0.17f, 0.1f), 0.27f, 8, 1); Pumpkin(k, V(-0.27f, 0.11f, -0.24f), 0.17f, 6, 1); }
                 return k.Build(PropMeshes.Crop);
             default:
                 // Fourrage au fond d'une mangeoire.

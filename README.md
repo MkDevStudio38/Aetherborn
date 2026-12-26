@@ -12,14 +12,15 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | --- | --- |
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
-| Clic gauche | Frapper, récolter, creuser avec la pioche |
+| Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
 | Clic droit | Manger, se soigner, sinon lancer le sort choisi |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
-| E | Ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
+| E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
-| K | Métiers et recettes |
+| K | Métiers |
+| L | Toutes les recettes, leurs ingrédients et où les trouver |
 | J | Journal des quêtes |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
@@ -41,7 +42,10 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
-- Six métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste.
+- Sept métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste, fermier.
+- Des champs : une houe pour labourer, quatre cultures (blé, carottes, choux, citrouilles) et un arrosoir qui double la pousse.
+- Des animaux sauvages : vaches, moutons, cochons, poules, lapins et cerfs. Les quatre premiers s'apprivoisent en leur offrant trois fois à manger.
+- Un élevage : lait, laine, œufs, petits, et une mangeoire pour nourrir le troupeau en ton absence.
 - Une forge, une marmite et un alambic dans chaque village, pour vingt recettes avancées : acier, plats et potions qui renforcent quelques minutes.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
@@ -77,6 +81,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
+| `src/Farm` | Cultures, animaux sauvages et élevage |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Items` | Objets, recettes, sac, équipement |
 | `src/Art` | Modèles 3D construits par code |
@@ -128,6 +133,19 @@ Les métiers de récolte frappent plus fort, rapportent plus et trouvent une mat
 Une recette dépassée de quatre niveaux n'apprend presque plus rien. Objets et recettes sont dans `src/Crafts/Works.cs`, leurs prix dans `Market.cs`, leurs modèles dans `src/Art/CraftMeshes.cs`.
 `--essai --metiers` les exerce tous, et photographie objets et postes de travail avec `--images=dossier`.
 
+### Fonctionnement de la ferme
+
+`Crops.cs` contient les cultures et les règles du temps, `Species.cs` les animaux, `Goods.cs` les objets et recettes. `FarmKeeper` les relie au monde et `Critter` anime une bête.
+On laboure en prairie, en forêt ou au marais, hors des villages, des donjons et du château. Une plante mûre attend sans s'abîmer.
+Une bête qui a faim ne donne plus rien, mais ne meurt pas. Deux adultes nourris près d'une mangeoire font un petit. Le troupeau compte 24 bêtes au plus.
+Les corps sont d'une seule pièce et bougent dans `shaders/animal.gdshader`, sans squelette : ajouter une espèce = une sculpture dans `tools/animaux.py` et une entrée dans `Species.All`.
+`--essai --ferme` joue une saison complète, `--galerie-animaux` photographie les modèles et `--mesure-ferme` mesure leur coût.
+
+### Livre des recettes
+
+Il lit `Catalog.Recipes` : une recette ajoutée y apparaît seule. `src/Items/Sources.cs` déduit où trouver chaque ingrédient des récoltes, des monstres et des étals. Pour toute autre provenance, ajouter une ligne dans `Sources.Extra` ; un test refuse un ingrédient sans provenance.
+`--essai --recettes` le parcourt.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -153,6 +171,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
 | `tools/squelette.py PHOTOS` | Squelette |
 | `tools/bete.py` | Bête du château, sans photo |
+| `tools/animaux.py` | Animaux et leur pelage, sans photo |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.
