@@ -39,10 +39,10 @@ UP = {b["name"]: b["parent"] for b in META["bones"]}
 
 
 def morph(v, name, k):
-    """Applique une déformation de MakeHuman. Les écarts sont rangés de proche en proche sur 16 bits."""
+    """Applique une déformation de MakeHuman. Numéros et écarts sont rangés de proche en proche, sur 16 bits."""
     start, count, scale = TMETA["targets"][name]
     s = slice(start, start + count)
-    idx = TARGETS["idx"][s].astype(int)
+    idx = np.cumsum(TARGETS["idx"][s].astype(int))
     for axis, (lo, hi) in enumerate((("xlo", "xhi"), ("ylo", "yhi"), ("zlo", "zhi"))):
         step = TARGETS[lo][s].astype(int) | TARGETS[hi][s].astype(int) << 8
         v[idx, axis] += (np.cumsum(step) & 65535).astype(np.uint16).view(np.int16) * scale * k
@@ -94,6 +94,7 @@ class Body:
             for n in ([name.replace("*", s) for s in "lr"] if "*" in name else [name]):
                 morph(self.v, n, k)
         self.parts = []
+        self.layers = {}            # pièces d'armure, affichées seulement quand elles sont portées
         self.hidden = np.zeros(NV, bool)
         self.pose()
 
@@ -236,44 +237,51 @@ def export(body, name, size, cells):
     group = np.zeros((len(NAMES), len(BONES)), np.float32)
     for i, n in enumerate(NAMES):
         group[i, BONES.index(simple_bone(n))] = 1
-    pos, nor, uv, joints, weights, index = [], [], [], [], [], []
-    count = 0
-    for v, w, faces, uvs, cell in body.parts:
-        p = place(body.posed(v, w))
-        n = normals(p, faces)
-        g = w @ group
-        x0, y0, side = cells[cell]
-        seen = {}
-        for f in faces:
-            ids = []
-            for key in f:
-                if key not in seen:
-                    seen[key] = count
-                    count += 1
-                    i, t = key
-                    pos.append(p[i]); nor.append(n[i])
-                    uv.append((x0 + np.clip(uvs[t][0], 0.002, 0.998) * side, y0 + (1 - np.clip(uvs[t][1], 0.002, 0.998)) * side))
-                    top = np.argsort(-g[i])[:4]
-                    joints.append(top); weights.append(g[i][top] / g[i][top].sum())
-                ids.append(seen[key])
-            for j in range(1, len(ids) - 1):
-                index += [ids[0], ids[j], ids[j + 1]]
-    pos, nor, uv = np.array(pos, "<f4"), np.array(nor, "<f4"), np.array(uv, "<f4")
-    joints, weights, index = np.array(joints, "u1"), np.array(weights, "<f4"), np.array(index, "<u4")
+    views, accessors, data = [], [], b""
+
+    def put(array, component, kind, bounds=False):
+        nonlocal data
+        raw = array.tobytes()
+        views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(raw)})
+        acc = {"bufferView": len(views) - 1, "componentType": component, "type": kind, "count": len(array)}
+        if bounds:
+            acc |= {"min": array.min(0).tolist(), "max": array.max(0).tolist()}
+        accessors.append(acc)
+        data += raw + b"\0" * (-len(raw) % 4)
+        return len(accessors) - 1
+
+    meshes = []
+    for layer, parts in {"corps": body.parts, **body.layers}.items():
+        pos, nor, uv, joints, weights, index = [], [], [], [], [], []
+        for v, w, faces, uvs, cell in parts:
+            p = place(body.posed(v, w))
+            n = normals(p, faces)
+            g = w @ group
+            x0, y0, side = cells[cell]
+            seen = {}
+            for f in faces:
+                ids = []
+                for key in f:
+                    if key not in seen:
+                        seen[key] = len(pos)
+                        i, t = key
+                        pos.append(p[i]); nor.append(n[i])
+                        uv.append((x0 + np.clip(uvs[t][0], 0.002, 0.998) * side, y0 + (1 - np.clip(uvs[t][1], 0.002, 0.998)) * side))
+                        top = np.argsort(-g[i])[:4]
+                        joints.append(top); weights.append(g[i][top] / g[i][top].sum())
+                    ids.append(seen[key])
+                for j in range(1, len(ids) - 1):
+                    index += [ids[0], ids[j], ids[j + 1]]
+        attributes = {
+            "POSITION": put(np.array(pos, "<f4"), 5126, "VEC3", True), "NORMAL": put(np.array(nor, "<f4"), 5126, "VEC3"), "TEXCOORD_0": put(np.array(uv, "<f4"), 5126, "VEC2"),
+            "JOINTS_0": put(np.array(joints, "u1"), 5121, "VEC4"), "WEIGHTS_0": put(np.array(weights, "<f4"), 5126, "VEC4"),
+        }
+        meshes.append({"name": layer, "primitives": [{"attributes": attributes, "indices": put(np.array(index, "<u4"), 5125, "SCALAR")}]})
+        print(name, layer, len(pos), "sommets,", len(index) // 3, "triangles, taille", round(max(float(q[1]) for q in pos), 3))
     inverse = np.tile(np.eye(4, dtype="<f4"), (len(BONES), 1, 1))
     for i, b in enumerate(BONES):
         inverse[i, 3, :3] = -pivots[b]              # colonnes d'abord, comme le veut le format
-    blobs = [pos, nor, uv, joints, weights, index, inverse]
-    kinds = [(5126, "VEC3"), (5126, "VEC3"), (5126, "VEC2"), (5121, "VEC4"), (5126, "VEC4"), (5125, "SCALAR"), (5126, "MAT4")]
-    views, accessors, data = [], [], b""
-    for b, (ct, ty) in zip(blobs, kinds):
-        raw = b.tobytes()
-        views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(raw)})
-        acc = {"bufferView": len(views) - 1, "componentType": ct, "type": ty, "count": len(b)}
-        if b is pos:
-            acc |= {"min": pos.min(0).tolist(), "max": pos.max(0).tolist()}
-        accessors.append(acc)
-        data += raw + b"\0" * (-len(raw) % 4)
+    binds = put(inverse, 5126, "MAT4")
     nodes = []
     for i, b in enumerate(BONES):
         parent = PARENT[i]
@@ -284,18 +292,16 @@ def export(body, name, size, cells):
             node["children"] = kids
         nodes.append(node)
     root = len(BONES)
-    nodes += [{"name": "os", "children": [i for i, p in enumerate(PARENT) if p < 0]}, {"name": "corps", "mesh": 0, "skin": 0}]
+    nodes += [{"name": "os", "children": [i for i, p in enumerate(PARENT) if p < 0]}] + [{"name": m["name"], "mesh": i, "skin": 0} for i, m in enumerate(meshes)]
     gltf = {
-        "asset": {"version": "2.0", "generator": "tools/corps.py"}, "scene": 0, "scenes": [{"nodes": [root, root + 1]}], "nodes": nodes,
-        "meshes": [{"name": "corps", "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "JOINTS_0": 3, "WEIGHTS_0": 4}, "indices": 5}]}],
-        "skins": [{"joints": list(range(len(BONES))), "inverseBindMatrices": 6, "skeleton": root}],
+        "asset": {"version": "2.0", "generator": "tools/corps.py"}, "scene": 0, "scenes": [{"nodes": list(range(root, len(nodes)))}], "nodes": nodes, "meshes": meshes,
+        "skins": [{"joints": list(range(len(BONES))), "inverseBindMatrices": binds, "skeleton": root}],
         "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}],
     }
     js = json.dumps(gltf).encode()
     js += b" " * (-len(js) % 4)
     with open(os.path.join(OUT, name + ".glb"), "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(data)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(data), 0x004E4942) + data)
-    print(name, len(pos), "sommets,", len(index) // 3, "triangles, taille", round(float(pos[:, 1].max()), 3), {k: [round(float(x), 3) for x in p] for k, p in pivots.items()})
 
 
 # ----- Textures -----
@@ -340,24 +346,23 @@ def sheet(name, size, cells, images):
 
 
 CLOTH, LEATHER = "Fabric026_2K-JPG/Fabric026_2K_Color.jpg", "forrest_ground_03_2k_jpg/forrest_ground_03_diff_2k.jpg"
-CELLS = {"skin": (0, 0, 0.5), "tunic": (0.5, 0, 0.5), "trousers": (0, 0.5, 0.25), "shirt": (0.25, 0.5, 0.25), "leather": (0.5, 0.5, 0.25), "shoes": (0.75, 0.5, 0.25), "hair": (0.5, 0.75, 0.25), "eyes": (0.75, 0.75, 0.125), "brows": (0.875, 0.75, 0.125)}
+CELLS = {"skin": (0, 0, 0.5), "tunic": (0.5, 0, 0.5), "trousers": (0, 0.5, 0.25), "shirt": (0.25, 0.5, 0.25), "plates": (0, 0.75, 0.25), "leather": (0.5, 0.5, 0.25), "shoes": (0.75, 0.5, 0.25), "hair": (0.5, 0.75, 0.25), "eyes": (0.75, 0.75, 0.125), "brows": (0.875, 0.75, 0.125)}
 
 
-def shell(body, bones, low, high, cell, push):
-    """Pièce de cuir plaquée sur un membre : brassard ou tige de botte. low et high : hauteur le long de l'os, après mise en pose."""
+def shell(body, bones, low, high, cell, push, source=None, rounds=0.5):
+    """Pièce plaquée sur le corps ou sur un vêtement (source) : brassard, tige de botte, plastron.
+    low et high : hauteurs après mise en pose. L'image fait rounds tours de la pièce."""
+    v, w, faces = source or (body.v, FULL, quads(np.full(META["faceCount"], 4), BASE["faceVerts"], BASE["faceUVs"]))
     ids = [NAMES.index(b) for b in bones]
-    part = FULL[:, ids].sum(1)
-    p = body.posed(body.v, FULL)
+    part = w[:, ids].sum(1)
+    p = body.posed(v, w)
     ok = (part > 0.35) & (p[:, 1] > low) & (p[:, 1] < high)
-    faces = quads(np.full(META["faceCount"], 4), BASE["faceVerts"], BASE["faceUVs"])
     faces = [f for f in faces if all(ok[i] for i, _ in f)]
-    n = normals(body.v, faces)
-    inner = {i for f in faces for i, _ in f}
-    # Dépliage cylindrique autour du membre.
-    used = sorted(inner)
+    n = normals(v, faces)
+    # Dépliage cylindrique autour de la pièce.
+    used = sorted({i for f in faces for i, _ in f})
     c = p[used].mean(0)
-    uvs, table = [], {}
-    out = []
+    uvs, table, out = [], {}, []
     for f in faces:
         a = [math.atan2(p[i, 0] - c[0], p[i, 2] - c[2]) / math.tau + 0.5 for i, _ in f]
         if max(a) - min(a) > 0.5:
@@ -367,10 +372,10 @@ def shell(body, bones, low, high, cell, push):
             key = (i, round(x, 4))
             if key not in table:
                 table[key] = len(uvs)
-                uvs.append((x / 2, (p[i, 1] - low) / (high - low) * 0.9 + 0.05))
+                uvs.append((x * rounds, (p[i, 1] - low) / (high - low) * 0.9 + 0.05))
             g.append((i, table[key]))
         out.append(g)
-    body.add(body.v + n * push, FULL, out, np.array(uvs), cell)
+    body.add(v + n * push, w, out, np.array(uvs), cell)
 
 
 def belt(body, cell, height, wide, push, color_cell="leather"):
@@ -407,10 +412,45 @@ def belt(body, cell, height, wide, push, color_cell="leather"):
     body.add(np.array(ring_v), weights, out, uvs, color_cell)
 
 
+def armour(b, waist):
+    """Plastron, épaulières et jambières moulés sur la tunique et les bottes du héros."""
+    clothes = b.parts
+    v, w, faces, _, _ = [p for p in clothes if p[4] == "tunic"][0]
+    b.parts = b.layers["plastron"] = []
+    torso = [n for n in NAMES if simple_bone(n) == "torso"]
+    neck = b.at("neck01")[1]
+    shell(b, torso, waist + 0.75, neck + 0.5, "plates", 0.38, (v, w, faces), 1.0)
+    for s in "LR":
+        arm = b.at("upperarm01." + s)[1]
+        for k in range(3):                       # lames qui se recouvrent
+            shell(b, [n for n in NAMES if n.endswith("." + s) and simple_bone(n)[:3] == "arm"], arm - 1.05 - 0.45 * k, arm + 1.3 - 0.75 * k, "plates", 0.72 - 0.14 * k, (v, w, faces), 0.8)
+    b.parts = b.layers["bottes"] = []
+    ankle, knee = b.at("foot.L")[1], b.at("lowerleg01.L")[1]
+    fv, fw, ff, fu, _ = [p for p in clothes if p[4] == "shoes"][0]
+    b.add(fv, fw, ff, fu, "plates", push=0.10)
+    for s in "LR":
+        shell(b, [f"lowerleg01.{s}", f"lowerleg02.{s}", f"foot.{s}"], ankle - 0.1, knee - 0.3, "plates", 0.72, None, 1.0)
+    b.parts = clothes
+
+
+def plates(size):
+    """Tôle rayée, montée en lames horizontales rivetées."""
+    a = np.asarray(weave("Metal009_2K-JPG/Metal009_2K_Color.jpg", size, 1, "a8a49c", 0.7).convert("L"), np.float32) / 255
+    y, x = np.mgrid[0:size, 0:size] / size
+    lame = (y * 5) % 1
+    a = a * (0.86 + 0.26 * (1 - lame)) * (1 - 0.6 * np.exp(-((lame - 0.97) / 0.03) ** 2))
+    dx, dy = ((x * 16) % 1 - 0.5) / 16, (lame - 0.14) / 5
+    rivet = np.hypot(dx, dy) * 100
+    a = np.where(rivet < 0.75, a * 1.35, np.where(rivet < 1.05, a * 0.55, a))
+    soil = np.asarray(Image.open(os.path.join(PHOTOS, "rock_05_2k_jpg/rock_05_diff_2k.jpg")).convert("L").resize((size, size)), np.float32) / 255
+    a = np.clip(a * (0.72 + 0.62 * soil), 0, 1)
+    return Image.fromarray((np.dstack([a, a * 0.99, a * 0.97, np.ones_like(a)]) * 255).astype(np.uint8), "RGBA")
+
+
 def hero():
     b = Body({
-        "macrodetails/caucasian-male-young": 1, "macrodetails/universal-male-young-maxmuscle-averageweight": 0.55,
-        "macrodetails/universal-male-young-averagemuscle-averageweight": 0.45, "macrodetails/height/male-young-averagemuscle-averageweight-maxheight": 0.22,
+        "macrodetails/caucasian-male-young": 1, "macrodetails/universal-male-young-maxmuscle-averageweight": 0.35,
+        "macrodetails/universal-male-young-averagemuscle-averageweight": 0.65, "macrodetails/height/male-young-averagemuscle-averageweight-minheight": 0.12,
         "chin/chin-width-incr": 0.35, "chin/chin-prominent-incr": 0.3, "head/head-square": 0.25,
     })
     waist = b.at("spine05")[1]
@@ -423,17 +463,18 @@ def hero():
     b.wear("eyes_low-poly", "eyes")
     b.wear("eyebrows_eyebrow001", "brows")
     for s in "LR":
-        shell(b, [f"lowerleg01.{s}", f"lowerleg02.{s}", f"foot.{s}"], ankle - 0.1, knee - 0.55, "leather", 0.36)
+        shell(b, [f"lowerleg01.{s}", f"lowerleg02.{s}", f"foot.{s}"], ankle - 0.1, knee - 0.55, "leather", 0.5)
         shell(b, [f"lowerarm01.{s}", f"lowerarm02.{s}"], wrist + 0.15, elbow - 0.7, "leather", 0.24)
     belt(b, "tunic", waist + 0.55, 0.28, 0.12)
     hidden = b.hidden
     b.skin("skin", lambda f: not any(hidden[i] for i, _ in f))
+    armour(b, waist)
     export(b, "heros", 2048, CELLS)
     folds = shading("outfit_male_casualsuit03.jpg", 512, 0.9)
     sheet("heros", 2048, CELLS, {
-        "skin": tex("skin_young_caucasian_male.jpg", 1024), "tunic": weave(CLOTH, 1024, 5, "2f4a63", 0.7), "trousers": weave(CLOTH, 512, 5, "4b3f33", 0.5, folds), "shirt": weave(CLOTH, 512, 5, "8f8670", 0.6),
+        "skin": tex("skin_young_caucasian_male.jpg", 1024), "tunic": weave(CLOTH, 1024, 5, "3b4d58", 0.7), "trousers": weave(CLOTH, 512, 5, "4b3f33", 0.5, folds), "shirt": weave(CLOTH, 512, 5, "8f8670", 0.6),
         "leather": weave(LEATHER, 512, 1, "4a3222", 1.2), "shoes": tinted(tex("outfit_shoes02.jpg", 512), (0.95, 0.75, 0.6), 0.8), "hair": tinted(tex("hair_short02.png", 512), (0.62, 0.5, 0.42)),
-        "eyes": tex("eyes_brown.png", 256), "brows": tex("eyebrows_eyebrow001.png", 256),
+        "plates": plates(512), "eyes": tex("eyes_brown.png", 256), "brows": tex("eyebrows_eyebrow001.png", 256),
     })
 
 
@@ -459,8 +500,9 @@ def goblin():
     b.add(v, w, faces, uvs, "skin", lambda f: min(skull[i] for i, _ in f) < 0.8)
     b.skin("skin", lambda f: min(big[i] for i, _ in f) > 0.55)
     export(b, "gobelin", 1024, CELLS)
+    cells = {k: c for k, c in CELLS.items() if k != "plates"}
     skin = tinted(tex("skin_old_caucasian_male_bare.jpg", 1024), (0.50, 0.72, 0.42), 0.75)
-    sheet("gobelin", 1024, CELLS, {
+    sheet("gobelin", 1024, cells, {
         "skin": skin, "tunic": weave(CLOTH, 1024, 5, "4a3a28", 1.0), "trousers": weave(CLOTH, 512, 3, "3a3026"), "leather": weave(LEATHER, 512, 1, "33241a", 1.2),
         "shoes": weave(LEATHER, 512, 1, "33241a"), "hair": tex("hair_short02.png", 256), "eyes": tinted(tex("eyes_brownlight.png", 256), (1.5, 1.2, 0.4)), "brows": tex("eyebrows_eyebrow001.png", 256), "shirt": weave(CLOTH, 256, 2, "4a3a28"),
     })

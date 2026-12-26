@@ -10,7 +10,7 @@ public enum Breed { Person, Skeleton, Guardian }
 /// <summary>Corps des monstres de donjon et équipement visible du héros. Mêmes articulations que <see cref="Humanoid"/>, donc mêmes animations.</summary>
 public partial class Humanoid
 {
-    private readonly MeshInstance3D[] _worn = new MeshInstance3D[4];
+    private MeshInstance3D? _helmet;
 
     private static void Shine(Node3D joint, Action<MeshKit> shape)
     {
@@ -109,15 +109,10 @@ public partial class Humanoid
     /// <summary>Montre l'armure portée par-dessus les vêtements.</summary>
     public void Wear(Equipment worn)
     {
-        void Show(int i, Node3D joint, string? id, string part)
-        {
-            if (_worn[i] == null) joint.AddChild(_worn[i] = new MeshInstance3D());
-            _worn[i].Mesh = id == null ? null : ItemMeshes.Get(id + part);
-        }
-        Show(0, _head, worn[EquipSlot.Head]?.Id, "#porte");
-        Show(1, _torso, worn[EquipSlot.Chest]?.Id, "#porte");
-        Show(2, _shinR, worn[EquipSlot.Feet]?.Id, "#porte");
-        Show(3, _shinL, worn[EquipSlot.Feet]?.Id, "#porte");
+        if (_helmet == null) _head.AddChild(_helmet = new MeshInstance3D { Position = V(0, -0.01f, -0.012f), Scale = V(0.5f, 0.6f, 0.56f) });
+        _helmet.Mesh = worn[EquipSlot.Head]?.Id is { } helmet ? ItemMeshes.Get(helmet + "#porte") : null;
+        ShowLayer("plastron", worn[EquipSlot.Chest]?.Id);
+        ShowLayer("bottes", worn[EquipSlot.Feet]?.Id);
     }
 
     /// <summary>Bras gauche tendu pendant un sort, de 0 à 1.</summary>

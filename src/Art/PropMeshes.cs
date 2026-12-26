@@ -274,7 +274,7 @@ public static class PropMeshes
         {
             k.Taper(p + V(0, -0.1f, 0), p + V(0, 0.3f * s, 0), 0.07f * s, 0.055f * s, 7, stem).Taper(p + V(0, 0.27f * s, 0), p + V(0, 0.3f * s, 0), 0.23f * s, 0.24f * s, 10, stem.Darkened(0.15f))
              .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.17f, 0.25f) * s, cap, 0.05f, 2);
-            for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.41f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
+            for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.445f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
         }
     }
 }

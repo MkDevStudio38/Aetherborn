@@ -67,7 +67,7 @@ void fragment() {
 	shade += grassy * (air.x - 0.35) * 0.12;
 	vec3 albedo = COLOR.rgb * max(shade, vec3(0.03));
 	// Relief : la hauteur de la photo incline la lumière, sans texture supplémentaire.
-	float bump = (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045;
+	float bump = (1.0 - smoothstep(10.0, 34.0, dist)) * 0.045 * (1.0 - 0.75 * grassy);
 	if (bump > 0.0) {
 		vec3 vx = dFdx(VERTEX), vy = dFdy(VERTEX), r1 = cross(vy, NORMAL), r2 = cross(NORMAL, vx);
 		float det = dot(vx, r1);

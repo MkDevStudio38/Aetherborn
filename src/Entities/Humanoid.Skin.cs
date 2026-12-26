@@ -15,12 +15,21 @@ public partial class Humanoid
     private Skeleton3D? _bones;
     private Node3D[] _joints = [];
 
-    private static ShaderMaterial SkinOf(string name)
+    private readonly Dictionary<string, MeshInstance3D> _layers = [];
+
+    /// <param name="metal">Teinte d'une pièce d'armure, qui brille ; rien pour la peau et les habits.</param>
+    private static ShaderMaterial SkinOf(string name, Color? metal = null)
     {
-        if (Skins.TryGetValue(name, out ShaderMaterial? m)) return m;
+        string key = name + metal;
+        if (Skins.TryGetValue(key, out ShaderMaterial? m)) return m;
         m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/corps.gdshader") };
         m.SetShaderParameter("sheet", GD.Load<Texture2D>($"res://assets/corps/{name}.png"));
-        return Skins[name] = m;
+        if (metal is { } c)
+        {
+            m.SetShaderParameter("tint", c);
+            m.SetShaderParameter("shine", 0.55f);
+        }
+        return Skins[key] = m;
     }
 
     private void BuildPerson(string name)
@@ -32,6 +41,8 @@ public partial class Humanoid
         {
             var body = (MeshInstance3D)n;
             body.MaterialOverride = SkinOf(name);
+            _layers[body.Name] = body;
+            body.Visible = body.Name == "corps";
             body.CustomAabb = new Aabb(V(-1.3f, -0.6f, -1.3f), V(2.6f, 3.2f, 2.6f));      // bras levés compris
         }
         _joints = new Node3D[Bones.Length];
@@ -46,7 +57,16 @@ public partial class Humanoid
             (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
         _hips = _torso.Position.Y;
         if (_look.Cape is not { } cape) return;
-        _cape = Joint(_torso, V(0, 0.52f, 0.085f), k => k.Use(Tex.Cloth).Drape(0.2f, 0.36f, 1.12f, cape));
+        _cape = Joint(_torso, V(0, 0.5f, 0.09f), k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, cape));
+    }
+
+    /// <summary>Montre une pièce d'armure moulée sur le corps.</summary>
+    private void ShowLayer(string layer, string? item)
+    {
+        if (!_layers.TryGetValue(layer, out MeshInstance3D? piece)) return;
+        piece.Visible = item != null;
+        if (item == null) return;
+        piece.MaterialOverride = SkinOf("heros", item.EndsWith("_ancien") ? new Color("d9b36a") : item.EndsWith("_vent") ? new Color("8fa6d0") : new Color("e6e8ea"));
     }
 
     private void PoseSkin()

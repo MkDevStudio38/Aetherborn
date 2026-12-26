@@ -481,6 +481,17 @@ public partial class Playtest : Node
             await Frames(3);
             await Shot("galerie_" + name);
         }
+        foreach ((string name, float x, float y, float side) in new[] { ("heros", 0f, 1.62f, -0.35f), ("gobelin", 1.3f, 1.25f, -0.35f), ("heros_nuque", 0f, 1.6f, 9f) })
+        {
+            Vector3 face = at + new Vector3(x, y, 0);
+            cam.LookAtFromPosition(face + (side > 1 ? new Vector3(0.9f, 0.3f, 1.1f) : new Vector3(side, 0.05f, -0.95f)), face);
+            await Frames(3);
+            await Shot("galerie_visage_" + name);
+        }
+        foreach (string id in new[] { "casque_fer", "plastron_fer", "bottes_fer" }) { P.Bag.Add(id, 1); P.Worn.Wear(P.Bag, Array.FindIndex(P.Bag.Slots, s => s?.Id == id)); }
+        cam.LookAtFromPosition(at + new Vector3(-0.8f, 1.6f, -2.2f), at + new Vector3(0, 1, 0));
+        await Frames(3);
+        await Shot("galerie_armure");
         g.QueueFree();
         P.ProcessMode = ProcessModeEnum.Inherit;
         P.Bag.Add("torche", 1);
