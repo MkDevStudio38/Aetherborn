@@ -115,7 +115,7 @@ public partial class Sfx : Node
         AudioStreamPlayer v = s._voices[s._next = (s._next + 1) % s._voices.Length];
         v.Stream = wav;
         v.VolumeDb = Mathf.LinearToDb(MathF.Max(volume, 0.001f));
-        v.PitchScale = 0.92f + GD.Randf() * 0.16f;
+        v.PitchScale = name == "voix" ? 1 : 0.92f + GD.Randf() * 0.16f;          // une chanson reste juste
         v.Play();
     }
 }

@@ -22,7 +22,8 @@ public partial class OptionsView : VBoxContainer
         AddChild(Toggle("Ajuster la finesse pour rester fluide", s.AutoScale, v => { s.AutoScale = v; changed(); }));
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
         AddChild(Slider("Sensibilité de la souris", 0.2, 3, 0.1, s.Sensitivity, v => $"{v:0.0}", v => { s.Sensitivity = (float)v; changed(); }));
-        AddChild(Slider("Volume", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
+        AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
+        AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
         AddChild(Toggle("Inverser l'axe vertical", s.InvertY, v => { s.InvertY = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);

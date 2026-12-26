@@ -47,6 +47,7 @@ public static partial class UnitTests
         Heroes();
         Prowlers();
         Homesteads();
+        Tunes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
