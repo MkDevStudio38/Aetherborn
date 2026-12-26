@@ -19,7 +19,7 @@ using Godot;
 namespace Aetherborn.Dev;
 
 /// <summary>Vérifie les règles du jeu sans affichage : génération, terrain, inventaire, sauvegarde.</summary>
-public static class UnitTests
+public static partial class UnitTests
 {
     private static int _failed, _passed;
 
@@ -44,6 +44,7 @@ public static class UnitTests
         Husbandry();
         Chests();
         Heroes();
+        Homesteads();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);

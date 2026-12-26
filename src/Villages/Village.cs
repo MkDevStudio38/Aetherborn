@@ -61,7 +61,7 @@ public partial class Village : Node3D
 
     private static ShaderMaterial? _puff;
 
-    private static CpuParticles3D Smoke(Vector3 at)
+    public static CpuParticles3D Smoke(Vector3 at)
     {
         _puff ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/puff.gdshader") };
         return new CpuParticles3D

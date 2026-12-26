@@ -49,7 +49,7 @@ public partial class Critter : CharacterBody3D
     {
         AddToGroup(Group);
         CollisionLayer = 0;                 // rien ne bute contre une bête : c'est elle qui s'écarte
-        CollisionMask = 1 | 2;
+        CollisionMask = 1 | 2 | Aetherborn.Homes.Yard.HerdLayer;
         FloorMaxAngle = Mathf.DegToRad(58);
         FloorSnapLength = 0.5f;
         AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = Def.Radius }, Position = Vector3.Up * Def.Radius });

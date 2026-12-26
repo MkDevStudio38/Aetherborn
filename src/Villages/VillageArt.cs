@@ -368,6 +368,9 @@ public static class VillageArt
 
     // ----- Mobilier -----
 
+    /// <summary>Un élément de mobilier seul, posé selon la place courante de l'atelier. Sert aussi à meubler la maison du joueur.</summary>
+    public static void Furnish(VillageKit k, ThingKind kind) => Put(k, k, new Thing(kind, Vector2.Zero, 0), Style.Of(Biome.Plains));
+
     private static void Put(VillageKit k, VillageKit small, Thing t, Style s)
     {
         var iron = new Color("44423f");

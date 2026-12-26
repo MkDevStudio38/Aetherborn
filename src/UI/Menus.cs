@@ -196,6 +196,7 @@ public partial class Overlay : Control
         Add(K(Controls.Quests), "Journal des quêtes");
         Add(K(Controls.Jobs), "Métiers");
         Add(K(Controls.Recipes), "Toutes les recettes");
+        Add(K(Controls.Build), "Construire sa maison");
         Add(K(Controls.Torch), "Allumer la torche");
         Add("1 à 8, molette", "Choisir un objet");
         Add("Ctrl + molette", "Rapprocher la caméra");

@@ -112,6 +112,10 @@ public partial class Playtest
         await Click("Tenues");
         await Frames(3);
         Check(Listed() == Catalog.Recipes.Count(r => Catalog.Items[r.Result].Slot != EquipSlot.None), "l'onglet Tenues ne montre qu'elles");
+        await Click("Maison");
+        await Frames(3);
+        Check(Homes.Parts.All.All(d => Shown().Contains(d.Name)), "l'onglet Maison montre toutes les pièces et leur prix");
+        await Shot("r5_maison");
         await Click("Tout");
         Button lame = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == "Lame de maître"));
         lame.EmitSignal(BaseButton.SignalName.Pressed);

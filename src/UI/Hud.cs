@@ -21,6 +21,7 @@ public partial class Hud : Control
     private AutoScaler _scaler = null!;
     private readonly SlotView[] _slots = new SlotView[Inventory.HotbarSize];
     private ProgressBar _health = null!, _hunger = null!, _stamina = null!, _ether = null!, _foe = null!;
+    private Control _bottom = null!;
     private Control _etherBox = null!, _foeBox = null!;
     private Label _foeName = null!, _points = null!, _boons = null!;
     private SpellView _spell = null!;
@@ -74,7 +75,7 @@ public partial class Hud : Control
         // Le sort choisi, à droite de la barre d'action.
         hotbar.AddChild(_spell = new SpellView(58) { MouseFilter = MouseFilterEnum.Ignore, Key = Controls.Label(Controls.Cast) });
         bottom.With(_handName, bars, hotbar);
-        AddChild(bottom);
+        AddChild(_bottom = bottom);
         bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
         bottom.GrowHorizontal = GrowDirection.Both;
         bottom.GrowVertical = GrowDirection.Begin;
@@ -217,6 +218,7 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        _bottom.Visible = !_player.Building;          // la barre des pièces prend sa place
         _health.MaxValue = _player.MaxHealth;
         _ether.MaxValue = _player.MaxEther;
         _ether.Value = _player.Ether;
@@ -257,7 +259,7 @@ public partial class Hud : Control
         VillageSite? village = _villages.Current == null ? _villages.Guide(_player.GlobalPosition) : null;
         if (village != null && Shared(village.Position)) village = null;
         _compass.Village(village == null ? null : village.Position - _player.GlobalPosition, village == null ? "" : $"{(_villages.State(village).Found ? village.Name : "Village")}, {village.Position.DistanceTo(_player.GlobalPosition):0} m");
-        _compass.Turn(_player.Yaw, _world.Spawn - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
+        _compass.Turn(_player.Yaw, (_player.Home ?? _world.Spawn) - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
         _place.Text = $"{_keeper.Inside?.Site.Name ?? (_castle.Within ? Castle.CastleSite.Name : null) ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();

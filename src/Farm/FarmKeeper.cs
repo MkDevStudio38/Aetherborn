@@ -94,7 +94,7 @@ public partial class FarmKeeper : Node3D
                 // Perdue de vue : elle rattrape le héros par-derrière.
                 Vector3 back = hero + _player.Camera.GlobalBasis.Z with { Y = 0 } * 7;
                 float h = _world.Gen.Height(back.X, back.Z);
-                if (h < 0.3f || _world.DepthBelowSurface(hero) > 4 || !_world.HasGround(back)) continue;
+                if (h < 0.3f || _world.Built(back with { Y = h }, 1) || _world.DepthBelowSurface(hero) > 4 || !_world.HasGround(back)) continue;
                 b.At = [back.X, h + 0.4f, back.Z];
                 far = 7;
                 if (c != null) { c.GlobalPosition = back with { Y = h + 0.4f }; c.Velocity = Vector3.Zero; }
@@ -157,7 +157,7 @@ public partial class FarmKeeper : Node3D
         }
     }
 
-    private bool Roams(Vector3 at) => at.Y > 0.8f && _world.HasGround(at) && _world.DensityAt(at + Vector3.Down * 0.6f) > 0
+    private bool Roams(Vector3 at) => at.Y > 0.8f && !_world.Built(at, 8) && _world.HasGround(at) && _world.DensityAt(at + Vector3.Down * 0.6f) > 0
         && _world.Gen.VillageNear(at.X, at.Z, Villages.VillageSites.Blend) == null && _world.Gen.DungeonNear(at.X, at.Z, 14) == null && _world.Gen.CastleNear(at.X, at.Z, Castle.CastleSite.Refuge) == null
         && MathF.Abs(_world.Gen.Height(at.X + 1.5f, at.Z) - at.Y) < 1.2f && MathF.Abs(_world.Gen.Height(at.X, at.Z + 1.5f) - at.Y) < 1.2f;
 
@@ -224,7 +224,7 @@ public partial class FarmKeeper : Node3D
         Vector3 hero = _player.GlobalPosition;
         Filling = held != null && Crops.Fodder.ContainsKey(held) && State.Troughs.Any(t => t.Rations < Trough.Capacity - 3 && Flat(hero, t.X, t.Z) < 2.2f);
         bool tool = Handles(held);
-        if (_player.Controllable && !_player.Dead && (tool || State.Plots.Any(p => Flat(hero, p.X, p.Z) < 5)) && _player.AimAtTerrain() is { } hit)
+        if (_player.Controllable && !_player.Dead && !_player.Building && (tool || State.Plots.Any(p => Flat(hero, p.X, p.Z) < 5)) && _player.AimAtTerrain() is { } hit)
         {
             _aim = (Mathf.RoundToInt(hit.X), Mathf.RoundToInt(hit.Z), hit);
             _plot = State.PlotAt(_aim.Value.X, _aim.Value.Z);
@@ -252,6 +252,7 @@ public partial class FarmKeeper : Node3D
         if (World.World.Indoors(new Vector3(x, y, z)) || _world.DepthBelowSurface(new Vector3(x, y, z)) > 0.6f) return "Il faut de la terre à l'air libre.";
         if (_world.Gen.VillageNear(x, z, Villages.VillageSites.Refuge) != null) return "Les villageois tiennent à leur sol : laboure plus loin.";
         if (_world.Gen.DungeonNear(x, z, 12) != null || _world.Gen.CastleNear(x, z, Castle.CastleSite.Refuge) != null) return "Rien ne pousse près de ces vieilles pierres.";
+        if (_world.Built(new Vector3(x, y, z), 0.8f)) return "Ta maison occupe la place.";
         if (_world.Gen.BiomeAt(x, z) is not (Biome.Plains or Biome.Forest or Biome.Swamp)) return "La terre est trop pauvre ici : cherche une prairie, une forêt ou un marais.";
         if (_world.Gen.Height(x, z) < 0.4f) return "Trop près de l'eau.";
         if (SlopeAt(x, z).Length() > 0.65f) return "La pente est trop raide.";
@@ -265,6 +266,7 @@ public partial class FarmKeeper : Node3D
         if (State.Troughs.Count >= FarmState.MaxTroughs) return $"Tu as déjà posé {FarmState.MaxTroughs} mangeoires.";
         if (World.World.Indoors(at) || _world.DepthBelowSurface(at) > 3) return "Aucune bête ne descendra jusqu'ici.";
         if (_world.Gen.VillageNear(at.X, at.Z, Villages.VillageSites.Refuge) != null || _world.Gen.DungeonNear(at.X, at.Z, 12) != null || _world.Gen.CastleNear(at.X, at.Z, Castle.CastleSite.Refuge) != null) return "Installe ta ferme plus à l'écart.";
+        if (_world.Built(at, 0.8f)) return "Une mangeoire se pose dehors.";
         if (at.Y < 0.2f) return "Trop près de l'eau.";
         if (State.Plots.Any(p => Flat(at, p.X, p.Z) < 1.3f) || State.Troughs.Any(t => Flat(at, t.X, t.Z) < 1.8f)) return "Il n'y a pas la place.";
         return null;

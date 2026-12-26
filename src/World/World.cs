@@ -9,7 +9,7 @@ using Godot;
 
 namespace Aetherborn.World;
 
-public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected, Village }
+public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected, Village, House }
 
 /// <summary>
 /// Affiche le monde autour du joueur et le modifie. Trois niveaux :
@@ -436,6 +436,7 @@ public partial class World : Node3D
 
     private void FilterRemoved(List<PropInstance> props) => props.RemoveAll(p =>
     {
+        if (!p.Key.Cave && Built(p.Position, 0.35f)) return true;
         if (!_removed.TryGetValue(p.Key, out double when)) return false;
         float regrow = p.Def.RegrowDays;
         if (regrow <= 0 || Day - when < regrow) return true;
@@ -624,6 +625,7 @@ public partial class World : Node3D
         if (Indoors(center) || (Gen.DungeonNear(center.X, center.Z, 9f + radius) != null && DepthBelowSurface(center) < 12f)) return DigResult.Protected;
         if (Gen.VillageNear(center.X, center.Z, Villages.VillageSites.Refuge + radius) != null && DepthBelowSurface(center) < 12f) return DigResult.Village;
         if (Gen.CastleNear(center.X, center.Z, Castle.CastleSite.Refuge + radius) is { } castle && castle.Position.Y - center.Y < 18f) return DigResult.Protected;
+        if (Built(center, 0.3f)) return DigResult.House;
         if (center.Y - radius * 0.5f < WorldGen.BedrockY) return DigResult.Bedrock;
         // Pas de creusage au bord de l'eau : l'eau ne coule pas, une brèche ferait un trou absurde.
         for (int i = 0; i < 4; i++)
@@ -631,6 +633,22 @@ public partial class World : Node3D
             float a = i * MathF.PI / 2;
             if (Gen.Height(center.X + MathF.Cos(a) * (radius + 1), center.Z + MathF.Sin(a) * (radius + 1)) < 0.3f) return DigResult.Water;
         }
+        volume = Carve(center, radius, loosened);
+        Dug(center);
+        return DigResult.Done;
+    }
+
+    /// <summary>Aplanit le sol au-dessus d'un point, pour y asseoir une maison. L'appelant a vérifié que le lieu s'y prête.</summary>
+    public void Level(Vector3 floor, float reach)
+    {
+        // Une boule posée un peu sous le plancher : elle dégage un disque de ce rayon à sa hauteur.
+        const float Up = 1.1f;
+        Carve(floor + Vector3.Up * Up, MathF.Sqrt(Up * Up + reach * reach), []);
+    }
+
+    private float Carve(Vector3 center, float radius, List<PropInstance> loosened)
+    {
+        float volume = 0;
         var dig = new Dig(center.X, center.Y, center.Z, radius);
         foreach (var key in Remember(dig))
         {
@@ -643,7 +661,7 @@ public partial class World : Node3D
             if (DensityAt(p.Position + Vector3.Down * 0.25f) < 0) { loosened.Add(p); RemoveProp(p, true); }
         foreach (PropKey key in _removed.Keys.ToList())
             if (!key.Cave && _removed[key] < Forever && RemovedNear(key, center, radius + 1f)) _removed[key] = Forever;
-        return DigResult.Done;
+        return volume;
     }
 
     private bool RemovedNear(PropKey key, Vector3 center, float radius)
@@ -651,6 +669,29 @@ public partial class World : Node3D
         if (!_sectors.TryGetValue((key.X, key.Z), out Sector? s) || s == null) return false;
         if (Math.Abs(key.X * SectorSize + 16 - center.X) > 20 || Math.Abs(key.Z * SectorSize + 16 - center.Z) > 20) return false;
         return s.Props.Any(p => p.Key == key && p.Position.DistanceTo(center) < radius);
+    }
+
+    /// <summary>Le joueur a-t-il bâti à moins de cette distance ? Fourni par le gardien des maisons.</summary>
+    public Func<Vector3, float, bool> Built { get; set; } = (_, _) => false;
+
+    /// <summary>On vient de creuser ici.</summary>
+    public Action<Vector3> Dug { get; set; } = _ => { };
+
+    /// <summary>Hauteur du sol à la verticale d'un point, trous creusés compris, en partant d'une altitude voisine.</summary>
+    public float SurfaceAt(float x, float z, float near)
+    {
+        float y = near + 4;
+        while (y > near + 2 && DensityAt(new Vector3(x, y, z)) > 0) y -= 0.5f;          // sous un surplomb
+        while (y > near - 9 && DensityAt(new Vector3(x, y, z)) < 0) y -= 0.25f;
+        // Entre le dernier point à l'air et le premier dans la terre.
+        float air = DensityAt(new Vector3(x, y + 0.25f, z)), soil = DensityAt(new Vector3(x, y, z));
+        return soil > 0 && air < 0 ? y + 0.25f * soil / (soil - air) : y;
+    }
+
+    /// <summary>Arrache ce qui pousse dans une zone. Tant qu'une maison s'y dresse, rien n'y repousse.</summary>
+    public void Uproot(Vector3 center, float radius, Func<Vector3, bool> inside)
+    {
+        foreach (PropInstance p in PropsNear(center, radius).Where(p => !p.Key.Cave && inside(p.Position)).ToList()) RemoveProp(p);
     }
 
     public void WriteTo(SaveData save)

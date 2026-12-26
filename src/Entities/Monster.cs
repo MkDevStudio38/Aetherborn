@@ -215,7 +215,7 @@ public partial class Monster : CharacterBody3D
                 if (Def.Boss && _slam <= 0 && dist < Def.Slam - 0.4f && height < 2.5f) { Prepare(Attack.Slam, 1.15f); SpellFx.Warning((Node3D)GetParent(), GlobalPosition, Def.Slam, 1.15f, _element); }
                 else if (_beast != null && _charge <= 0 && dist is > 6 and < 22 && height < 2 && CanSee()) { Prepare(Attack.Charge, 0.95f); Sfx.Play("rugissement", 0.6f); }
                 else if (Def.Boss && _volley <= 0 && dist > 4.5f && CanSee()) Prepare(Attack.Volley, 0.8f);
-                else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f) && MyTurn()) Prepare(Attack.Swing, Def.Windup);
+                else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f) && MyTurn() && !Walled) Prepare(Attack.Swing, Def.Windup);
                 break;
             case State.Windup:
                 if (_stun > 0) { _state = State.Chase; _timer = 0.3f; break; }
@@ -283,7 +283,7 @@ public partial class Monster : CharacterBody3D
             case Attack.Swing:
                 _swing = 0.35f;
                 Sfx.Play("elan", 0.5f);
-                if (dist < Def.Range + 0.45f && height < (Def.Boss ? 2.4f : 1.6f)) _player.TakeDamage(hurt, toward * (Def.Boss ? 2.5f : 1));
+                if (dist < Def.Range + 0.45f && height < (Def.Boss ? 2.4f : 1.6f) && !Walled) _player.TakeDamage(hurt, toward * (Def.Boss ? 2.5f : 1));
                 break;
             case Attack.Slam:
                 _swing = 0.35f;
@@ -385,9 +385,12 @@ public partial class Monster : CharacterBody3D
 
     private bool CanSee()
     {
-        var q = PhysicsRayQueryParameters3D.Create(Hand, _player.GlobalPosition + Vector3.Up * 1.2f, 1);
+        var q = PhysicsRayQueryParameters3D.Create(Hand, _player.GlobalPosition + Vector3.Up * 1.2f, 1 | Homes.House.WallLayer);
         return GetWorld3D().DirectSpaceState.IntersectRay(q).Count == 0;
     }
+
+    /// <summary>Un mur bâti par le joueur le sépare du héros : aucun des deux n'atteint l'autre.</summary>
+    public bool Walled => _world.Built(GlobalPosition, 4) && GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(Hand, _player.GlobalPosition + Vector3.Up * 1.1f, Homes.House.WallLayer)).Count > 0;
 
     /// <summary>Contourne les troncs et évite de marcher dans l'eau profonde ou le vide.</summary>
     private Vector3 Avoid(Vector3 wish)

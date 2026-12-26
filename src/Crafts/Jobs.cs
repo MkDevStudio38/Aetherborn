@@ -9,7 +9,7 @@ namespace Aetherborn.Crafts;
 
 public enum Job { None, Woodcutter, Miner, Gatherer, Smith, Cook, Alchemist, Farmer }
 
-/// <summary>Poste de travail d'un village, nécessaire aux recettes avancées.</summary>
+/// <summary>Poste de travail, au village ou chez soi, nécessaire aux recettes avancées.</summary>
 public enum Bench { None, Forge, Kitchen, Alembic }
 
 public sealed record JobDef(Job Job, string Id, string Name, string Icon, string Learn)
@@ -36,7 +36,7 @@ public sealed class Jobs
         new(Job.Woodcutter, "bucheron", "Bûcheron", "hache", "Abats des arbres.") { Perk = l => $"Coups {l * 6} % plus forts sur les arbres, {l * 8} % de chances d'un bois en plus{Rare(Job.Woodcutter, l)}." },
         new(Job.Miner, "mineur", "Mineur", "pioche", "Casse des rochers et des filons, creuse la pierre.") { Perk = l => $"Coups {l * 6} % plus forts sur la roche, {l * 8} % de chances d'un minerai en plus{Rare(Job.Miner, l)}." },
         new(Job.Gatherer, "cueilleur", "Cueilleur", "herbe_lune", "Ramasse baies, champignons, herbes et fleurs.") { Perk = l => $"{l * 8} % de chances d'une plante en plus{Rare(Job.Gatherer, l)}{(l >= 2 ? ", le double la nuit" : "")}." },
-        new(Job.Smith, "forgeron", "Forgeron", "acier", "Fabrique outils, armes et armures.") { Perk = _ => "Chaque niveau ouvre des recettes d'acier, à la forge d'un village." },
+        new(Job.Smith, "forgeron", "Forgeron", "acier", "Fabrique outils, armes et armures.") { Perk = _ => "Chaque niveau ouvre des recettes d'acier, à la forge d'un village ou de ta maison." },
         new(Job.Cook, "cuisinier", "Cuisinier", "ragout", "Prépare des plats.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à la marmite. Les meilleurs plats renforcent pour quelques minutes." },
         new(Job.Alchemist, "alchimiste", "Alchimiste", "potion_force", "Prépare remèdes, fioles et potions.") { Perk = l => $"{l * 3} % de chances de réussir une double fournée à l'alambic. Les potions renforcent pour quelques minutes." },
         new(Job.Farmer, "fermier", "Fermier", "ble", "Sème, récolte tes champs et soigne tes bêtes.") { Perk = l => $"Tes cultures poussent {l * 5} % plus vite, et {l * 8} % de chances d'une récolte, d'un œuf, d'un lait ou d'une laine en plus." },
@@ -62,7 +62,7 @@ public sealed class Jobs
 
     public static string BenchName(Bench b) => b switch { Bench.Forge => "forge", Bench.Kitchen => "marmite", Bench.Alembic => "alambic", _ => "" };
     /// <summary>« à la forge », pour finir une phrase.</summary>
-    public static string AtBench(Bench b) => b switch { Bench.Forge => "à la forge d'un village", Bench.Kitchen => "à la marmite d'un village", Bench.Alembic => "à l'alambic d'un village", _ => "n'importe où" };
+    public static string AtBench(Bench b) => b switch { Bench.Forge => "à la forge, au village ou chez toi", Bench.Kitchen => "à la marmite, au village ou chez toi", Bench.Alembic => "à l'alambic, au village ou chez toi", _ => "n'importe où" };
     public static Job JobOf(Bench b) => b switch { Bench.Forge => Job.Smith, Bench.Kitchen => Job.Cook, Bench.Alembic => Job.Alchemist, _ => Job.None };
 
     public static string Title(int level) => level switch { 0 => "Débutant", < 3 => "Apprenti", < 6 => "Compagnon", < 10 => "Artisan", _ => "Maître" };

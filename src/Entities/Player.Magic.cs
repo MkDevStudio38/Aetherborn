@@ -23,6 +23,10 @@ public partial class Player
     public Interactable? Near { get; private set; }
     /// <summary>Endroit où l'on se relève et reprend la partie : la porte du donjon en cours, sinon rien.</summary>
     public Vector3? Shelter { get; set; }
+    /// <summary>À côté de son lit : là où l'on se relève, à défaut d'abri plus proche.</summary>
+    public Vector3? Home { get; set; }
+    /// <summary>En train de bâtir : les clics posent des pièces au lieu de frapper.</summary>
+    public bool Building { get; set; }
 
     private float _casting = -1, _sinceCast = 99;
     private bool _released, _castAsked;

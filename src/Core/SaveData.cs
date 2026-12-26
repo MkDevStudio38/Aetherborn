@@ -43,6 +43,8 @@ public sealed class SaveData
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
     public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
     public Quests.QuestLog Quests { get; set; } = new();
+    /// <summary>Maisons, clôtures et lit du joueur.</summary>
+    public Homes.HomeState Home { get; set; } = new();
     /// <summary>Champs, mangeoires et troupeau.</summary>
     public Farm.FarmState Farm { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();

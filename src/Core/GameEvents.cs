@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse », « semis », « moisson », « apprivoise », « elevage », « naissance », « chasse ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse », « construction » (une pièce posée), « nuit » (dormir dans son lit), « semis », « moisson », « apprivoise », « elevage », « naissance », « chasse ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
     /// <summary>Un métier gagne un niveau : son identifiant (« bucheron », « forgeron »…) et le niveau atteint.</summary>
@@ -64,6 +64,7 @@ public sealed class Objectives
         new("Fabrique une houe, laboure et sème des graines trouvées dans les herbes", "feat", "semis", 1),
         new("Récolte ton champ quand il est mûr", "feat", "moisson", 1),
         new("Apprivoise un animal en lui offrant trois fois à manger", "feat", "apprivoise", 1),
+        new("Bâtis ta maison et passes-y la nuit dans ton lit", "feat", "nuit", 1),
     ];
 
     private readonly GameEvents _events;

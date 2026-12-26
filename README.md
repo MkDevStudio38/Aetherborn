@@ -16,12 +16,13 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Clic droit | Manger, se soigner, sinon lancer le sort choisi |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
-| E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre, franchir une porte, parler, commercer |
+| E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
 | K | Métiers |
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
 | J | Journal des quêtes |
+| B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
 | Avancer contre une paroi | Grimper |
@@ -54,6 +55,9 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
+- Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
+- Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
+- Des clôtures, des portillons et des lampadaires pour aménager les alentours.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -78,6 +82,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
+| `src/Homes` | Maison du joueur : pièces, règles, construction, meubles et clôtures |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
@@ -99,7 +104,7 @@ La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les run
 ### Fonctionnement des villages
 
 Les emplacements, les plans, les noms et les arrivages se déduisent de la graine de l'île. Le terrain est aplani sous chaque village, et aucune grotte n'y débouche.
-Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons ne se visitent pas encore.
+Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons des villageois ne se visitent pas.
 Toutes les règles du commerce sont dans `src/Villages/Market.cs` : une ligne par marchandise, une par troc. Chaque étal se regarnit tous les jours de jeu, et la bourse des marchands est limitée.
 Les tests vérifient qu'acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or.
 `--essai --village` joue une visite complète, `--essai --galerie-village --images=dossier` photographie les villages, et `--essai --mesure-village` mesure leur coût.
@@ -145,6 +150,14 @@ Les corps sont d'une seule pièce et bougent dans `shaders/animal.gdshader`, san
 
 Il lit `Catalog.Recipes` : une recette ajoutée y apparaît seule. `src/Items/Sources.cs` déduit où trouver chaque ingrédient des récoltes, des monstres et des étals. Pour toute autre provenance, ajouter une ligne dans `Sources.Extra` ; un test refuse un ingrédient sans provenance.
 `--essai --recettes` le parcourt.
+
+### Fonctionnement des maisons
+
+Une maison est un plan de cases de 2,5 m. `src/Homes/Parts.cs` liste les pièces et leur prix, `HousePlan` dit ce qui tient, sans affichage, et `HouseArt` en tire un seul modèle, reconstruit à chaque pose.
+Le toit monte depuis ses bords : sa forme suit celle de la maison, quelle qu'elle soit. Un étage dépasse d'une case le mur qui le porte, un toit de deux.
+Poser une fondation déblaie la terre qui dépasserait du plancher. On ne bâtit pas près d'un village, d'un donjon, du château ou de l'eau. Démonter une pièce rend tous ses matériaux.
+Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient à travers ses murs. Une seule flamme, la plus proche, éclaire vraiment.
+`--essai --maison` bâtit, meuble et habite une maison, `--essai --galerie-maison --images=dossier` photographie trois exemples, et `--essai --mesure-maison` en mesure le coût.
 
 ### Fonctionnement du terrain
 

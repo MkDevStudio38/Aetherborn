@@ -72,7 +72,7 @@ public partial class Player : CharacterBody3D
         AddChild(_body = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") }));
         AddChild(_yaw = new Node3D { Position = Vector3.Up * 1.55f, Rotation = new Vector3(0, _startYaw, 0) });
         _body.Rotation = new Vector3(0, _startYaw, 0);
-        _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
+        _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1 | Aetherborn.Homes.House.WallLayer, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
         _arm.AddExcludedObject(GetRid());
         _arm.AddChild(Camera = new Camera3D { Fov = 68, Near = 0.12f, Far = 620, Current = true });
         // Ombre ronde très légère : garde le héros ancré au sol quand les ombres sont coupées.
@@ -206,7 +206,7 @@ public partial class Player : CharacterBody3D
         }
         _blob.Visible = IsOnFloor() && !_swimming && !_settings.Shadows;
         Near = Controllable && !Dead ? FindInteractable() : null;
-        Target = Controllable && !Dead && Near == null ? FindTarget() : null;
+        Target = Controllable && !Dead && !Building && Near == null ? FindTarget() : null;
     }
 
     private MeshInstance3D _blob = null!;
@@ -307,7 +307,7 @@ public partial class Player : CharacterBody3D
             // Le clic est mémorisé : même très bref, entre deux images, il compte.
             bool asked = _attackAsked;
             _attackAsked = false;
-            if (!Controllable || Dead || !(asked || Input.IsActionPressed(Controls.Attack))) return;
+            if (!Controllable || Dead || Building || !(asked || Input.IsActionPressed(Controls.Attack))) return;
             if (InHand?.Def.Consumable == true) { if (asked) Consume(Slot); return; }
             if (Stamina < 4) return;
             _swing = 0;
@@ -334,6 +334,7 @@ public partial class Player : CharacterBody3D
             d.Y = 0;
             float reach = d.Length() - MathF.Max(0, g.Def.Radius - 0.32f);
             if (height > (g.Def.Floats ? 2.6f : 1.8f) || reach > 2.5f || (reach > 0.7f && d.Normalized().Dot(forward) < 0.35f)) continue;
+            if (g.Walled) continue;
             g.TakeDamage(damage * (0.9f + GD.Randf() * 0.2f), forward, tool?.Element ?? Magic.Element.None);
             Enchant(g, tool);
             hit = true;
@@ -387,6 +388,7 @@ public partial class Player : CharacterBody3D
             case DigResult.Bedrock: _events.OnMessage("La roche mère est incassable."); Sfx.Play("pierre"); return;
             case DigResult.Protected: _events.OnMessage("Une magie ancienne protège ces pierres."); Sfx.Play("pierre"); return;
             case DigResult.Village: _events.OnMessage("Les villageois tiennent à leur sol : creuse plus loin."); return;
+            case DigResult.House: _events.OnMessage("Creuser ici ferait tomber ta maison."); return;
             case DigResult.NotLoaded: return;
         }
         Farm?.Dug(hit, radius);
@@ -472,6 +474,15 @@ public partial class Player : CharacterBody3D
         Died?.Invoke();
     }
 
+    /// <summary>Une nuit dans un vrai lit : on se réveille guéri, avec un petit creux.</summary>
+    public void Rest()
+    {
+        Health = MaxHealth;
+        Ether = MaxEther;
+        Stamina = 100;
+        Hunger = MathF.Max(MathF.Min(Hunger, 15), Hunger - 15);
+    }
+
     public void Respawn()
     {
         Dead = false;
@@ -481,7 +492,7 @@ public partial class Player : CharacterBody3D
         Hunger = MathF.Max(Hunger, 60);
         Stamina = 100;
         Velocity = _knock = Vector3.Zero;
-        Position = Shelter ?? _world.Spawn + Vector3.Up * 0.3f;
+        Position = Shelter ?? Home ?? _world.Spawn + Vector3.Up * 0.3f;
         _body.Rotation = Vector3.Zero;
     }
 }
