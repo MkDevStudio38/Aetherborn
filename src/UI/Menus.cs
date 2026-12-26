@@ -188,9 +188,11 @@ public partial class Overlay : Control
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add("Clic droit", "Manger ou se soigner avec l'objet en main");
-        Add(K(Controls.Interact), "Ramasser");
-        Add($"{K(Controls.Bag)}", "Sac et fabrication");
+        Add($"Clic droit, {K(Controls.Cast)}", "Lancer le sort choisi (clic droit : manger, si l'objet en main se mange)");
+        Add(K(Controls.NextSpell), "Changer de sort");
+        Add(K(Controls.Interact), "Ramasser, ouvrir, entrer");
+        Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
+        Add(K(Controls.Skills), "Compétences et sorts");
         Add(K(Controls.Torch), "Allumer la torche");
         Add("1 à 8, molette", "Choisir un objet");
         Add("Ctrl + molette", "Rapprocher la caméra");
@@ -198,9 +200,9 @@ public partial class Overlay : Control
         return new PanelContainer().With(UiKit.Column(16).With(UiKit.Label("Commandes", 28, UiKit.Gold, true), grid, UiKit.Button("Retour", back)));
     }
 
-    public static Control DeathScreen(Action respawn, Action leave)
+    public static Control DeathScreen(bool dungeon, Action respawn, Action leave)
     {
-        Label title = UiKit.Label("Tu es tombé au combat", 34, UiKit.Text, true), sub = UiKit.Label("Ton sac est intact. Tu te relèves au point de départ.", 18, UiKit.Muted);
+        Label title = UiKit.Label("Tu es tombé au combat", 34, UiKit.Text, true), sub = UiKit.Label($"Ton sac est intact. Tu te relèves {(dungeon ? "devant le donjon" : "au point de départ")}.", 18, UiKit.Muted);
         title.HorizontalAlignment = sub.HorizontalAlignment = HorizontalAlignment.Center;
         var buttons = UiKit.Row().With(UiKit.Button("Se relever", respawn, 200), UiKit.Button("Sauvegarder et quitter", leave, 240));
         buttons.Alignment = BoxContainer.AlignmentMode.Center;

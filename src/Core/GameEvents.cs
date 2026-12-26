@@ -16,12 +16,15 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence ».</summary>
+    public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
 
     public void OnItemGained(string id, int count) => ItemGained?.Invoke(id, count);
     public void OnItemCrafted(string id) => ItemCrafted?.Invoke(id);
     public void OnEnemyKilled(string kind) => EnemyKilled?.Invoke(kind);
     public void OnCaveEntered() => CaveEntered?.Invoke();
+    public void OnFeat(string kind) => Feat?.Invoke(kind);
     public void OnMessage(string text) => Message?.Invoke(text);
     public void OnBiomeEntered(Biome b) => BiomeEntered?.Invoke(b);
 }
@@ -43,6 +46,12 @@ public sealed class Objectives
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),
         new("Forge une épée de fer", "craft", "epee_fer", 1),
+        new("Trouve un donjon : suis la porte sur la boussole", "feat", "donjon", 1),
+        new("Touche l'autel du donjon pour apprendre un sort", "feat", "autel", 1),
+        new("Lance ton sort", "feat", "sort", 1),
+        new("Éveille les runes et terrasse le gardien du donjon", "kill", "gardien", 1),
+        new("Dépense un point de compétence", "feat", "competence", 1),
+        new("Apprends les quatre sorts élémentaires", "feat", "autel", 4),
     ];
 
     private readonly GameEvents _events;
@@ -57,6 +66,7 @@ public sealed class Objectives
         events.ItemGained += (id, n) => Report("item", id, n);
         events.ItemCrafted += id => Report("craft", id, 1);
         events.EnemyKilled += kind => Report("kill", kind, 1);
+        events.Feat += kind => Report("feat", kind, 1);
         events.CaveEntered += () => Report("cave", "", 1);
     }
 

@@ -48,6 +48,7 @@ public partial class Player
     /// <summary>Gère l'escalade. Renvoie vrai si elle remplace le déplacement normal pour cette image.</summary>
     private bool Climb(float dt, Vector2 input, Vector3 dir, bool active)
     {
+        if (World.World.Indoors(GlobalPosition)) return _climbing = false;      // la maçonnerie des donjons ne se grimpe pas
         _offWall -= dt;
         if (!active || _swimming || _offWall > 0) { _climbing = false; return false; }
         if (!_climbing)

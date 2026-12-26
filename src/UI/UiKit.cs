@@ -181,7 +181,7 @@ public partial class SlotView : PanelContainer
     {
         _icon.Texture = stack == null ? null : UiKit.Icon(stack.Id);
         _count.Text = stack is { Count: > 1 } ? stack.Count.ToString() : "";
-        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Consumable ? "\nClic droit pour consommer" : "")}";
+        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Stats is { Length: > 0 } s ? "\n" + s : "")}{(stack.Def.Consumable ? "\nClic droit pour consommer" : stack.Def.Slot != EquipSlot.None ? "\nClic droit pour porter" : "")}";
         if (selected != _selected) { _selected = selected; Restyle(); }
     }
 

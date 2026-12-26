@@ -8,6 +8,9 @@ public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, 
 {
     public Color? Cape { get; init; }
     public bool Goblin { get; init; }
+    public Breed Breed { get; init; }
+    /// <summary>Couleur des yeux et des cristaux (monstres de donjon).</summary>
+    public Color Glow { get; init; }
 }
 
 /// <summary>Personnage articulé, animé par calcul (marche, saut, frappe). Regarde vers -Z.</summary>
@@ -16,7 +19,7 @@ public partial class Humanoid : Node3D
     private readonly Look _look;
     private Node3D _torso = null!, _head = null!, _armL = null!, _armR = null!, _legL = null!, _legR = null!, _shinL = null!, _shinR = null!, _foreR = null!, _foreL = null!;
     private Node3D? _cape;
-    private Node3D _lids = null!;
+    private Node3D? _lids;
     private float _life, _blink = 2, _glance, _glanceAt, _glanceTimer = 3;
     private MeshInstance3D _held = null!, _offhand = null!;
     private float _phase, _blend;
@@ -49,6 +52,7 @@ public partial class Humanoid : Node3D
 
     public override void _Ready()
     {
+        if (_look.Breed != Breed.Person) { BuildBreed(); return; }
         Look l = _look;
         bool g = l.Goblin;
         Color belt = new("4a3324"), sleeve = l.Tunic.Darkened(0.12f);
@@ -153,7 +157,7 @@ public partial class Humanoid : Node3D
         float s = MathF.Sin(_phase), stride = 0.72f * _blend;
         _life += dt;
         float still = 1 - MathF.Min(1, _blend * 2), breath = MathF.Sin(_life * 2.1f) * (0.025f + 0.02f * still);
-        if ((_blink -= dt) < 0) { _lids.Visible = _blink > -0.13f; if (_blink < -0.13f) _blink = 1.5f + GD.Randf() * 4; }
+        if ((_blink -= dt) < 0) { if (_lids != null) _lids.Visible = _blink > -0.13f; if (_blink < -0.13f) _blink = 1.5f + GD.Randf() * 4; }
         // À l'arrêt, le regard se promène.
         if ((_glanceTimer -= dt) < 0) { _glanceTimer = 1.2f + GD.Randf() * 3.5f; _glanceAt = GD.Randf() < 0.4f ? 0 : (GD.Randf() - 0.5f) * 1.3f; }
         _glance = Mathf.Lerp(_glance, _glanceAt * still, 1 - MathF.Exp(-dt * 5));
@@ -207,6 +211,7 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
+        if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
     }
 

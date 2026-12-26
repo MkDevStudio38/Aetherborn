@@ -17,6 +17,7 @@ public sealed class MeshKit
     private readonly Random _rng;
     private Tex _tex = Tex.Plain;
     private bool _facets;
+    private int _wrap = 1;
 
     public MeshKit(int seed = 1) => _rng = new Random(seed);
 
@@ -25,6 +26,16 @@ public sealed class MeshKit
 
     /// <summary>Arêtes vives pour les formes suivantes : cristaux, lames.</summary>
     public MeshKit Facets(bool on = true) { _facets = on; return this; }
+
+    private Transform3D _place = Transform3D.Identity;
+
+    /// <summary>Déplace et oriente les formes suivantes : plusieurs objets tiennent ainsi dans un seul modèle.</summary>
+    public MeshKit Place(Vector3 at, float yaw = 0, float scale = 1) { _place = new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale), at); return this; }
+
+    /// <summary>Répète la texture en miroir autour des troncs de cône suivants, pour les gros fûts.</summary>
+    public MeshKit Wrap(int times) { _wrap = times; return this; }
+
+    private float Around(int i, int sides) => _wrap == 1 ? i / (float)sides : 1 - MathF.Abs(i * _wrap / (float)sides % 2 - 1);
 
     private float Rnd(float amount) => ((float)_rng.NextDouble() - 0.5f) * 2f * amount;
 
@@ -43,7 +54,7 @@ public sealed class MeshKit
         Vector3 face = (c.P - a.P).Cross(b.P - a.P);
         if (face.LengthSquared() < 1e-12f) return;
         if (face.Dot(a.N + b.N + c.N) < 0) (b, c) = (c, b);
-        foreach (Vert v in (ReadOnlySpan<Vert>)[a, b, c]) { _v.Add(v.P); _n.Add(v.N); _c.Add(v.C); _uv.Add(Cell(v.Uv)); }
+        foreach (Vert v in (ReadOnlySpan<Vert>)[a, b, c]) { _v.Add(_place * v.P); _n.Add((_place.Basis * v.N).Normalized()); _c.Add(v.C); _uv.Add(Cell(v.Uv)); }
     }
 
     /// <summary>Tronc de cône entre deux points (r1 = 0 donne une pointe). <paramref name="flat"/> l'aplatit d'avant en arrière.</summary>
@@ -69,7 +80,7 @@ public sealed class MeshKit
         for (int i = 0; i < sides; i++)
         {
             int j = i + 1;
-            float s0 = i / (float)sides, s1 = j / (float)sides;
+            float s0 = Around(i, sides), s1 = Around(j, sides);
             Vector3 flatN = (n[i] + n[j]).Normalized(), ni = sharp ? flatN : n[i], nj = sharp ? flatN : n[j];
             Vert ai = new(a[i], ni, color, new(s0, 1)), aj = new(a[j], nj, color, new(s1, 1)), bi = new(b[i], ni, top, new(s0, 0)), bj = new(b[j], nj, top, new(s1, 0));
             Tri(ai, aj, bi);
@@ -174,7 +185,8 @@ public sealed class MeshKit
         return this;
     }
 
-    public ArrayMesh Build(Material material)
+    /// <param name="light">Lumière précalculée d'un point (position, normale), rangée dans UV2 pour les décors de donjon.</param>
+    public ArrayMesh Build(Material material, Func<Vector3, Vector3, Vector2>? light = null)
     {
         // Regroupe les sommets identiques : la carte graphique en calcule deux à trois fois moins.
         var map = new Dictionary<(Vector3, Vector3, Color, Vector2), int>();
@@ -196,6 +208,12 @@ public sealed class MeshKit
         arrays[(int)Mesh.ArrayType.Normal] = n.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = c.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray();
+        if (light != null)
+        {
+            var baked = new Vector2[v.Count];
+            for (int i = 0; i < baked.Length; i++) baked[i] = light(v[i], n[i]);
+            arrays[(int)Mesh.ArrayType.TexUV2] = baked;
+        }
         arrays[(int)Mesh.ArrayType.Index] = idx;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Aetherborn.Magic;
 using Godot;
 
 namespace Aetherborn.Art;
@@ -73,9 +74,78 @@ public static class ItemMeshes
                  .Taper(V(0, 0.14f, 0), V(0, 0.82f, 0), 0.075f, 0.055f, 4, head, 0, 0.3f).Taper(V(0, 0.82f, 0), V(0, 1.0f, 0), 0.055f, 0, 4, head, 0, 0.3f)
                  .Blob(V(0, -0.17f, 0), Vector3.One * 0.05f, id == "epee" ? Stone : Gold, 0);
                 break;
+            case "baton":
+                k.Use(Tex.Wood).Taper(V(0, -0.55f, 0), V(0.02f, 0.62f, 0), 0.03f, 0.036f, 10, new Color("8a6446")).Use(Tex.Leather).Taper(V(0, -0.1f, 0), V(0, 0.12f, 0), 0.042f, 0.042f, 10, new Color("3b2a3f"));
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = i * MathF.Tau / 3;
+                    Vector3 o = V(MathF.Cos(a), 0, MathF.Sin(a));
+                    k.Use(Tex.Wood).Taper(V(0.02f, 0.6f, 0), V(0.02f, 0.75f, 0) + o * 0.13f, 0.03f, 0.024f, 8, new Color("8a6446")).Taper(V(0.02f, 0.75f, 0) + o * 0.13f, V(0.02f, 0.97f, 0) + o * 0.05f, 0.024f, 0.004f, 8, new Color("6d4d3a"));
+                }
+                k.Use(Tex.Plain).Facets().Taper(V(0.02f, 0.8f, 0), V(0.02f, 0.95f, 0), 0.075f, 0, 6, new Color("8be6f2")).Taper(V(0.02f, 0.8f, 0), V(0.02f, 0.66f, 0), 0.075f, 0, 6, new Color("58bfe0"));
+                break;
+            case "lame_feu" or "lame_eau" or "lame_air":
+                Element el = Aetherborn.Items.Catalog.Items[id].Element;
+                bool rapier = el == Element.Air;
+                Color glow = el.Tint(), steel = Iron.Lerp(glow, 0.3f);
+                k.Use(Tex.Leather).Taper(V(0, -0.15f, 0), V(0, 0.12f, 0), 0.03f, 0.03f, 9, new Color("2e2430")).Use(Tex.Metal).Blob(V(0, -0.18f, 0), Vector3.One * 0.05f, glow, 0)
+                 .Taper(V(0, 0.13f, 0), V(0.21f, 0.2f, 0), 0.036f, 0.016f, 8, Gold).Taper(V(0, 0.13f, 0), V(-0.21f, 0.2f, 0), 0.036f, 0.016f, 8, Gold)
+                 .Taper(V(0, 0.14f, 0), V(0, rapier ? 0.95f : 0.85f, 0), rapier ? 0.045f : 0.095f, rapier ? 0.028f : 0.075f, 4, steel, 0, 0.28f).Taper(V(0, rapier ? 0.95f : 0.85f, 0), V(0, rapier ? 1.22f : 1.08f, 0), rapier ? 0.028f : 0.075f, 0, 4, glow, 0, 0.28f)
+                 .Use(Tex.Plain).Taper(V(0, 0.18f, 0), V(0, 0.84f, 0), 0.03f, 0.016f, 4, glow.Lightened(0.35f), 0, 1.15f);
+                break;
+            case "lame_terre":
+                k.Use(Tex.Wood).Taper(V(0, -0.25f, 0), V(0, 0.7f, 0), 0.036f, 0.04f, 10, new Color("8a6446")).Use(Tex.Rock).Blob(V(0, 0.84f, 0), V(0.25f, 0.2f, 0.18f), new Color("8a8478"), 0.1f, 2)
+                 .Use(Tex.Metal).Taper(V(0, 0.62f, 0), V(0, 0.72f, 0), 0.07f, 0.09f, 12, Gold).Use(Tex.Plain).Facets();
+                for (int i = 0; i < 5; i++) { float a = i * 1.257f; k.Taper(V(MathF.Cos(a) * 0.16f, 0.84f + MathF.Sin(a) * 0.12f, 0), V(MathF.Cos(a) * 0.36f, 0.84f + MathF.Sin(a) * 0.3f, 0), 0.05f, 0, 6, Element.Earth.Tint()); }
+                break;
+            case "fiole_ether":
+                k.Use(Tex.Plain).Blob(V(0, 0.22f, 0), V(0.2f, 0.21f, 0.2f), new Color("6f8ff0"), 0, 2).Taper(V(0, 0.38f, 0), V(0, 0.54f, 0), 0.07f, 0.065f, 12, new Color("b9cdf6")).Use(Tex.Wood).Taper(V(0, 0.52f, 0), V(0, 0.64f, 0), 0.075f, 0.065f, 12, Wood)
+                 .Use(Tex.Leather).Taper(V(0, 0.36f, 0), V(0, 0.4f, 0), 0.1f, 0.09f, 12, new Color("5b3a28"));
+                break;
+            case "casque_fer" or "heaume_ancien" or "casque_fer#porte" or "heaume_ancien#porte": Helmet(k, id.StartsWith("heaume")); break;
+            case "plastron_fer" or "plastron_ancien" or "plastron_fer#porte" or "plastron_ancien#porte": Cuirass(k, id.StartsWith("plastron_ancien")); break;
+            case "bottes_fer" or "bottes_vent":
+                k.Place(V(-0.14f, 0.38f, 0), 0.3f); Boot(k, id == "bottes_vent"); k.Place(V(0.16f, 0.38f, 0.05f), 0.3f); Boot(k, id == "bottes_vent");
+                break;
+            case "bottes_fer#porte" or "bottes_vent#porte": Boot(k, id.StartsWith("bottes_vent")); break;
+            case "amulette_feu" or "amulette_eau" or "amulette_terre" or "amulette_air":
+                Color gem = Aetherborn.Items.Catalog.Items[id].Element.Tint();
+                for (int i = 0; i < 18; i++)
+                {
+                    float a = i * MathF.Tau / 18, b = (i + 1) * MathF.Tau / 18;
+                    k.Use(Tex.Metal).Taper(V(MathF.Cos(a) * 0.26f, 0.55f + MathF.Sin(a) * 0.3f, 0), V(MathF.Cos(b) * 0.26f, 0.55f + MathF.Sin(b) * 0.3f, 0), 0.02f, 0.02f, 6, Gold);
+                }
+                k.Taper(V(0, 0.16f, -0.03f), V(0, 0.16f, 0.03f), 0.17f, 0.17f, 18, Gold).Use(Tex.Plain).Blob(V(0, 0.16f, 0.03f), V(0.115f, 0.115f, 0.07f), gem, 0, 2);
+                break;
             default: k.Blob(V(0, 0.25f, 0), Vector3.One * 0.25f, Colors.Magenta); break;
         }
-        return k.Build(id == "cristal" ? PropMeshes.Glow : PropMeshes.Matte);
+        return k.Build(id is "cristal" or "fiole_ether" ? PropMeshes.Glow : PropMeshes.Matte);
+    }
+
+    // Les pièces d'armure se posent telles quelles sur les articulations du héros (voir Humanoid.Wear).
+    private static void Helmet(MeshKit k, bool old)
+    {
+        Color m = old ? new Color("b8975a") : Iron, dark = m.Darkened(0.25f);
+        k.Use(Tex.Metal).Blob(V(0, 0.305f, 0.02f), V(0.225f, 0.2f, 0.225f), m, 0, 2).Taper(V(0, 0.2f, 0.015f), V(0, 0.275f, 0.015f), 0.232f, 0.236f, 20, dark)
+         .Taper(V(0, 0.28f, -0.215f), V(0, 0.12f, -0.225f), 0.028f, 0.02f, 8, dark).Blob(V(0.185f, 0.17f, -0.02f), V(0.045f, 0.12f, 0.11f), m, 0).Blob(V(-0.185f, 0.17f, -0.02f), V(0.045f, 0.12f, 0.11f), m, 0);
+        if (!old) { k.Taper(V(0, 0.48f, 0.02f), V(0, 0.56f, 0.02f), 0.04f, 0, 10, dark); return; }
+        foreach (float s in new[] { -1f, 1f }) k.Use(Tex.Skin).Taper(V(0.19f * s, 0.34f, 0.02f), V(0.36f * s, 0.42f, 0), 0.055f, 0.04f, 10, new Color("e6dcc0")).Taper(V(0.36f * s, 0.42f, 0), V(0.4f * s, 0.6f, -0.06f), 0.04f, 0, 10, new Color("e6dcc0"));
+    }
+
+    private static void Cuirass(MeshKit k, bool old)
+    {
+        Color m = old ? new Color("b8975a") : Iron, dark = m.Darkened(0.25f);
+        k.Use(Tex.Metal).Taper(V(0, 0.1f, 0), V(0, 0.36f, 0), 0.232f, 0.283f, 20, m, 0, 0.75f).Taper(V(0, 0.36f, 0), V(0, 0.53f, 0), 0.283f, 0.285f, 20, m.Lightened(0.05f), 0, 0.75f).Taper(V(0, 0.53f, 0), V(0, 0.61f, 0), 0.285f, 0.16f, 20, m, 0, 0.8f)
+         .Taper(V(0, 0.08f, 0), V(0, 0.13f, 0), 0.24f, 0.242f, 20, dark, 0, 0.76f).Taper(V(0, 0.14f, -0.185f), V(0, 0.5f, -0.222f), 0.018f, 0.018f, 8, dark);
+        foreach (float s in new[] { -1f, 1f }) k.Blob(V(0.335f * s, 0.54f, 0), V(0.165f, 0.12f, 0.16f), old ? dark : m, 0, 2);
+        if (old) k.Use(Tex.Plain).Blob(V(0, 0.42f, -0.215f), V(0.06f, 0.06f, 0.03f), new Color("8be6f2"), 0, 1);
+    }
+
+    private static void Boot(MeshKit k, bool wind)
+    {
+        Color m = wind ? new Color("6f86b8") : Iron, dark = m.Darkened(0.25f);
+        k.Use(wind ? Tex.Leather : Tex.Metal).Taper(V(0, -0.05f, 0), V(0, -0.34f, 0), 0.115f, 0.096f, 16, m).Taper(V(0, -0.04f, 0), V(0, -0.09f, 0), 0.122f, 0.12f, 16, dark).Blob(V(0, -0.37f, -0.06f), V(0.105f, 0.08f, 0.17f), m, 0, 2);
+        if (wind) for (int i = 0; i < 3; i++) k.Use(Tex.Plain).Taper(V(0.08f, -0.16f - i * 0.05f, 0.05f), V(0.16f, -0.06f - i * 0.06f, 0.24f - i * 0.04f), 0.035f, 0, 8, new Color("eef4ff"), 0, 0.3f);
     }
 
     private static void Handle(MeshKit k, float height) =>

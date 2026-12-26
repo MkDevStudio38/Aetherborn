@@ -12,6 +12,17 @@ public partial class DayNight : Node3D
     /// <summary>Temps en jours. La partie fractionnaire est l'heure : 0,25 = 6 h, 0,5 = midi.</summary>
     public double Clock { get; set; } = 0.33;
     public float Underground { get; private set; }
+    /// <summary>Lumière ambiante d'un donjon (linéaire). Rien à l'extérieur : le ciel reprend la main.</summary>
+    public Vector3? Indoor
+    {
+        get => _indoor;
+        set
+        {
+            if (value.HasValue != _indoor.HasValue) { _sun.Visible = !value.HasValue; _dome.Visible = _clouds.Visible = !value.HasValue; Underground = value.HasValue ? 1 : 0; }
+            _indoor = value;
+        }
+    }
+    private Vector3? _indoor;
 
     private DirectionalLight3D _sun = null!;
     private Godot.Environment _env = null!;
@@ -58,7 +69,7 @@ public partial class DayNight : Node3D
     }
 
     /// <summary>Masque ou montre le ciel dessiné, pour mesurer ce qu'il coûte.</summary>
-    public void ShowDome(bool on) => _dome.Visible = _clouds.Visible = _ambience.Visible = on;
+    public void ShowDome(bool on) { _dome.Visible = _clouds.Visible = on && _indoor == null; _ambience.Visible = on; }
 
     /// <summary>Feuilles, insectes, neige et oiseaux autour du héros.</summary>
     public void Animate(Vector3 hero, float dt, Biome biome) => _ambience.Update(hero, dt, biome, IsNight, Underground, _daylight);
@@ -99,6 +110,13 @@ public partial class DayNight : Node3D
         float k = 0.82f * (1f - 0.55f * Underground);
         RenderingServer.GlobalShaderParameterSet("ambient_sky", new Vector3(linear.R, linear.G, linear.B) * k + new Vector3(0.012f, 0.014f, 0.022f));
 
+        if (_indoor is { } glow)
+        {
+            RenderingServer.GlobalShaderParameterSet("ambient_sky", glow);
+            _env.BackgroundColor = _env.FogLightColor = new Color(glow.X, glow.Y, glow.Z).LinearToSrgb() * new Color(0.16f, 0.16f, 0.2f);
+            (_env.FogDepthBegin, _env.FogDepthEnd) = (14, 75);
+            return;
+        }
         Color fog = horizon.Lerp(new Color("090b12"), Underground);
         _env.BackgroundColor = fog;
         _env.FogLightColor = fog;

@@ -52,6 +52,7 @@ public partial class Player : CharacterBody3D
         Slot = Math.Clamp(save.Slot, 0, Inventory.HotbarSize - 1);
         Health = save.Health;
         Hunger = save.Hunger;
+        SetupMagic(save);
         Position = save.Position is { Length: 3 } p ? new Vector3(p[0], p[1], p[2]) : world.Spawn + Vector3.Up * 0.3f;
         _startYaw = save.Yaw;
     }
@@ -75,6 +76,7 @@ public partial class Player : CharacterBody3D
         AddChild(_blob = Effects.BlobShadow(0.5f));
         AddChild(_torchLight = new OmniLight3D { LightColor = new Color("ffc890"), LightEnergy = 2.4f, OmniRange = 15, OmniAttenuation = 1.1f, Visible = false });
         RefreshHand();
+        _body.Wear(Worn);
     }
 
     public bool UsesShadows => _settings.Shadows;
@@ -82,7 +84,10 @@ public partial class Player : CharacterBody3D
 
     public void WriteTo(SaveData s)
     {
-        s.Position = [Position.X, Position.Y, Position.Z];
+        // Dans un donjon, on reprendra devant sa porte.
+        Vector3 at = Shelter ?? Position;
+        s.Position = [at.X, at.Y, at.Z];
+        WriteMagic(s);
         s.Yaw = Yaw;
         s.Health = Health;
         s.Hunger = Hunger;
@@ -120,7 +125,9 @@ public partial class Player : CharacterBody3D
     {
         if (!Controllable || Dead) return;
         if (e.IsActionPressed(Controls.Attack)) _attackAsked = true;
-        else if (e.IsActionPressed(Controls.Use)) Consume(Slot);
+        else if (e.IsActionPressed(Controls.Use)) { if (InHand?.Def.Consumable == true) Consume(Slot); else AskCast(); }
+        else if (e.IsActionPressed(Controls.Cast)) AskCast();
+        else if (e.IsActionPressed(Controls.NextSpell)) NextSpell();
         else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
         else if (e is InputEventMouseButton { Pressed: true } b)
         {
@@ -167,6 +174,7 @@ public partial class Player : CharacterBody3D
         float dt = (float)delta;
         if (!_world.HasGround(Position)) return;            // le terrain sous nos pieds arrive
         Survive(dt);
+        UpdateMagic(dt);
         Move(dt);
         UpdateSwing(dt);
         Watch();
@@ -178,6 +186,7 @@ public partial class Player : CharacterBody3D
         _arm.Rotation = new Vector3(_pitch, 0, 0);
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
         _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
+        _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
         (_body.Climbing, _body.ClimbPace) = (_climbing, _climbPace);
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
@@ -191,7 +200,8 @@ public partial class Player : CharacterBody3D
             _torchLight.OmniRange = 15 + f * 0.9f;
         }
         _blob.Visible = IsOnFloor() && !_swimming && !_settings.Shadows;
-        Target = Controllable && !Dead ? FindTarget() : null;
+        Near = Controllable && !Dead ? FindInteractable() : null;
+        Target = Controllable && !Dead && Near == null ? FindTarget() : null;
     }
 
     private MeshInstance3D _blob = null!;
@@ -205,13 +215,14 @@ public partial class Player : CharacterBody3D
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
         bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
         _sinceSprint = sprint ? 0 : _sinceSprint + dt;
-        if (sprint) Stamina = MathF.Max(0, Stamina - 13 * dt);
+        if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
         else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + 22 * dt);
 
         if (Climb(dt, input, dir, active)) { _coyote = 0; return; }
 
         float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
-        if (_swing >= 0) speed *= 0.6f;
+        speed *= Pace;
+        if (_swing >= 0 || _casting >= 0) speed *= 0.6f;
         Vector3 v = Velocity;
         var flat = new Vector3(v.X, 0, v.Z).Lerp(dir * speed, 1 - MathF.Exp(-dt * (IsOnFloor() || _swimming ? 12 : 3.5f)));
         // Le large repousse doucement vers l'île.
@@ -246,11 +257,11 @@ public partial class Player : CharacterBody3D
         // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
         if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
             for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
-        if (Position.Y < WorldGen.MinY - 5) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
+        if (Position.Y < WorldGen.MinY - 5 && !World.World.Indoors(Position)) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
 
-        Vector3 face = _swing >= 0 ? -_yaw.Basis.Z : dir;
+        Vector3 face = _swing >= 0 || _casting >= 0 ? -_yaw.Basis.Z : dir;
         if (face.LengthSquared() > 0.02f && !Dead)
-            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (_swing >= 0 ? 22 : 11))), 0);
+            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (_swing >= 0 || _casting >= 0 ? 22 : 11))), 0);
     }
 
     private void Survive(float dt)
@@ -258,7 +269,7 @@ public partial class Player : CharacterBody3D
         if (Dead) return;
         _sinceHurt += dt;
         Hunger = MathF.Max(0, Hunger - dt * (_sinceSprint < 0.1f ? 0.11f : 0.06f));
-        if (Hunger > 30 && _sinceHurt > 6) Health = MathF.Min(100, Health + dt * 1.6f);
+        if (Hunger > 30 && _sinceHurt > 6) Health = MathF.Min(MaxHealth, Health + dt * 1.6f);
         if (Hunger <= 0 && (_starve += dt) > 4) { _starve = 0; TakeDamage(3, Vector3.Zero); }
     }
 
@@ -266,6 +277,7 @@ public partial class Player : CharacterBody3D
 
     private void Watch()
     {
+        if (World.World.Indoors(Position)) return;
         float depth = _world.DepthBelowSurface(Position);
         bool under = depth > 6;
         if (under && !_wasUnderground)
@@ -295,7 +307,7 @@ public partial class Player : CharacterBody3D
             if (Stamina < 4) return;
             _swing = 0;
             _struck = false;
-            Stamina -= 4;
+            Stamina -= 4 * Effort;
             _sinceSprint = 0.1f;
             Sfx.Play("elan", 0.5f);
         }
@@ -307,20 +319,21 @@ public partial class Player : CharacterBody3D
     private void Strike()
     {
         ItemDef? tool = InHand?.Def;
-        float damage = tool?.Damage ?? 3;
+        float damage = (tool?.Damage ?? 3) * MeleePower;
         Vector3 forward = -_yaw.GlobalBasis.Z;
         bool hit = false;
-        foreach (Node node in GetTree().GetNodesInGroup("monstres"))
+        foreach (Monster g in Monster.Alive(GetTree()))
         {
-            if (node is not Goblin { Dead: false } g) continue;
             Vector3 d = g.GlobalPosition - GlobalPosition;
             float height = MathF.Abs(d.Y);
             d.Y = 0;
-            if (height > 1.8f || d.Length() > 2.5f || (d.Length() > 0.7f && d.Normalized().Dot(forward) < 0.35f)) continue;
-            g.TakeDamage(damage * (0.9f + GD.Randf() * 0.2f), forward);
+            float reach = d.Length() - MathF.Max(0, g.Def.Radius - 0.32f);
+            if (height > (g.Def.Floats ? 2.6f : 1.8f) || reach > 2.5f || (reach > 0.7f && d.Normalized().Dot(forward) < 0.35f)) continue;
+            g.TakeDamage(damage * (0.9f + GD.Randf() * 0.2f), forward, tool?.Element ?? Magic.Element.None);
+            Enchant(g, tool);
             hit = true;
         }
-        if (hit) return;
+        if (hit | SmashUrns(forward)) return;
         if (FindTarget() is { } prop) { Harvest(prop, tool); return; }
         if (tool?.Tool == ToolKind.Pickaxe) DigTerrain(tool);
     }
@@ -349,6 +362,7 @@ public partial class Player : CharacterBody3D
 
     private void PickUp()
     {
+        if (Near is { } thing) { thing.Use(); return; }
         if (Target is not { } p) return;
         if (p.Def.Pickable) Harvest(p, null);
         else _events.OnMessage($"{p.Def.Name} : frappe avec le {Controls.Label(Controls.Attack)}.");
@@ -364,6 +378,7 @@ public partial class Player : CharacterBody3D
         {
             case DigResult.Water: _events.OnMessage("Trop près de l'eau pour creuser ici."); return;
             case DigResult.Bedrock: _events.OnMessage("La roche mère est incassable."); Sfx.Play("pierre"); return;
+            case DigResult.Protected: _events.OnMessage("Une magie ancienne protège ces pierres."); Sfx.Play("pierre"); return;
             case DigResult.NotLoaded: return;
         }
         bool stone = depth > 3f;
@@ -426,9 +441,11 @@ public partial class Player : CharacterBody3D
     public void Consume(int slot)
     {
         if (Dead || Bag.Slots[slot] is not { Def: { Consumable: true } def }) return;
-        if (Hunger > 97 && (def.Heal <= 0 || Health > 97)) { _events.OnMessage("Tu n'en as pas besoin."); return; }
+        bool hungry = def.Food > 0 && Hunger <= 97, hurt = def.Heal > 0 && Health <= MaxHealth - 3, drained = def.Ether > 0 && Ether <= MaxEther - 3;
+        if (!hungry && !hurt && !drained) { _events.OnMessage("Tu n'en as pas besoin."); return; }
         Hunger = MathF.Min(100, Hunger + def.Food);
-        Health = MathF.Min(100, Health + def.Heal);
+        Health = MathF.Min(MaxHealth, Health + def.Heal);
+        Ether = MathF.Min(MaxEther, Ether + def.Ether);
         Sfx.Play("manger");
         Bag.TakeOne(slot);
     }
@@ -438,6 +455,7 @@ public partial class Player : CharacterBody3D
     public void TakeDamage(float amount, Vector3 push)
     {
         if (Dead) return;
+        amount *= 1 - Armor / 100;
         Health -= amount;
         _sinceHurt = 0;
         _knock = push * 2f;
@@ -454,11 +472,12 @@ public partial class Player : CharacterBody3D
     public void Respawn()
     {
         Dead = false;
-        Health = 100;
+        Health = MaxHealth;
+        Ether = MaxEther;
         Hunger = MathF.Max(Hunger, 60);
         Stamina = 100;
         Velocity = _knock = Vector3.Zero;
-        Position = _world.Spawn + Vector3.Up * 0.3f;
+        Position = Shelter ?? _world.Spawn + Vector3.Up * 0.3f;
         _body.Rotation = Vector3.Zero;
     }
 }

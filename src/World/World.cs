@@ -9,7 +9,7 @@ using Godot;
 
 namespace Aetherborn.World;
 
-public enum DigResult { Done, NotLoaded, Water, Bedrock }
+public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected }
 
 /// <summary>
 /// Affiche le monde autour du joueur et le modifie. Trois niveaux :
@@ -520,8 +520,11 @@ public partial class World : Node3D
         return node;
     }
 
+    /// <summary>Les donjons sont bâtis très loin sous l'île : à cette profondeur, le terrain ne compte plus.</summary>
+    public static bool Indoors(Vector3 p) => p.Y < -150f;
+
     /// <summary>Le sol est-il solide sous cette position ? Sinon les personnages restent figés pour ne pas tomber dans le vide.</summary>
-    public bool HasGround(Vector3 p) => _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c?.DeepShape != null;
+    public bool HasGround(Vector3 p) => Indoors(p) || _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c?.DeepShape != null;
 
     /// <summary>Part (0 à 1) du voisinage immédiat déjà prête, pour l'écran de chargement.</summary>
     public float Readiness(Vector3 p)
@@ -537,16 +540,18 @@ public partial class World : Node3D
     // ----- Interrogation -----
 
     public float DensityAt(Vector3 p) =>
+        Indoors(p) ? -10f :
         _columns.TryGetValue(Cell(p, VoxelColumn.Size), out Column? c) && c != null ? c.Data.DensityAt(p) : Gen.Height(p.X, p.Z) - p.Y;
 
     /// <summary>L'eau n'existe que là où le relief d'origine passe sous le niveau zéro.</summary>
-    public bool IsWater(Vector3 p) => p.Y < 0f && Gen.Height(p.X, p.Z) is var h && h < 0f && p.Y > h - 1.5f;
+    public bool IsWater(Vector3 p) => p.Y < 0f && !Indoors(p) && Gen.Height(p.X, p.Z) is var h && h < 0f && p.Y > h - 1.5f;
 
     /// <summary>Profondeur sous la surface d'origine, en mètres.</summary>
     public float DepthBelowSurface(Vector3 p) => Gen.Height(p.X, p.Z) - p.Y;
 
     public IEnumerable<PropInstance> PropsNear(Vector3 p, float radius)
     {
+        if (Indoors(p)) yield break;
         (int sx, int sz) = Cell(p, SectorSize);
         for (int z = sz - 1; z <= sz + 1; z++)
         for (int x = sx - 1; x <= sx + 1; x++)
@@ -611,6 +616,7 @@ public partial class World : Node3D
         volume = 0;
         loosened = [];
         if (!_columns.TryGetValue(Cell(center, VoxelColumn.Size), out Column? home) || home == null) return DigResult.NotLoaded;
+        if (Indoors(center) || (Gen.DungeonNear(center.X, center.Z, 9f + radius) != null && DepthBelowSurface(center) < 12f)) return DigResult.Protected;
         if (center.Y - radius * 0.5f < WorldGen.BedrockY) return DigResult.Bedrock;
         // Pas de creusage au bord de l'eau : l'eau ne coule pas, une brèche ferait un trou absurde.
         for (int i = 0; i < 4; i++)

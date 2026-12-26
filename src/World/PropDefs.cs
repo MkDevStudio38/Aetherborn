@@ -133,6 +133,7 @@ public static class SurfaceProps
         int id = large ? j * (Size / 4) + i : LargeCount + j * (Size / 2) + i;
         float x = ox + Noise.Unit(ox, oz, seed + 1) * cell, z = oz + Noise.Unit(ox, oz, seed + 2) * cell;
         float roll = Noise.Unit(ox, oz, seed + 3);
+        if (gen.DungeonNear(x, z, large ? 11f : 6.5f) != null) return null;
         GroundSample s = gen.Sample(x, z);
         if (s.Height < 0.25f) return null;
         Biome biome = gen.Classify(s, x, z);

@@ -13,15 +13,18 @@ Les formes sont lisses et texturées, et le jeu vise les PC modestes, sous Windo
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
 | Clic gauche | Frapper, récolter, creuser avec la pioche |
-| Clic droit | Manger ou se soigner |
-| E | Ramasser |
-| Tab | Sac et fabrication |
+| Clic droit | Manger, se soigner, sinon lancer le sort choisi |
+| A | Lancer le sort choisi |
+| R | Changer de sort |
+| E | Ramasser, ouvrir un coffre, franchir une porte |
+| Tab | Sac, équipement et fabrication |
+| C | Compétences |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
 | Avancer contre une paroi | Grimper |
 | F3 | Afficher les images par seconde |
 
-Les touches suivent leur position : un clavier QWERTY utilise W A S D.
+Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort.
 
 ## Ce que contient cette étape
 
@@ -29,10 +32,14 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
 - Un premier monstre, le gobelin, et une suite d'objectifs pour débuter.
+- Huit donjons par île, avec squelettes, feux follets et un gardien. La boussole indique le plus proche.
+- Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
+- Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
+- De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
-À venir : donjons, magie, villages, métiers, quêtes, puis le château.
+À venir : villages, métiers, quêtes, puis le château.
 
 ## Limites du creusage
 
@@ -51,12 +58,21 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | Dossier | Rôle |
 | --- | --- |
 | `src/World` | Génération de l'île, terrain, végétation, jour et nuit |
-| `src/Entities` | Héros, gobelin, personnages animés |
-| `src/Items` | Objets, recettes, sac |
+| `src/Entities` | Héros, monstres, personnages animés |
+| `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
+| `src/Magic` | Éléments, sorts et leurs effets |
+| `src/Items` | Objets, recettes, sac, équipement |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
 | `src/Core` | Déroulement de la partie, sauvegardes, options, sons |
 | `src/Dev` | Essais automatisés, absents de la version distribuée |
+
+### Fonctionnement des donjons
+
+Les emplacements, les plans et le butin se déduisent de la graine de l'île.
+Le donjon est construit sous la carte au moment d'y entrer, puis retiré à la sortie. La lumière des torches est calculée une fois dans les murs, ce qui coûte très peu à l'affichage.
+La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les runes et les autres monstres reviennent à chaque visite.
+`--essai --donjon --numero=2` joue le donjon n° 2 en entier, et `--essai --galerie-donjon --images=dossier` photographie chaque élément.
 
 ### Fonctionnement du terrain
 
@@ -65,7 +81,7 @@ Il est détaillé et creusable autour du joueur. Au loin, un relief simplifié l
 Une sauvegarde ne contient que la graine, les trous creusés et les éléments récoltés.
 
 `GameEvents` annonce ce qui se passe (objet gagné, monstre vaincu, biome atteint).
-Les quêtes, les métiers et les compétences pourront s'y brancher.
+Les quêtes et les métiers pourront s'y brancher.
 
 ## Licences
 
@@ -73,7 +89,7 @@ Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts
 
 ## Textures
 
-Les images de `assets/textures` sont dessinées par `tools/textures.py` (Python, avec numpy et Pillow). Relance ce script après l'avoir modifié. La couleur vient toujours des modèles et du terrain : les textures ne portent que le détail et la découpe des feuilles.
+Les images de `assets/textures` sont dessinées par `tools/textures.py` et `tools/textures_donjon.py` (Python, avec numpy et Pillow). Relance le script après l'avoir modifié. La couleur vient toujours des modèles et du terrain : les textures ne portent que le détail et la découpe des feuilles.
 
 ## Fluidité
 

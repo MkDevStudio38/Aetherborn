@@ -43,6 +43,9 @@ public sealed class Inventory
         return count;
     }
 
+    /// <summary>Signale une modification faite directement dans <see cref="Slots"/>.</summary>
+    public void Touch() => Changed?.Invoke();
+
     public bool Remove(string id, int count)
     {
         if (CountOf(id) < count) return false;
