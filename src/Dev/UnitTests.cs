@@ -9,6 +9,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Treasures;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -35,6 +36,7 @@ public static class UnitTests
         Dungeons();
         Places();
         Trading();
+        Chests();
         Heroes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
@@ -337,6 +339,60 @@ public static class UnitTests
         Check(Gossip.Way(Vector3.Zero, Vector3.Forward) == "au nord" && Gossip.Way(Vector3.Zero, Vector3.Right) == "à l'est" && Gossip.Way(Vector3.Zero, new Vector3(-1, 0, 1)) == "au sud-ouest", "les villageois connaissent les points cardinaux");
         Person[] folk = Person.Of(site, 7);
         Check(folk.Select(p => p.Name).Distinct().Count() == 7 && Enumerable.Range(0, 12).Select(i => Gossip.Line(folk[4], site, new WorldGen(77), _ => false, i)).Distinct().Count() >= 6, "les habitants ont des noms différents et plusieurs choses à dire");
+    }
+
+    private static void Chests()
+    {
+        int clash = 0, blocked = 0, fewest = 999, fewestCaves = 999, floating = 0;
+        bool same = true, unique = true, near = true;
+        var watch = Stopwatch.StartNew();
+        double slowest = 0;
+        int[] seeds = [1, 77, 20260, 2000000000];
+        foreach (int seed in seeds)
+        {
+            var g = new WorldGen(seed);
+            _ = g.Villages;
+            var all = new List<Treasure>();
+            for (int j = -11; j <= 11; j++) for (int i = -11; i <= 11; i++)
+            {
+                watch.Restart();
+                all.AddRange(TreasureSites.In(g, i, j));
+                slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+            }
+            Vector3 home = g.FindSpawn();
+            List<Treasure> wild = [.. all.Where(t => t.Kind is TreasureKind.Wild or TreasureKind.Camp)], caves = [.. all.Where(t => t.Kind == TreasureKind.Cave)];
+            fewest = Math.Min(fewest, wild.Count);
+            fewestCaves = Math.Min(fewestCaves, caves.Count);
+            near &= wild.Any(t => t.Position.DistanceTo(home) < 200);
+            foreach (Treasure t in wild)
+            {
+                if (t.Position.Y < 1 || g.VillageNear(t.Position.X, t.Position.Z, VillageSites.Blend) != null || g.DungeonNear(t.Position.X, t.Position.Z, 14) != null) clash++;
+                if (MathF.Abs(g.Height(t.Position.X, t.Position.Z) - t.Position.Y) > 0.01f) floating++;
+            }
+            clash += caves.Count(t => g.Height(t.Position.X, t.Position.Z) - t.Position.Y < 7);
+            foreach (VillageSite v in g.Villages)
+                foreach (Treasure t in TreasureSites.In(v))
+                {
+                    all.Add(t);
+                    Vector2 at = v.ToLocal(t.Position.X, t.Position.Z);
+                    Vector3 before = t.Position + new Vector3(MathF.Sin(t.Yaw), 0, MathF.Cos(t.Yaw)) * 1.2f;
+                    if (v.Plan.Buildings.Any(b => b.Covers(at, 0.3f) || b.Covers(v.ToLocal(before.X, before.Z), 0.3f)) || v.Plan.Things.Any(o => o.At.DistanceTo(at) < 1.1f)) blocked++;
+                }
+            unique &= all.Select(t => t.Key).Distinct().Count() == all.Count;
+            same &= TreasureSites.In(new WorldGen(seed), 1, 1).SequenceEqual(TreasureSites.In(g, 1, 1));
+            GD.Print($"        graine {seed} : {wild.Count(t => t.Kind == TreasureKind.Wild)} coffres isolés, {wild.Count(t => t.Kind == TreasureKind.Camp)} camps, {caves.Count} en grotte, {g.Villages.Length * 3} dans les villages");
+            foreach (Treasure t in all)
+            {
+                var loot = Loot.Of(t, _ => false);
+                if (loot.Count is < 3 or > 5 || loot.Any(l => l.Count < 1 || !Catalog.Items.ContainsKey(l.Item)) || loot.Select(l => l.Item).Distinct().Count() != loot.Count) blocked += 100;
+                if (Loot.Of(t, _ => true).Any(l => Catalog.Items[l.Item].Slot != EquipSlot.None)) blocked += 1000;
+            }
+        }
+        Check(fewest >= 25 && fewestCaves >= 25 && near, $"chaque île cache assez de coffres (au moins {fewest} dehors et {fewestCaves} en grotte), dont un près du départ");
+        Check(clash == 0 && floating == 0, $"les coffres sont au sec, au sol, loin des donjons et des villages ({clash}, {floating})");
+        Check(blocked == 0, $"les coffres des villages sont accessibles et tous les butins sont valables ({blocked})");
+        Check(same && unique, "la même graine redonne les mêmes coffres, chacun avec sa clé");
+        Check(slowest < 60, $"une case se calcule vite (au pire {slowest:0} ms)");
     }
 
     private static void Heroes()

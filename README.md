@@ -40,6 +40,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
+- Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -65,6 +66,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Entities` | Héros, monstres, personnages animés |
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
+| `src/Treasures` | Emplacement, butin et camps gardés des coffres |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Items` | Objets, recettes, sac, équipement |
 | `src/Art` | Modèles 3D construits par code |
@@ -86,6 +88,12 @@ Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons
 Toutes les règles du commerce sont dans `src/Villages/Market.cs` : une ligne par marchandise, une par troc. Chaque étal se regarnit tous les jours de jeu, et la bourse des marchands est limitée.
 Les tests vérifient qu'acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or.
 `--essai --village` joue une visite complète, `--essai --galerie-village --images=dossier` photographie les villages, et `--essai --mesure-village` mesure leur coût.
+
+### Fonctionnement des coffres
+
+L'île est découpée en cases de 110 m, calculées à la demande : chacune cache au plus un coffre en surface et un dans ses grottes. Chaque village en a trois.
+Emplacement et butin se déduisent de la graine, et la sauvegarde ne retient que les coffres vidés. Le butin s'améliore vers les côtes. Ses règles sont dans `src/Treasures/Loot.cs`.
+`--essai --coffres` ouvre un coffre de chaque sorte.
 
 ### Fonctionnement du terrain
 

@@ -16,7 +16,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « coffre ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
 
