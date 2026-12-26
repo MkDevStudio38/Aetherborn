@@ -37,7 +37,7 @@ public partial class Hud : Control
     private Label _hint = null!, _place = null!, _objective = null!, _stats = null!, _handName = null!, _banner = null!;
     private VBoxContainer _toasts = null!;
     private ColorRect _hurt = null!;
-    private Control _cross = null!;
+    private Crosshair _cross = null!;
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
@@ -263,6 +263,7 @@ public partial class Hud : Control
         float hour = _sky.Hour;
         _place.Text = $"{_keeper.Inside?.Site.Name ?? (_castle.Within ? Castle.CastleSite.Name : null) ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
         _hint.Text = Hint();
+        _cross.Guard = _player.GuardBroken ? GuardMark.Broken : _player.Precise ? GuardMark.Precise : _player.Guarding ? GuardMark.Up : GuardMark.None;
         if (_stats.Visible)
         {
             Vector3 p = _player.GlobalPosition;
@@ -279,16 +280,30 @@ public partial class Hud : Control
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
             return t.Def.Pickable ? $"{t.Def.Name}  [{Controls.Label(Controls.Interact)}] ramasser" : t.Def.Needs == ToolKind.Pickaxe && _player.InHand?.Def.Tool != ToolKind.Pickaxe ? $"{t.Def.Name} (pioche nécessaire)" : t.Def.Name;
+        if (_player.InHand?.Def is { Slot: EquipSlot.Shield } s && _player.Shield == null) return $"[clic droit] porter : {s.Name}";
         return _player.InHand?.Def is { Consumable: true } f ? $"[clic droit] consommer : {f.Name}" : "";
     }
 }
 
+public enum GuardMark { None, Up, Precise, Broken }
+
 public partial class Crosshair : Control
 {
+    private GuardMark _guard;
+    /// <summary>Un arc de chaque côté du réticule dit où en est le bouclier.</summary>
+    public GuardMark Guard { get => _guard; set { if (value == _guard) return; _guard = value; QueueRedraw(); } }
+
     public override void _Draw()
     {
         DrawCircle(Vector2.Zero, 4f, new Color(0, 0, 0, 0.5f));
         DrawCircle(Vector2.Zero, 2.4f, new Color(1, 1, 1, 0.9f));
+        if (_guard == GuardMark.None) return;
+        Color tint = _guard switch { GuardMark.Precise => UiKit.Gold, GuardMark.Broken => UiKit.Red, _ => UiKit.Text };
+        foreach (float side in new[] { 0, MathF.PI })
+        {
+            DrawArc(Vector2.Zero, 17, side - 0.75f, side + 0.75f, 16, new Color(0, 0, 0, 0.5f), 5.5f, true);
+            DrawArc(Vector2.Zero, 17, side - 0.7f, side + 0.7f, 16, tint, _guard == GuardMark.Precise ? 4 : 3, true);
+        }
     }
 }
 

@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --garde=bouclier_fer pour s'y battre au bouclier), --bouclier (garde, parades, renvoi des traits), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -75,6 +75,7 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-maison")) await HomeGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure-maison")) await HomeCost(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--coffres")) await Treasures(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--bouclier")) await Shielded(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--melee")) await Brawl(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--quetes")) await Adventure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--recettes")) await Reading(seed);

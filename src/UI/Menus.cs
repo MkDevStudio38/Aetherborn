@@ -188,7 +188,8 @@ public partial class Overlay : Control
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add($"Clic droit, {K(Controls.Cast)}", "Lancer le sort choisi (clic droit : manger, si l'objet en main se mange)");
+        Add("Clic droit", "Maintenir pour parer au bouclier ; manger, si l'objet en main se mange");
+        Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");

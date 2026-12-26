@@ -129,7 +129,7 @@ public partial class Player : CharacterBody3D
     {
         if (!Controllable || Dead) return;
         if (e.IsActionPressed(Controls.Attack)) _attackAsked = true;
-        else if (e.IsActionPressed(Controls.Use)) { if (InHand?.Def.Consumable == true) Consume(Slot); else AskCast(); }
+        else if (e.IsActionPressed(Controls.Use)) { if (InHand?.Def.Consumable == true) Consume(Slot); else if (Shield != null) { } else if (InHand?.Def.Slot == EquipSlot.Shield) UseSlot(Slot); else AskCast(); }
         else if (e.IsActionPressed(Controls.Cast)) AskCast();
         else if (e.IsActionPressed(Controls.NextSpell)) NextSpell();
         else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
@@ -180,6 +180,7 @@ public partial class Player : CharacterBody3D
         Survive(dt);
         PassBoons(dt);
         UpdateMagic(dt);
+        UpdateGuard(dt);
         Move(dt);
         UpdateSwing(dt);
         Watch();
@@ -192,6 +193,7 @@ public partial class Player : CharacterBody3D
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
         _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
         _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
+        _body.Guard = Mathf.MoveToward(_body.Guard, Guarding ? 1 : 0, dt * 9);
         (_body.Climbing, _body.ClimbPace) = (_climbing, _climbPace);
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
@@ -218,16 +220,17 @@ public partial class Player : CharacterBody3D
         Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
-        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
+        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && !Guarding && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
         _sinceSprint = sprint ? 0 : _sinceSprint + dt;
         if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
-        else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + 22 * dt);
+        else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
 
-        if (Climb(dt, input, dir, active)) { _coyote = 0; return; }
+        if (!Guarding && Climb(dt, input, dir, active)) { _coyote = 0; return; }
 
         float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
         speed *= Pace;
         if (_swing >= 0 || _casting >= 0) speed *= 0.6f;
+        else if (Guarding) speed *= 0.55f;
         Vector3 v = Velocity;
         var flat = new Vector3(v.X, 0, v.Z).Lerp(dir * speed, 1 - MathF.Exp(-dt * (IsOnFloor() || _swimming ? 12 : 3.5f)));
         // Le large repousse doucement vers l'île.
@@ -264,9 +267,10 @@ public partial class Player : CharacterBody3D
             for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
         if (Position.Y < WorldGen.MinY - 5 && !World.World.Indoors(Position)) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
 
-        Vector3 face = _swing >= 0 || _casting >= 0 ? -_yaw.Basis.Z : dir;
+        bool aiming = _swing >= 0 || _casting >= 0 || Guarding;
+        Vector3 face = aiming ? -_yaw.Basis.Z : dir;
         if (face.LengthSquared() > 0.02f && !Dead)
-            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (_swing >= 0 || _casting >= 0 ? 22 : 11))), 0);
+            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (aiming ? 22 : 11))), 0);
     }
 
     private void Survive(float dt)
@@ -457,21 +461,30 @@ public partial class Player : CharacterBody3D
 
     // ----- Vie et mort -----
 
-    public void TakeDamage(float amount, Vector3 push)
+    /// <param name="push">Élan du coup, de l'attaquant vers le héros. Nul pour ce qui ne vient de nulle part : une chute, la faim.</param>
+    /// <param name="foe">Attaquant au corps à corps, qu'une parade parfaite déséquilibre.</param>
+    /// <param name="heavy">Coup au sol ou charge : fatigue davantage, et pas de parade parfaite.</param>
+    public Parry TakeDamage(float amount, Vector3 push, Monster? foe = null, bool heavy = false)
     {
-        if (Dead) return;
+        if (Dead) return Parry.None;
+        Parry parry = Block(ref amount, ref push, foe, heavy);
+        if (parry == Parry.Perfect) return parry;
         amount *= 1 - Armor / 100;
         Health -= amount;
         _sinceHurt = 0;
         _knock = push * 2f;
-        Sfx.Play("blesse");
-        Hurt?.Invoke();
-        if (Health > 0) return;
+        if (parry == Parry.None || GuardBroken)
+        {
+            Sfx.Play("blesse");
+            Hurt?.Invoke();
+        }
+        if (Health > 0) return parry;
         Health = 0;
         Dead = true;
-        _swing = -1;
+        _swing = _raised = -1;
         CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.6f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
         Died?.Invoke();
+        return parry;
     }
 
     /// <summary>Une nuit dans un vrai lit : on se réveille guéri, avec un petit creux.</summary>
@@ -486,6 +499,7 @@ public partial class Player : CharacterBody3D
     public void Respawn()
     {
         Dead = false;
+        _broken = 0;
         Boons.Clear();
         Health = MaxHealth;
         Ether = MaxEther;

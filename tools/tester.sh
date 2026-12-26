@@ -11,6 +11,7 @@ godot --headless --fixed-fps 60 -- --essai --donjon
 godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --foyers
 godot --headless --fixed-fps 60 -- --essai --metiers
+godot --headless --fixed-fps 60 -- --essai --bouclier
 godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --coffres
 godot --headless --fixed-fps 60 -- --essai --quetes

@@ -68,6 +68,10 @@ public partial class Sfx : Node
         Add("coffre", 0.6f, t => Sin(210 + 90 * t + 14 * Sin(31, t), t) * 0.14f * MathF.Exp(-t * 4) + (t > 0.26f ? Sin(1180, t) * 0.15f * MathF.Exp(-(t - 0.26f) * 12) : 0));
         Add("porte", 1.6f, t => (rumble += (Noise() - rumble) * 0.07f) * 2.8f * MathF.Sin(MathF.PI * t / 1.6f));
         Add("equiper", 0.2f, t => (Sin(840, t) * 0.14f + Sin(1330, t) * 0.12f + Noise() * 0.14f) * MathF.Exp(-t * 22));
+        // Bouclier : un choc mat ; une parade parfaite qui tinte ; une garde qui cède.
+        Add("bouclier", 0.24f, t => (Sin(210 - t * 260, t) * 0.5f + Sin(640, t) * 0.18f + Noise() * 0.3f) * MathF.Exp(-t * 24));
+        Add("parade", 0.7f, t => (Sin(1480, t) * 0.2f + Sin(2217, t) * 0.14f + Sin(3710, t) * 0.07f) * MathF.Exp(-t * 6.5f) + Noise() * 0.35f * MathF.Exp(-t * 80));
+        Add("garde_brisee", 0.5f, t => (Sin(150 - t * 160, t) * 0.6f + Noise() * 0.4f) * MathF.Exp(-t * 11) + Sin(410 - t * 300, t) * 0.18f * MathF.Exp(-t * 8));
         Add("pieces", 0.4f, t => (Sin(2350, t) + Sin(3140, t) * 0.6f) * 0.13f * (MathF.Exp(-t * 26) + (t > 0.09f ? MathF.Exp(-(t - 0.09f) * 22) : 0)));
         Add("enclume", 0.55f, t => (Sin(1720, t) * 0.2f + Sin(2890, t) * 0.12f + Sin(4210, t) * 0.07f) * MathF.Exp(-t * 9) + Noise() * 0.3f * MathF.Exp(-t * 90));
         // Bêtes de la ferme : une voix rauque qui glisse, filtrée comme par une gorge.

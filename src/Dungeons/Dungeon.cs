@@ -295,8 +295,8 @@ public partial class Dungeon : Node3D
         string[] wanted = index switch
         {
             -1 => ["lame_" + el, "plastron_ancien", "heaume_ancien", "bottes_vent", "amulette_" + el],
-            0 => ["baton", "bottes_vent", "heaume_ancien", "amulette_" + el],
-            _ => ["amulette_" + el, "bottes_vent", "heaume_ancien", "plastron_ancien"],
+            0 => ["baton", "bouclier_ancien", "bottes_vent", "heaume_ancien", "amulette_" + el],
+            _ => ["amulette_" + el, "bouclier_ancien", "bottes_vent", "heaume_ancien", "plastron_ancien"],
         };
         var l = new List<(string, int)>();
         if (wanted.FirstOrDefault(id => !_player.Owns(id)) is { } gear) l.Add((gear, 1));
