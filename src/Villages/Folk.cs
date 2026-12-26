@@ -27,6 +27,15 @@ public sealed record Person(string Name, bool Woman, int Seed)
         return people;
     }
 
+    /// <summary>Quelqu'un dont le prénom n'est porté par aucun habitant du village.</summary>
+    public static Person Stranger(VillageSite site, int count, int salt)
+    {
+        HashSet<string> taken = [.. Of(site, count).Select(p => p.Name)];
+        bool woman = Noise.Unit(salt, 31, site.Seed) < 0.5f;
+        string[] free = [.. (woman ? Women : Men).Where(n => !taken.Contains(n))];
+        return new Person(free[(int)(Noise.Unit(salt, 33, site.Seed) * free.Length)], woman, site.Seed + salt * 131);
+    }
+
     public float Roll(int k) => Noise.Unit(k, 9, Seed);
 }
 
@@ -42,7 +51,7 @@ public static class Gossip
     }
 
     /// <summary>Distance arrondie à la dizaine de pas : assez pour s'orienter.</summary>
-    private static string Far(Vector3 from, Vector3 to) => $"{MathF.Round(new Vector2(to.X - from.X, to.Z - from.Z).Length() / 10) * 10:0} pas";
+    public static string Far(Vector3 from, Vector3 to) => $"{MathF.Round(new Vector2(to.X - from.X, to.Z - from.Z).Length() / 10) * 10:0} pas";
 
     private static readonly string[] Rumours =
     [

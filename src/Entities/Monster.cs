@@ -9,7 +9,7 @@ using Godot;
 
 namespace Aetherborn.Entities;
 
-public enum MonsterKind { Goblin, Skeleton, Wisp, Guardian }
+public enum MonsterKind { Goblin, Skeleton, Wisp, Guardian, Chief }
 
 public sealed record MonsterDef(string Id, string Name, float Health, float Speed, float Damage, float Range, float Windup, float Rest)
 {
@@ -35,6 +35,7 @@ public partial class Monster : CharacterBody3D
         [MonsterKind.Goblin] = new("gobelin", "Gobelin", 42, 4.0f, 9, 1.7f, 0.55f, 0.7f) { Loot = [("tissu", 0.75f)] },
         [MonsterKind.Skeleton] = new("squelette", "Squelette", 56, 3.5f, 12, 1.9f, 0.62f, 0.8f) { Height = 1.7f, Gold = (3, 7), Loot = [("fer", 0.25f), ("tissu", 0.2f)] },
         [MonsterKind.Wisp] = new("feu_follet", "Feu follet", 30, 2.8f, 9, 11, 0.7f, 1.3f) { Height = 0.8f, Floats = true, Sight = 13, Gold = (2, 5), Loot = [("cristal", 0.45f)] },
+        [MonsterKind.Chief] = new("chef_gobelin", "Chef gobelin", 135, 3.8f, 14, 2.2f, 0.72f, 0.75f) { Radius = 0.42f, Height = 1.8f, Sight = 17, Gold = (14, 24), Loot = [("tissu", 1f), ("fer", 0.6f)] },
         [MonsterKind.Guardian] = new("gardien", "Gardien", 340, 2.9f, 17, 3.3f, 0.85f, 0.9f) { Radius = 0.8f, Height = 3.1f, Boss = true, Sight = 12.5f, Gold = (25, 40), Loot = [("cristal", 1f)] },
     };
 
@@ -65,6 +66,8 @@ public partial class Monster : CharacterBody3D
     public bool Angry => _state is not (State.Wander or State.Dead);
     public Element Element => _element;
     public Vector3 Heart => GlobalPosition + Vector3.Up * (Def.Floats ? 0 : Def.Height * 0.55f);
+    /// <summary>Dehors, il ne s'éloigne pas de son camp au-delà de cette distance en rôdant. 0 : il va où il veut.</summary>
+    public float Leash { get; init; }
     /// <summary>Appelé une fois, à sa mort.</summary>
     public event Action<Monster>? Slain;
 
@@ -112,6 +115,9 @@ public partial class Monster : CharacterBody3D
                 Color tunic = new Color("6a4a34").Lerp(new Color("4a5a3a"), GD.Randf());
                 _body = new Humanoid(new Look(new Color("6f9c45").Lerp(new Color("8aa850"), GD.Randf()), tunic, tunic.Darkened(0.25f), new Color("5a4a34"), new Color("333333")) { Goblin = true }) { Scale = Vector3.One * (0.98f + GD.Randf() * 0.1f) };
                 break;
+            case MonsterKind.Chief:
+                _body = new Humanoid(new Look(new Color("7d8f3a"), new Color("5a2420"), new Color("3a2a24"), new Color("4a3a2a"), new Color("222222")) { Goblin = true, Cape = new Color("7a1f1c") }) { Scale = Vector3.One * 1.36f };
+                break;
             case MonsterKind.Skeleton:
                 Color bone = GD.Randf() < 0.5f ? new Color("fff6e4") : new Color("d8ccb4");
                 _body = new Humanoid(new Look(bone, new Color("4a3f3a"), bone, bone, bone) { Breed = Breed.Skeleton, Glow = _element.Tint() }) { Scale = Vector3.One * 0.95f };
@@ -134,7 +140,7 @@ public partial class Monster : CharacterBody3D
                 return;
         }
         AddChild(_body!);
-        _body!.Hold(_kind == MonsterKind.Guardian ? "lame_terre" : "epee");
+        _body!.Hold(_kind switch { MonsterKind.Guardian => "lame_terre", MonsterKind.Chief => "hache_fer", _ => "epee" });
     }
 
     // ----- Comportement -----
@@ -166,7 +172,7 @@ public partial class Monster : CharacterBody3D
                     float a = GD.Randf() * MathF.Tau;
                     _wander = GD.Randf() < 0.4f ? Vector3.Zero : new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * 1.4f;
                     // En intérieur, il garde sa salle.
-                    if (World.World.Indoors(GlobalPosition) && GlobalPosition.DistanceTo(_home) > 3) _wander = (_home - GlobalPosition with { Y = _home.Y }).Normalized() * 1.4f;
+                    if (GlobalPosition.DistanceTo(_home) > (World.World.Indoors(GlobalPosition) ? 3 : Leash > 0 ? Leash : float.MaxValue)) _wander = (_home - GlobalPosition with { Y = _home.Y }).Normalized() * 1.4f;
                 }
                 wish = Refuge(GlobalPosition) is { } village ? (GlobalPosition - village.Position with { Y = GlobalPosition.Y }).Normalized() * speed * 0.7f : _wander;
                 if (!_player.Dead && !sheltered && dist < Def.Sight * (_player.TorchLit ? 1.25f : 1f) && height < 7 && CanSee()) Alert();
@@ -295,7 +301,7 @@ public partial class Monster : CharacterBody3D
         _state = State.Chase;
         _lost = 0;
         if (Def.Floats) _timer = 0.5f + GD.Randf();
-        Sfx.Play(_kind switch { MonsterKind.Goblin => "gobelin", MonsterKind.Guardian => "grondement", MonsterKind.Skeleton => "os", _ => "rune" }, Def.Boss ? 1 : 0.5f);
+        Sfx.Play(_kind switch { MonsterKind.Goblin or MonsterKind.Chief => "gobelin", MonsterKind.Guardian => "grondement", MonsterKind.Skeleton => "os", _ => "rune" }, Def.Boss ? 1 : 0.5f);
     }
 
     /// <summary>Appelé dès l'entrée dans son antre.</summary>
@@ -383,7 +389,7 @@ public partial class Monster : CharacterBody3D
         push.Y = 0;
         if (!Def.Boss) _knock = push.Normalized() * (_poise > 1.8f ? 4.5f : 1.5f);
         Sfx.Play("coup");
-        if (_kind == MonsterKind.Goblin) Effects.Burst(_world, Heart, new Color("9c3030"), 7);
+        if (_kind is MonsterKind.Goblin or MonsterKind.Chief) Effects.Burst(_world, Heart, new Color("9c3030"), 7);
         else if (_kind == MonsterKind.Wisp) SpellFx.Sparks((Node3D)GetParent(), Heart, _element.Tint(), 10);
         else Effects.Burst(_world, Heart, _kind == MonsterKind.Skeleton ? new Color("d9cfb4") : new Color("8b8c90"), 7);
         if (k > 1) Effects.Floating(_world, Heart + Vector3.Up * 1.15f, "Point faible", element.Tint());
@@ -415,7 +421,7 @@ public partial class Monster : CharacterBody3D
         CollisionLayer = 0;
         _aura?.QueueFree();
         _aura = null;
-        Sfx.Play(_kind switch { MonsterKind.Goblin => "gobelin", MonsterKind.Guardian => "secousse", MonsterKind.Skeleton => "os", _ => "sort_impact" }, 0.8f);
+        Sfx.Play(_kind switch { MonsterKind.Goblin or MonsterKind.Chief => "gobelin", MonsterKind.Guardian => "secousse", MonsterKind.Skeleton => "os", _ => "sort_impact" }, 0.8f);
         _player.Gain("or", GD.RandRange(Def.Gold.Min, Def.Gold.Max));
         foreach ((string item, float chance) in Def.Loot)
             if (GD.Randf() < chance) _player.Gain(item, Def.Boss ? 4 : GD.RandRange(1, 2));

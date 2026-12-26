@@ -25,7 +25,7 @@ public sealed record Building(BuildingKind Kind, Vector2 At, float Yaw, float Wi
     }
 }
 
-public enum ThingKind { Stall, HerbStall, Well, Lantern, Barrel, Crate, Hay, Cart, WoodPile, Fence, Sign, Bench }
+public enum ThingKind { Stall, HerbStall, Well, Lantern, Barrel, Crate, Hay, Cart, WoodPile, Fence, Sign, Bench, Notices }
 
 public sealed record Thing(ThingKind Kind, Vector2 At, float Yaw);
 
@@ -50,6 +50,8 @@ public sealed class VillagePlan
 
     public Building Forge => Buildings.First(b => b.Kind == BuildingKind.Forge);
     public Thing Stall => Things.First(t => t.Kind == ThingKind.Stall);
+    /// <summary>Panneau d'annonces, à l'entrée de la place.</summary>
+    public Thing Notices => Things.First(t => t.Kind == ThingKind.Notices);
     public Thing HerbStall => Things.First(t => t.Kind == ThingKind.HerbStall);
 
     public VillagePlan(int seed)
@@ -77,6 +79,7 @@ public sealed class VillagePlan
             Things.Add(new Thing(kind, Dir(at * Slot) * 8.6f, Facing(-Dir(at * Slot))));
         foreach (float at in new[] { 0.5f, 2.5f, 4.5f, 6.5f }) Things.Add(new Thing(ThingKind.Lantern, Dir(at * Slot) * (Plaza - 0.2f), Facing(-Dir(at * Slot))));
         foreach (float at in new[] { 1.5f, 3.5f }) Things.Add(new Thing(ThingKind.Bench, Dir(at * Slot) * (Plaza - 0.6f), Facing(-Dir(at * Slot))));
+        Things.Add(new Thing(ThingKind.Notices, new Vector2(3.4f, 10.4f), Facing(-Dir(0.2f))));
         void Beside(int building, ThingKind kind, float side, float along, float turn)
         {
             Building b = Buildings[building - 1];

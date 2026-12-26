@@ -434,6 +434,21 @@ public static class VillageArt
                 k.Use(Fabric.Planks).Place = k.Place * new Transform3D(new Basis(Vector3.Forward, MathF.PI / 2), V(0, 1.45f, 0.1f));
                 k.Box(V(-0.3f, -1.05f, 0), V(0.62f, 2.1f, 0.07f), new Color("8f6c46"), 1, true, true);
                 break;
+            case ThingKind.Notices:
+                k.Use(Fabric.Beam);
+                foreach (float x in new[] { -0.95f, 0.95f }) k.Post(V(x, -0.4f, 0), V(x, 2.15f, 0), 0.13f, 0.13f, s.Timber, 0.8f);
+                k.Use(Fabric.Planks).Box(V(0, 0.85f, 0), V(1.8f, 1.05f, 0.07f), wood, 1, true, true);
+                // Un petit toit garde les papiers au sec.
+                k.Use(Fabric.Planks).Pan(V(-1.15f, 2.1f, 0.38f), V(1.15f, 2.1f, 0.38f), V(1.15f, 2.36f, 0), V(-1.15f, 2.36f, 0), pale).Pan(V(1.15f, 2.1f, -0.38f), V(-1.15f, 2.1f, -0.38f), V(-1.15f, 2.36f, 0), V(1.15f, 2.36f, 0), pale);
+                k.Pan(V(-1.15f, 2.08f, -0.38f), V(1.15f, 2.08f, -0.38f), V(1.15f, 2.33f, 0), V(-1.15f, 2.33f, 0), wood, 0.6f, 0.5f).Pan(V(1.15f, 2.08f, 0.38f), V(-1.15f, 2.08f, 0.38f), V(-1.15f, 2.33f, 0), V(1.15f, 2.33f, 0), wood, 0.6f, 0.5f);
+                foreach ((float x, float y, float tilt, float w, float h) in new[] { (-0.56f, 1.12f, 0.05f, 0.42f, 0.55f), (0.02f, 1.2f, -0.06f, 0.4f, 0.5f), (0.56f, 1.05f, 0.03f, 0.44f, 0.6f), (0.3f, 0.93f, 0.12f, 0.26f, 0.2f) })
+                {
+                    Vector3 e = new Vector3(MathF.Cos(tilt), MathF.Sin(tilt), 0) * w / 2, u = new Vector3(-MathF.Sin(tilt), MathF.Cos(tilt), 0) * h, c = V(x, y - 0.05f, 0.045f + x * 0.004f);
+                    k.Use(Fabric.Plaster).Pan(c - e, c + e, c + e + u, c - e + u, new Color("e6d8b4"));
+                    for (int i = 0; i < 4 && h > 0.4f; i++) k.Pan(c - e * 0.75f + u * (0.18f + i * 0.16f) + V(0, 0, 0.004f), c + e * (i == 0 ? 0.2f : 0.75f) + u * (0.18f + i * 0.16f) + V(0, 0, 0.004f), c + e * (i == 0 ? 0.2f : 0.75f) + u * (0.22f + i * 0.16f) + V(0, 0, 0.004f), c - e * 0.75f + u * (0.22f + i * 0.16f) + V(0, 0, 0.004f), new Color("5a4632"));
+                    k.Use(Fabric.Iron).Ball(c + u * 0.94f + V(0, 0, 0.01f), Vector3.One * 0.018f, iron, 3, 5);
+                }
+                break;
             case ThingKind.Cart:
                 small.Use(Fabric.Planks).Box(V(0, 0.62f, 0), V(1.15f, 0.08f, 1.9f), wood, 1, true, true);
                 foreach (float x in new[] { -1f, 1f }) small.Box(V(x * 0.57f, 0.68f, 0), V(0.06f, 0.42f, 1.9f), wood);
@@ -525,7 +540,7 @@ public static class VillageArt
             {
                 ThingKind.Well => (V(0, 1.0f, 0), 1.05f), ThingKind.Stall or ThingKind.HerbStall => (V(3.0f, 1.0f, 0.8f), 0), ThingKind.Lantern => (V(0, 2.4f, 0), 0.12f),
                 ThingKind.Barrel => (V(0, 0.84f, 0), 0.34f), ThingKind.Crate => (V(0.75f, 0.7f, 0.75f), 0), ThingKind.Hay => (V(1.1f, 1.05f, 1.0f), 0), ThingKind.WoodPile => (V(1.7f, 0.9f, 0.7f), 0),
-                ThingKind.Bench => (V(1.7f, 0.5f, 0.4f), 0), ThingKind.Fence => (V(2.3f, 1.05f, 0.18f), 0), ThingKind.Sign => (V(1.9f, 1.9f, 0.2f), 0), _ => (V(1.6f, 1.1f, 2.0f), 0),
+                ThingKind.Bench => (V(1.7f, 0.5f, 0.4f), 0), ThingKind.Fence => (V(2.3f, 1.05f, 0.18f), 0), ThingKind.Sign => (V(1.9f, 1.9f, 0.2f), 0), ThingKind.Notices => (V(2.1f, 2.1f, 0.2f), 0), _ => (V(1.6f, 1.1f, 2.0f), 0),
             };
             Add(At(t.At, t.Yaw), V(0, size.Y / 2, t.Kind is ThingKind.Stall or ThingKind.HerbStall ? 0.45f : 0), round > 0 ? new CylinderShape3D { Radius = round, Height = size.Y } : new BoxShape3D { Size = size });
         }
