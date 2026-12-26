@@ -56,6 +56,30 @@ public sealed class VillageKit
         return this;
     }
 
+    /// <summary>
+    /// Facette de trois ou quatre coins, tournant dans le sens antihoraire vue du dehors. Sa texture suit la position :
+    /// deux facettes voisines du même plan se raccordent, ce qui convient aux pièces assemblées une à une.
+    /// </summary>
+    public VillageKit Facet(ReadOnlySpan<Vector3> at, Color color, ReadOnlySpan<float> shades = default)
+    {
+        Span<Vector3> w = stackalloc Vector3[at.Length];
+        for (int i = 0; i < at.Length; i++) w[i] = _place * at[i];
+        Vector3 n = (w[1] - w[0]).Cross(w[^1] - w[0]).Normalized();
+        Vector3 u = MathF.Abs(n.Y) > 0.98f ? Vector3.Right : Vector3.Up.Cross(n).Normalized(), up = n.Cross(u);
+        int k = _v.Count;
+        for (int i = 0; i < at.Length; i++)
+        {
+            float shade = shades.IsEmpty ? 1 : shades[i];
+            _v.Add(w[i]);
+            _n.Add(n);
+            _c.Add(new Color(color.R * shade, color.G * shade, color.B * shade, _sky * MathF.Min(1, 0.35f + 0.65f * shade)));
+            _uv.Add(new Vector2(w[i].Dot(u), -w[i].Dot(up)) / Tile);
+            _uv2.Add(new Vector2((int)_fabric, _glow));
+        }
+        for (int i = 2; i < at.Length; i++) _i.AddRange([k, k + i, k + i - 1]);
+        return this;
+    }
+
     /// <summary>Boîte posée sur <paramref name="at"/> (centre de sa base). Le fil du bois suit la plus grande longueur.</summary>
     public VillageKit Box(Vector3 at, Vector3 size, Color color, float low = 1, bool lid = true, bool floor = false)
     {
