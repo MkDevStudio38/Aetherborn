@@ -55,6 +55,7 @@ public partial class Player : CharacterBody3D
         Slot = Math.Clamp(save.Slot, 0, Inventory.HotbarSize - 1);
         Health = save.Health;
         Hunger = save.Hunger;
+        SetupLore(save);
         SetupCrafts(save);
         SetupMagic(save);
         Position = save.Position is { Length: 3 } p ? new Vector3(p[0], p[1], p[2]) : world.Spawn + Vector3.Up * 0.3f;
@@ -102,6 +103,7 @@ public partial class Player : CharacterBody3D
         s.Position = [at.X, at.Y, at.Z];
         WriteMagic(s);
         WriteCrafts(s);
+        Lore.WriteTo(s);
         s.Yaw = Yaw;
         s.Health = Health;
         s.Hunger = Hunger;
@@ -142,6 +144,8 @@ public partial class Player : CharacterBody3D
         else if (e.IsActionPressed(Controls.Use)) { if (InHand?.Def.Consumable == true) Consume(Slot); else if (Shield != null) { } else if (InHand?.Def.Slot == EquipSlot.Shield) UseSlot(Slot); else AskCast(); }
         else if (e.IsActionPressed(Controls.Cast)) AskCast();
         else if (e.IsActionPressed(Controls.NextSpell)) NextSpell();
+        else if (e.IsActionPressed(Controls.Dodge)) AskDodge();
+        else if (e.IsActionPressed(Controls.Smash)) AskSmash();
         else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
         else if (e is InputEventMouseButton { Pressed: true } b)
         {
@@ -183,12 +187,16 @@ public partial class Player : CharacterBody3D
 
     // ----- Boucle -----
 
+    /// <summary>Bruit des pas selon le sol.</summary>
+    private string Ground => World.World.Indoors(Position) || _world.DepthBelowSurface(Position) > 3 ? "pas_pierre" : _world.Gen.BiomeAt(Position.X, Position.Z) == Biome.Tundra ? "pas_neige" : "pas_herbe";
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
         if (!_world.HasGround(Position)) return;            // le terrain sous nos pieds arrive
         Survive(dt);
         PassBoons(dt);
+        UpdateSkills(dt);
         UpdateMagic(dt);
         UpdateGuard(dt);
         Move(dt);
@@ -201,7 +209,8 @@ public partial class Player : CharacterBody3D
         float dt = (float)delta;
         _arm.Rotation = new Vector3(_pitch, 0, 0);
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
-        _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
+        _body.Swing = _swing < 0 ? -1 : _swing / Stroke;
+        Roll();
         _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
         _body.Staff = Worn[EquipSlot.Shield] == null;
         _body.Guard = Mathf.MoveToward(_body.Guard, Guarding ? 1 : 0, dt * 9);
@@ -236,7 +245,7 @@ public partial class Player : CharacterBody3D
         if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
         else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
 
-        if (!Guarding && Climb(dt, input, dir, active)) { _coyote = 0; return; }
+        if (!Guarding && !Dodging && Climb(dt, input, dir, active)) { _coyote = 0; return; }
 
         float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
         speed *= Pace;
@@ -247,6 +256,7 @@ public partial class Player : CharacterBody3D
         // Le large repousse doucement vers l'île.
         float out_ = new Vector2(Position.X, Position.Z).Length() - (WorldGen.IslandRadius + 120);
         if (out_ > 0) flat += new Vector3(-Position.X, 0, -Position.Z).Normalized() * MathF.Min(out_, 6);
+        if (Dodging) flat = DodgePush;
         flat += _knock;
         _knock = _knock.Lerp(Vector3.Zero, 1 - MathF.Exp(-dt * 14));
 
@@ -260,7 +270,7 @@ public partial class Player : CharacterBody3D
         else
         {
             v.Y -= Gravity * dt;
-            if (active && Input.IsActionJustPressed(Controls.Jump) && _coyote > 0) { v.Y = JumpSpeed; _coyote = 0; Sfx.Play("elan", 0.25f); }
+            if (active && Input.IsActionJustPressed(Controls.Jump) && _coyote > 0 && !Dodging) { v.Y = JumpSpeed; _coyote = 0; Sfx.Play("elan", 0.25f); }
         }
         Velocity = new Vector3(flat.X, MathF.Max(v.Y, -45), flat.Z);
         _fallSpeed = -Velocity.Y;
@@ -272,16 +282,16 @@ public partial class Player : CharacterBody3D
             if (_fallSpeed > 13) TakeDamage((_fallSpeed - 13) * 6.5f, Vector3.Zero);
             else if (_fallSpeed > 5) Sfx.Play("terre", 0.35f);
         }
-        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play("terre", 0.12f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
+        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play(Ground, 0.16f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
         // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
         if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
             for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
         if (Position.Y < WorldGen.MinY - 5 && !World.World.Indoors(Position)) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
 
         bool aiming = _swing >= 0 || _casting >= 0 || Guarding;
-        Vector3 face = aiming ? -_yaw.Basis.Z : dir;
+        Vector3 face = Dodging ? _dodgeWay : aiming ? -_yaw.Basis.Z : dir;
         if (face.LengthSquared() > 0.02f && !Dead)
-            _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (aiming ? 22 : 11))), 0);
+            _body.Rotation = new Vector3(_body.Rotation.X, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (Dodging ? 40 : aiming ? 22 : 11))), 0);
     }
 
     private void Survive(float dt)
@@ -322,18 +332,18 @@ public partial class Player : CharacterBody3D
             // Le clic est mémorisé : même très bref, entre deux images, il compte.
             bool asked = _attackAsked;
             _attackAsked = false;
-            if (!Controllable || Dead || Building || !(asked || Input.IsActionPressed(Controls.Attack))) return;
+            if (!Controllable || Dead || Building || Dodging || !(asked || Input.IsActionPressed(Controls.Attack))) return;
             if (InHand?.Def.Consumable == true) { if (asked) Consume(Slot); return; }
             if (Stamina < 4) return;
             _swing = 0;
-            _struck = false;
+            _smash = _struck = false;
             Stamina -= 4 * Effort;
             _sinceSprint = 0.1f;
             Sfx.Play("elan", 0.5f);
         }
         _swing += dt;
-        if (!_struck && _swing >= SwingTime * ImpactAt) { _struck = true; Strike(); }
-        if (_swing >= SwingTime) _swing = -1;
+        if (!_struck && _swing >= Stroke * ImpactAt) { _struck = true; Strike(); }
+        if (_swing >= Stroke) (_swing, _smash) = (-1, false);
     }
 
     private void Strike()
@@ -350,8 +360,9 @@ public partial class Player : CharacterBody3D
             float reach = d.Length() - MathF.Max(0, g.Def.Radius - 0.32f);
             if (height > (g.Def.Floats ? 2.6f : 1.8f) || reach > 2.5f || (reach > 0.7f && d.Normalized().Dot(forward) < 0.35f)) continue;
             if (g.Walled) continue;
-            g.TakeDamage(damage * (0.9f + GD.Randf() * 0.2f), forward, tool?.Element ?? Magic.Element.None);
+            g.TakeDamage(damage * Finesse(g) * (0.9f + GD.Randf() * 0.2f), forward, tool?.Element ?? Magic.Element.None);
             Enchant(g, tool);
+            if (_smash) g.Stun(1.1f);
             hit = true;
         }
         if (hit | SmashUrns(forward)) return;
@@ -478,7 +489,8 @@ public partial class Player : CharacterBody3D
     /// <param name="heavy">Coup au sol ou charge : fatigue davantage, et pas de parade parfaite.</param>
     public Parry TakeDamage(float amount, Vector3 push, Monster? foe = null, bool heavy = false)
     {
-        if (Dead) return Parry.None;
+        // Une roulade évite tout ce qui a un auteur ; ni la chute ni la faim.
+        if (Dead || Dodging && push != Vector3.Zero) return Parry.None;
         Parry parry = Block(ref amount, ref push, foe, heavy);
         if (parry == Parry.Perfect) return parry;
         amount *= 1 - Armor / 100;

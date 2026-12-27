@@ -50,6 +50,8 @@ public sealed class SaveData
     /// <summary>Préambule au château du roi. Rien : la partie commence directement sur l'île, comme avant la 0.16.</summary>
     public Prologue.PrologueState? Prologue { get; set; }
     public Castle.CastleState Castle { get; set; } = new();
+    /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
+    public List<string> Memories { get; set; } = [];
 
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>
     public Dictionary<string, int> Jobs { get; set; } = [];
@@ -58,6 +60,14 @@ public sealed class SaveData
     public HashSet<int> Treasures { get; set; } = [];
     /// <summary>Monstres déjà affrontés, dont le conseil a été donné.</summary>
     public HashSet<string> Met { get; set; } = [];
+
+    /// <summary>Savoirs acquis auprès des maîtres. Null : partie d'avant les savoirs, qui garde ce qu'elle savait faire.</summary>
+    public List<string>? Lessons { get; set; }
+    /// <summary>Savoir que la boussole suit.</summary>
+    public string Follow { get; set; } = "";
+
+    /// <summary>Une partie toute neuve : un bâton pour se défendre, et tout à apprendre. Au préambule, c'est la capitaine qui donne le bâton.</summary>
+    public static SaveData Fresh(string name, int seed, bool prologue = false) => new() { Name = name, Seed = seed, Lessons = [], Inventory = prologue ? [] : [new(0, "baton_bois", 1)], Prologue = prologue ? new() : null };
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>

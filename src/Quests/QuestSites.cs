@@ -12,20 +12,23 @@ public static class QuestSites
 {
     /// <summary>Terrain dégagé et assez plat à bonne distance du village, ou rien.</summary>
     /// <param name="high">Préfère les hauteurs au terrain plat.</param>
-    public static Vector3? Spot(WorldGen gen, VillageSite from, float near, float far, int salt, bool high = false)
+    public static Vector3? Spot(WorldGen gen, VillageSite from, float near, float far, int salt, bool high = false) => Spot(gen, from.Position, from.Seed, near, far, salt, high);
+
+    /// <param name="fit">Condition de plus, propre à l'appelant.</param>
+    public static Vector3? Spot(WorldGen gen, Vector3 center, int seed, float near, float far, int salt, bool high = false, Func<Vector3, bool>? fit = null)
     {
         Vector3? best = null;
         float score = float.MaxValue;
         for (int i = 0, good = 0; i < 90 && good < (high ? 30 : 5); i++)
         {
-            float a = Noise.Unit(i, salt, from.Seed + 311) * MathF.Tau, r = near + (far - near) * Noise.Unit(i, salt, from.Seed + 313);
-            float x = from.Position.X + MathF.Cos(a) * r, z = from.Position.Z + MathF.Sin(a) * r;
+            float a = Noise.Unit(i, salt, seed + 311) * MathF.Tau, r = near + (far - near) * Noise.Unit(i, salt, seed + 313);
+            float x = center.X + MathF.Cos(a) * r, z = center.Z + MathF.Sin(a) * r;
             GroundSample s = gen.Natural(x, z);
             if (s.Height < 3 || s.Height > (high ? 48 : 34) || gen.Classify(s, x, z) is Biome.Ocean or Biome.Beach) continue;
             float rough = Rough(gen, x, z, s.Height, 7);
             if (rough > (high ? 5f : 2.6f) || gen.NaturalEntrance(x, z) > 0) continue;
             if (gen.VillageNear(x, z, VillageSites.Blend + 22) != null || gen.DungeonNear(x, z, 32) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend + 26) != null) continue;
-            if (Rough(gen, x, z, s.Height, 13) > 8 || Chest(gen, x, z)) continue;
+            if (Rough(gen, x, z, s.Height, 13) > 8 || Chest(gen, x, z) || fit?.Invoke(new Vector3(x, s.Height, z)) == false) continue;
             good++;
             float k = high ? -s.Height : rough;
             if (k < score) (score, best) = (k, new Vector3(x, s.Height, z));

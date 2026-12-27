@@ -13,7 +13,9 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
 | Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ; sans bouclier, lancer le sort choisi |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi |
+| V | Esquiver, une fois la technique apprise |
+| G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
@@ -21,6 +23,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | C | Compétences |
 | K | Métiers |
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
+| N | Savoirs : ce qui s'apprend, auprès de qui, et par où aller |
 | J | Journal des quêtes |
 | B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
@@ -34,11 +37,13 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
-- La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
+- Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
+- Un début avec un simple bâton, et vingt-neuf savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- La récolte, la fabrication, la faim, l'énergie, le cycle jour et nuit.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
 - Une suite d'objectifs pour débuter.
-- Huit donjons par île, avec squelettes, feux follets et un gardien. Une colonne de lumière les signale de loin.
+- Huit donjons par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Une colonne de lumière les signale de loin.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
@@ -54,8 +59,9 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une forge, une marmite et un alambic dans chaque village, pour vingt recettes avancées : acier, plats et potions qui renforcent quelques minutes.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
-- Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village.
-- Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. La partie continue après la fin.
+- Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village. Chaque gardien vaincu laisse voir un souvenir.
+- Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
+- Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
@@ -63,6 +69,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
 - Quatorze musiques originales selon la région, l'heure et le moment : promenade, village, donjon, combat, château. Leur volume se règle à part.
+- De vrais enregistrements pour les animaux, les ennemis et les combats. On entend de quel côté vient une bête, et à quelle distance.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -89,10 +96,12 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
 | `src/Homes` | Maison du joueur : pièces, règles, construction, meubles et clôtures |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
+| `src/Story` | Personnages de l'histoire, chanson, nom du démon et souvenirs des gardiens |
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
 | `src/Magic` | Éléments, sorts et leurs effets |
+| `src/Learning` | Savoirs, maîtres et ce que le héros a appris |
 | `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
@@ -133,6 +142,14 @@ Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
 
+### Fonctionnement de l'histoire
+
+`src/Story/Cast.cs` garde ce qui ne change pas d'une île à l'autre : allure des personnages, chanson, nom du démon. Les textes des quatre étapes et de la quête du nom sont dans `QuestBook`, ceux du château dans `CastleKeeper`, les rumeurs dans `Gossip`.
+Un gardien vaincu montre une fois le souvenir de son élément (`Memories`, affiché par `MemoryView` dans un monde à part), puis Morcant s'en mêle.
+« Le nom effacé » se propose après la carte et tant que la Bête est là. Ses trois morceaux se cachent dans une grotte, sur une hauteur et dans un camp.
+Quand la Bête n'a plus de vie, elle s'agenouille (`Monster.Kneeled`) et le jeu demande un choix. Sans la quête, le joueur peut encore taper le nom entendu au préambule. `CastleState.Named` retient la fin choisie : elle change les paroles, l'écran de fin et la force des nuits.
+`--essai --chateau` joue la première fin, `--chateau --nom` la seconde, et `--essai --galerie-histoire --images=dossier` photographie les souvenirs.
+
 ### Fonctionnement du bouclier
 
 `src/Items/Shields.cs` contient les boucliers et la règle de la garde : un coup de face est amorti contre de l'énergie. À bout d'énergie, la garde se brise.
@@ -155,6 +172,14 @@ La brume ne se lève qu'avec la carte retrouvée et la dernière quête accepté
 La Bête change d'élément à chaque quart de vie. Elle charge tout droit : si elle percute un mur, elle reste assommée et prend plus de dégâts. Une défaite ramène devant le pont, et la Bête retrouve toute sa vie.
 La sauvegarde (`CastleState`) retient la brume, les brasiers, la Bête, la princesse et le coffre.
 `--essai --chateau` joue l'aventure jusqu'à l'écran de fin avec des combats abrégés, et `--essai --fauve` livre de vrais duels contre la Bête. `--galerie-chateau` et `--galerie-bete` photographient.
+
+### Fonctionnement des savoirs
+
+`Lessons.cs` contient tout ce qui s'apprend : les maîtres, les leçons, leurs preuves, leur prix, et `Door`, les savoirs qu'exige la porte d'un donjon selon son niveau. Ajouter une recette demande de la ranger dans une leçon (ou dans `Basics`), sinon un test échoue.
+`Registry` place les maîtres d'après la graine : cinq campent dans la nature, six sont au fond d'un donjon, les autres sont les marchands et les aubergistes des villages. `Lore` retient ce que le héros sait, `MentorKeeper` installe les maîtres et conclut les leçons, `LorePanel` les montre.
+Une recette se fabrique quand sa leçon est apprise et que le niveau de métier suffit. Les preuves se lisent dans les cumuls de la partie (`Achievements`) : ce qui est fait en avance compte.
+Une partie d'avant la 0.16 garde les recettes qu'elle pouvait fabriquer, l'esquive, l'Éveil et la charpente ; les donjons déjà visités restent ouverts.
+`--essai --savoirs` joue le parcours d'un débutant. Les autres essais commencent avec tous les savoirs, sauf la partie principale.
 
 ### Fonctionnement des métiers
 
@@ -191,6 +216,14 @@ En promenade, un morceau va à son terme, puis l'île se tait une minute environ
 Les morceaux sont écrits note par note dans `tools/musique.py`, et joués par FluidSynth. En ajouter un = une fonction dans ce script et une ligne dans `Conductor`.
 `--essai --musique` parcourt une partie, en temps réel, et `--son=fichier.wav` enregistre ce que l'on y entend.
 
+### Fonctionnement des bruitages
+
+Les fichiers de `assets/sons` sont des enregistrements CC0 découpés, mélangés et mis au même volume par `tools/sons.py`. Leur provenance est dans `assets/sons/SOURCES.md`.
+`nom_1.ogg`, `nom_2.ogg`… sont des versions d'un même bruit, tirées au hasard : en ajouter une = un fichier de plus, sans code. Quelques carillons restent calculés dans `Sfx`.
+`Sfx.At` joue un bruit à un endroit du monde, `Sfx.Play` un bruit du héros ou de l'interface.
+Un ennemi a quatre bruits, d'après son `Voice` : `_alerte`, `_attaque` (avant le coup, pour l'esquiver à l'oreille), `_touche` et `_mort`.
+`--essai --bruits` vérifie qu'aucun ne manque et fait défiler tous les ennemis, en temps réel ; `--son=fichier.wav` enregistre ce que l'on entend.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -204,6 +237,7 @@ Les quêtes pourront s'y brancher. `JobRaised` signale chaque niveau de métier.
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
 Les musiques sont originales. Leurs instruments viennent de la banque de sons MuseScore_General, sous licence MIT (`assets/musique/LICENCE-instruments.txt`).
+Les bruitages viennent d'enregistrements CC0 (`assets/sons/SOURCES.md`).
 
 ## Textures et personnages
 
@@ -224,6 +258,8 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.
 En qualité légère, le sol perd son relief et les arbres ont moins de feuilles.
+
+`tools/sons.py MIROIR FREESOUND` fabrique les bruitages (demande numpy, SciPy et ffmpeg). Les deux dossiers sont décrits en tête du script.
 
 ## Fluidité
 

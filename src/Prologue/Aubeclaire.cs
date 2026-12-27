@@ -587,5 +587,6 @@ public static class Aubeclaire
     public static bool Roofed(Vector2 p) =>
         p.X > StableBack && p.X < StableFront && p.Y > StableNorth && p.Y < StableSouth
         || MathF.Abs(p.X - Library.X) < LibX && MathF.Abs(p.Y - Library.Z) < LibZ
-        || MathF.Abs(p.X) < CastleArt.KeepX && p.Y < CastleArt.DoorZ && p.Y > CastleArt.KeepBack;
+        || InHall(p);
+    public static bool InHall(Vector2 p) => MathF.Abs(p.X) < CastleArt.KeepX && p.Y < CastleArt.DoorZ && p.Y > CastleArt.KeepBack;
 }

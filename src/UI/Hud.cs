@@ -39,15 +39,16 @@ public partial class Hud : Control
     private ColorRect _hurt = null!;
     private Crosshair _cross = null!;
     private Compass _compass = null!;
+    private Learning.MentorKeeper _mentors = null!;
     private Tween? _handTween, _bannerTween;
 
     /// <summary>Pendant le préambule, son récit remplace objectifs, quêtes et villages.</summary>
     public Func<Prologue.Tale?>? Story { get; set; }
     private bool _told;
 
-    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle)
+    public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle, Learning.MentorKeeper mentors)
     {
-        _castle = castle;
+        (_castle, _mentors) = (castle, mentors);
         (_player, _world, _sky, _objectives) = (player, world, sky, objectives);
         _scaler = scaler;
         (_keeper, _villages, _quests) = (keeper, villages, quests);
@@ -131,6 +132,8 @@ public partial class Hud : Control
         events.ItemCrafted += id => Toast($"Fabriqué : {Catalog.Items[id].Name}", UiKit.Icon(id));
         events.Message += m => Toast(m, null);
         events.BiomeEntered += b => Banner(WorldGen.BiomeName(b));
+        // Un objectif long passe à la ligne avant la boussole.
+        (_objective.AutowrapMode, _objective.CustomMinimumSize) = (TextServer.AutowrapMode.WordSmart, new Vector2(500, 0));
         objectives.Changed += () => _objective.Text = objectives.Text;
         _objective.Text = objectives.Text;
         RefreshBar();
@@ -228,7 +231,7 @@ public partial class Hud : Control
         _ether.Value = _player.Ether;
         bool magic = _player.Skills.AnySpell;
         _etherBox.Visible = _spell.Visible = magic;
-        if (magic) _spell.Show(_player.Spell, _player.Ether >= Spells.Of(_player.Spell).Cost);
+        if (magic) _spell.Show(_player.Spell, _player.Ether >= _player.CostOf(_player.Spell));
         int points = _player.Skills.Points;
         _points.Visible = points > 0;
         if (points > 0) _points.Text = $"{points} point{(points > 1 ? "s" : "")} de compétence à dépenser [{Controls.Label(Controls.Skills)}]";
@@ -249,6 +252,8 @@ public partial class Hud : Control
         _hurt.Visible = _hurt.Color.A > 0;          // un voile plein écran, même transparent, coûte cher
         if (_hurt.Visible) _hurt.Color = _hurt.Color with { A = MathF.Max(0, _hurt.Color.A - (float)delta * 0.8f) };
         (Vector3 To, string Label)? errand = _quests.Guide;
+        // Le savoir que le joueur a choisi de suivre passe avant la quête ; celui de l'objectif, après.
+        if (_mentors.Guide is { } master && (master.Chosen || errand == null)) errand = (master.To, master.Label);
         // Deux repères au même endroit se gêneraient : celui de la quête l'emporte.
         bool Shared(Vector3 at) => errand is { } e && new Vector2(e.To.X - at.X, e.To.Z - at.Z).Length() < 30;
         if (guide != null && Shared(guide.Position)) guide = null;

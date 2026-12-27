@@ -79,7 +79,7 @@ public partial class Cellars : Node3D
             AddChild(_runes[i] = new MeshInstance3D { Mesh = DungeonArt.Sign(e, 0.27f), Position = at + V(0, 1.22f, 0.235f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Scale = Vector3.One * 0.8f, Transparency = 0 });
         }
         // L'air de la nuit, au bout.
-        AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(3.4f, 3.2f) }, Position = V(0, 1.6f, -32.9f), MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color("33456e") } });
+        AddChild(new MeshInstance3D { Mesh = new QuadMesh { Size = new Vector2(3.4f, 3.2f) }, Position = V(0, 1.6f, -32.9f), MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoTexture = new GradientTexture2D { Width = 4, Height = 64, FillTo = new Vector2(0, 1), Gradient = new Gradient { Offsets = [0, 0.55f, 1], Colors = [new Color("0b1020"), new Color("1b2744"), new Color("46557a")] } } } });
     }
 
     private static void Masonry(VillageKit k)

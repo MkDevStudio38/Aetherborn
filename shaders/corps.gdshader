@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_lambert, ambient_light_disabled;
 uniform sampler2D sheet : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float shine = 0.0;                    // métal des armures
+uniform float stone = 0.0;                    // 1 : changé en statue
 global uniform vec3 ambient_sky;
 global uniform vec3 sky_horizon;
 
@@ -20,6 +21,7 @@ void fragment() {
 	if (t.a < 0.4) discard;
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = t.rgb * tint * COLOR.rgb;       // COLOR : creux assombris du squelette, blanc ailleurs
+	ALBEDO = mix(ALBEDO, vec3(0.30, 0.31, 0.34) * (0.55 + 0.9 * dot(ALBEDO, vec3(0.3, 0.6, 0.1))), stone);
 	EMISSION = ALBEDO * ambient;
 	if (shine > 0.0) {
 		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);

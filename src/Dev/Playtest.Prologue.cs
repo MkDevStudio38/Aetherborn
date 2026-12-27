@@ -1,5 +1,6 @@
 #if DEBUG
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Aetherborn.Castle;
@@ -22,8 +23,8 @@ public partial class Playtest
     /// <summary>Lit et passe les dialogues en cours.</summary>
     private async Task Listen(string? shot = null, int most = 4000)
     {
-        for (int i = 0; i < most && !O.Busy; i++) await Frames(1);
-        for (int i = 0; i < most && Game.Prologue is { Busy: true }; i++)
+        for (int i = 0; i < 300 && !O.Busy; i++) await Frames(1);
+        for (int i = 0; i < most && Game.Prologue is { Busy: true, Step: not Step.Ride }; i++)
         {
             if (shot != null && i == 45) { await Shot(shot); shot = null; }
             if (i % 24 == 23) await Press(Key.E); else await Frames(1);
@@ -73,7 +74,8 @@ public partial class Playtest
     {
         // --etape=N ne joue que la suite, pour mettre au point une scène.
         var from = (Step)int.Parse(Arg("etape") ?? "0");
-        var fresh = new SaveData { Name = "Préambule", Seed = seed, Prologue = new() { Step = (int)from } };
+        var fresh = SaveData.Fresh("Préambule", seed, true);
+        fresh.Prologue!.Step = (int)from;
         if (from > Step.Stable) fresh.Inventory.Add(new(1, "lettre_scellee", 1));
         if (from > Step.Yard) fresh.Inventory.Add(new(0, "baton_bois", 1));
         if (from > Step.Garden) fresh.Inventory.Add(new(2, "ruban", 1));
@@ -85,6 +87,14 @@ public partial class Playtest
         int[] at = [150, 560, 760, 1230, 1760, 1830];
         for (int i = 0, n = 0; n < at.Length; n++) { await Frames(at[n] - i); i = at[n]; await Shot($"q0_cine{n}"); }
         for (int i = 0; i < 2000 && O.Step == Step.Dawn; i++) await Frames(1);
+        // Une deuxième partie, dont on passe la cinématique.
+        await Load(SaveData.Fresh("Pressé", seed, true));
+        await Frames(90);
+        await Press(Key.Escape);
+        for (int i = 0; i < 200 && O.Step == Step.Dawn; i++) await Frames(1);
+        Check(O.Step == Step.Stable && !GetTree().Paused, "Échap passe la cinématique");
+        SaveStore.Delete(SaveStore.List().First(s => s.Name == "Pressé").Id);
+        await Load(SaveStore.List().First(s => s.Id == id));
         Check(O.Step == Step.Stable, "elle se termine dans l'écurie");
         }
         if (from <= Step.Stable)
@@ -211,7 +221,7 @@ public partial class Playtest
             if (i % 75 == 40) await Shot($"q5_rite{k++:00}");
             if (i % 75 == 60) await Press(Key.E); else await Frames(1);
         }
-        Check(!O.Busy && P.Bag.CountOf("lettre_scellee") == 0 && O.Actors.First(a => a.Title == Script.King).Body.Petrified, "la lettre est remise, le roi est de pierre");
+        Check(!O.Busy && P.Bag.CountOf("lettre_scellee") == 0 && O.Actors.First(a => a.Title == Script.King).Body.Stone >= 1, "la lettre est remise, le roi est de pierre");
         await Shot("q5_fuite");
         await March(new Vector3(-6.4f, 0, -14.6f), new Vector3(-6.4f, 0, -16.6f));
         await Do("descendre l'escalier", Yard(Aubeclaire.Stairs));
@@ -279,6 +289,41 @@ public partial class Playtest
         await Load(over);
         Check(Game.Prologue == null && P.GlobalPosition.DistanceTo(W.Spawn) < 30, "la partie reprend sur l'île, sans préambule");
         foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Préambule")) SaveStore.Delete(s.Id);
+    }
+
+    /// <summary>Temps par image en tournant sur soi-même : la cour, la grande salle, les caves, puis la place d'un village.</summary>
+    private async Task PrologueCost(int seed)
+    {
+        async Task Time(string name)
+        {
+            await Frames(30);
+            var times = new List<double>();
+            double calls = 0, tris = 0;
+            for (int i = 0; i < 80; i++)
+            {
+                P.LookAtPoint(P.GlobalPosition + new Vector3(MathF.Sin(i / 40f * MathF.Tau), 1.5f, MathF.Cos(i / 40f * MathF.Tau)));
+                ulong t = Godot.Time.GetTicksUsec();
+                await Frames(1);
+                if (i > 3) times.Add((Godot.Time.GetTicksUsec() - t) / 1000.0);
+                calls = Math.Max(calls, RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame));
+                tris = Math.Max(tris, RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000);
+            }
+            GD.Print($"        {name,-18} {times.Average():0.0} ms par image, au plus {calls} appels et {tris} k triangles");
+        }
+        foreach ((Step step, string name, Vector3 at) in new[] { (Step.Garden, "cour", new Vector3(0, 0.1f, 3)), (Step.Hall, "grande salle", new Vector3(0, 0.1f, -11)), (Step.Cellars, "caves", Vector3.Zero) })
+        {
+            SaveData save = SaveData.Fresh("Mesure", seed, true);
+            save.Prologue!.Step = (int)step;
+            await Load(save);
+            if (step != Step.Cellars) P.Teleport(Yard(at), Vector3.Forward); else P.Teleport(O.Cave!.ToGlobal(new Vector3(0, 0.1f, -8)), Vector3.Forward);
+            await Time(name);
+        }
+        await Load(new SaveData { Name = "Mesure", Seed = seed, Clock = 0.42 });
+        Villages.VillageSite site = Game.Villages!.Guide(P.GlobalPosition)!;
+        await Arrive(site.ToWorld(new Vector2(0, 5), 0.3f), Vector3.Forward);
+        await Raised(site);
+        await Time("place de village");
+        foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Mesure")) SaveStore.Delete(s.Id);
     }
 
     private async Task PrologueGallery(int seed)

@@ -99,4 +99,23 @@ public static class TreasureSites
         }
         return null;
     }
+
+    /// <summary>Fond de grotte à bonne distance d'un point, loin de tout coffre : pour les choses des quêtes. Le plus proche convient.</summary>
+    public static Vector3? Den(WorldGen gen, Vector3 from, float near, float far, int salt)
+    {
+        int reach = (int)(far / Cell) + 1;
+        (int i0, int j0) = CellOf(from);
+        var cells = Enumerable.Range(-reach, reach * 2 + 1).SelectMany(i => Enumerable.Range(-reach, reach * 2 + 1).Select(j => (I: i0 + i, J: j0 + j)))
+            .OrderBy(c => new Vector2((c.I + 0.5f) * Cell - from.X, (c.J + 0.5f) * Cell - from.Z).LengthSquared());
+        foreach ((int i, int j) in cells)
+        {
+            if (Cave(gen, i, j, (j + 50) * 100 + i + 50 + salt * 100000) is not { } t) continue;
+            Vector3 p = t.Position;
+            float away = new Vector2(p.X - from.X, p.Z - from.Z).Length();
+            if (away < near || away > far || gen.VillageNear(p.X, p.Z, 60) != null || gen.DungeonNear(p.X, p.Z, 32) != null || gen.CastleNear(p.X, p.Z, Castle.CastleSite.Blend + 10) != null || gen.Entrance(p.X, p.Z) > 0) continue;
+            if (In(gen, i, j).Any(o => o.Position.DistanceTo(p) < 8)) continue;
+            return p;
+        }
+        return null;
+    }
 }

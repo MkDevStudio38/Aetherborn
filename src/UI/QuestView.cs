@@ -253,7 +253,7 @@ public partial class QuestPanel : Control
     private string StoryHint()
     {
         Quest? next = _quests.Book.Tale.FirstOrDefault(q => !_quests.Journal.Finished(q.Id));
-        if (next == null) return _quests.Book.Tale.Count == 0 ? "Cette île garde ses secrets." : "Aélis est libre et la brume est levée. L'histoire est finie, l'aventure continue.";
+        if (next == null) return _quests.Book.Tale.Count == 0 ? "Cette île garde ses secrets." : "Aélis est libre, le roi est réveillé et la brume est levée. L'histoire est finie, l'aventure continue.";
         return $"{_quests.Book.Who(next.Village, next.Person).Name} a quelque chose à te raconter, {_quests.VillageName(next.Village)}.";
     }
 }

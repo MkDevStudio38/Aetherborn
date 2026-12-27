@@ -94,7 +94,7 @@ public partial class PrologueKeeper : Node3D
     private void Hold(bool on)
     {
         ProcessModeEnum mode = on ? ProcessModeEnum.Disabled : ProcessModeEnum.Pausable;
-        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures }) if (n != null) n.ProcessMode = mode;
+        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures, _game.Mentors }) if (n != null) n.ProcessMode = mode;
         _game.Keeper!.Visible = !on;
         P.Shelter = on ? Spot(Step).At : null;
     }
@@ -154,6 +154,7 @@ public partial class PrologueKeeper : Node3D
         P.Camera.Far = under ? 140 : 620;
         P.Carry(null);
         P.Shelter = Spot(step).At;
+        if (step == Step.Cellars) P.Rest();
         if (place) P.Teleport(Spot(step).At, Spot(step).Facing);
         (_to, _goal, _label, _parries, _perfect) = (null, "", "", 0, false);
         _place = under ? "Caves d'Aubeclaire" : Script.Castle;
@@ -249,7 +250,7 @@ public partial class PrologueKeeper : Node3D
         float dt = (float)delta;
         _time += delta;
         Sky.Clock = Math.Floor(Sky.Clock) + _hour / 24;
-        if (_cellars != null) Sky.Indoor = Cellars.Ambient(_cellars.ToLocal(P.GlobalPosition));
+        Glow(dt);
         Pan(dt);
         if (_busy)
         {
@@ -273,6 +274,17 @@ public partial class PrologueKeeper : Node3D
             task.SetResult();
             break;                       // la suite de la scène a pu tout changer
         }
+    }
+
+    private float _warm;
+
+    /// <summary>La lumière des torches sur les personnages : dans les caves, et le soir dans la grande salle.</summary>
+    private void Glow(float dt)
+    {
+        if (_cellars != null) { Sky.Indoor = Cellars.Ambient(_cellars.ToLocal(P.GlobalPosition)); return; }
+        bool feast = Step == Step.Hall && Aubeclaire.InHall(_site.ToLocal(P.GlobalPosition));
+        _warm = Mathf.MoveToward(_warm, feast ? 1 : 0, dt * 1.4f);
+        Sky.Indoor = _warm > 0 ? new Vector3(0.12f, 0.13f, 0.18f).Lerp(new Vector3(0.88f, 0.74f, 0.60f), _warm) : null;
     }
 
     // ----- Caméra -----

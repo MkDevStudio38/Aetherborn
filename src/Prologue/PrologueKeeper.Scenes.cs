@@ -385,7 +385,7 @@ public partial class PrologueKeeper
             if (held != Element.None) return;
             if (Fits(on)) { solved = true; return; }
             _hud.Say(Script.Apprentice(_sage), Script.WrongPlace);
-            Sfx.Play("os", 0.5f);
+            Sfx.Play("squelette_touche", 0.5f);
         }
         for (int i = 0; i < 4; i++)
         {
@@ -422,7 +422,7 @@ public partial class PrologueKeeper
         Captain(V(3.0f, 0, -6.4f), 1.9f);
         const float South = MathF.PI;
         Actor king = Put(Cast.King(), Script.King, Aubeclaire.Throne + V(0, 0.1f, 0.02f), South);
-        king.Body.Seat = Seat.Chair;
+        king.Body.Seated = true;
         Actor mage = Put(Cast.Morcant(), Script.Mage, V(1.75f, 0.5f, -16.9f), South), her = Put(Cast.Aelis(), Script.Princess, V(-1.75f, 0.5f, -16.9f), South);
         var court = new List<Actor>
         {
@@ -467,11 +467,11 @@ public partial class PrologueKeeper
         Vector3 ring = Aubeclaire.Circle;
         mage.Yaw = South - 0.5f;
         await Wait(0.5f);
-        mage.Body.CreateTween().TweenMethod(Callable.From((float k) => mage.Body.Point = k), 0f, 1f, 0.5f);
+        mage.Body.CreateTween().TweenMethod(Callable.From((float k) => mage.Body.Reach = k), 0f, 1f, 0.5f);
         Film(At(0.2f, 1.5f, -13.6f), At(1.75f, 2.1f, -16.9f), At(0.6f, 1.6f, -14.6f), At(1.75f, 2.2f, -16.9f), 2.4f);
         _view.Card(Script.Summon);
         _view.Speak(new Line(Script.Mage, Script.Summon), K(Controls.Interact));
-        Sfx.Play("grondement", 1);
+        Sfx.Play("gardien_alerte", 1);
         for (int i = 0; i < 4; i++)
         {
             Element e = Elements.All[i];
@@ -486,7 +486,7 @@ public partial class PrologueKeeper
         _set.AddChild(beast);
         SpellFx.Blast(this, At(ring) + Vector3.Up, new Color("d8c8ff"), 6, 1.1f);
         _view.Flash(Colors.White, 0.85f);
-        Sfx.Play("rugissement", 1);
+        Sfx.Play("bete_alerte", 1);
         Sfx.Play("secousse");
         _stage!.Doors(false);
         Mind(beast);
@@ -499,7 +499,7 @@ public partial class PrologueKeeper
 
         // Le roi couvre sa fuite.
         king.Body.Hold(null);
-        king.Body.Point = 1;
+        king.Body.Reach = 1;
         Film(At(1.2f, 2.0f, -15.0f), crown, At(0.9f, 2.0f, -15.4f), crown, 6);
         await Say(Script.Flee);
         Film(At(-0.4f, 2.0f, -14.9f), At(1.1f, 2.0f, -17.2f), At(-0.6f, 2.0f, -14.6f), At(1.0f, 2.0f, -17.3f), 6);
@@ -510,7 +510,7 @@ public partial class PrologueKeeper
         SpellFx.Blast(this, crown, new Color("b9b6b0"), 2.4f, 0.8f);
         _view.Flash(new Color("d8d6d0"), 0.7f);
         Sfx.Play("sort_terre", 1);
-        king.Body.Petrify();
+        king.Body.CreateTween().TweenProperty(king.Body, "Stone", 1f, 0.5f);
         Film(At(0.7f, 1.95f, -15.7f), crown, At(0.45f, 1.95f, -16.1f), crown, 3);
         Effects.Burst(this, crown, new Color("8b8c90"), 24);
         await Wait(2.0f);
@@ -546,7 +546,7 @@ public partial class PrologueKeeper
         Nag();
         await Use("descendre l'escalier", Aubeclaire.Stairs + V(0, 0.4f, 0.4f), 2.1f);
         _view.Tips();
-        Sfx.Play("rugissement", 0.8f);
+        Sfx.Play("bete_alerte", 0.8f);
         await Pass();
         _calm = false;
     }
@@ -641,7 +641,7 @@ public partial class PrologueKeeper
             }
             played.Clear();
             for (int i = 0; i < 4; i++) cave.Light(i, false);
-            Sfx.Play("os");
+            Sfx.Play("squelette_touche");
             _hud.Say("", Script.DoorWrong);
         }
 
@@ -693,9 +693,9 @@ public partial class PrologueKeeper
         AddChild(_horse = new Steed { Rotation = V(0, _site.Yaw + MathF.PI, 0) });
         _horse.Saddled = true;
         Humanoid rider = Cast.Hero();
-        rider.Seat = Seat.Saddle;
+        rider.Rides = true;
         _horse.AddChild(rider);
-        rider.Position = V(0, Steed.Seat - (0.86f - Humanoid.Sunk) + 0.02f, 0.06f);
+        rider.Position = V(0, Steed.Seat - (0.86f - Humanoid.Mounted) + 0.02f, 0.06f);
         rider.Ready += () => rider.Hold("baton_bois");
         _horse.Speed = 8.5f;
         double start = _time;
@@ -706,7 +706,7 @@ public partial class PrologueKeeper
             if (!IsInstanceValid(_horse) || _horse.IsQueuedForDeletion()) return true;
             float z = 36 + (float)(_time - start) * 6.8f;
             _horse.GlobalPosition = _horse.GlobalPosition.Lerp(On(z), 1);
-            rider.Position = rider.Position with { Y = Steed.Seat - (0.86f - Humanoid.Sunk) + 0.02f + _horse.Lift };
+            rider.Position = rider.Position with { Y = Steed.Seat - (0.86f - Humanoid.Mounted) + 0.02f + _horse.Lift };
             rider.Animate((float)GetProcessDeltaTime(), 6, true, false);
             _stage!.Veil = veil = MathF.Min(1, veil + (float)GetProcessDeltaTime() * 0.35f);
             return false;
@@ -714,13 +714,13 @@ public partial class PrologueKeeper
         await Wait(0.1f);
         Film(On(58, 3.4f, 1.7f), On(40, 0, 2.6f), On(66, 3.0f, 1.9f), On(56, 0, 1.9f), 3.4f);
         _view.Veil(Colors.Black, 0, 0.7f);
-        Sfx.Play("rugissement", 0.5f);
+        Sfx.Play("bete_alerte", 0.5f);
         _view.Caption(Script.Ride[0]);
         await Wait(3.2f);
         Film(On(56, -7, 2.2f), On(64, 0, 1.6f), On(76, -8, 3.4f), On(88, 0, 1.6f), 4.2f);
         await Wait(1.4f);
         _view.Caption(Script.Ride[1]);
-        Color mist = new("cfd8e2");
+        Color mist = new("8d99a9");
         _view.Veil(mist, 1, 2.8f);
         await Wait(5.2f);
 

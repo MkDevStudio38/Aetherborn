@@ -28,6 +28,7 @@ public partial class QuestPlace : Node3D
     private Interactable? _bonds;
     private Humanoid? _captive;
     private float _flee = -1;
+    private bool _hinted;
     private Vector3 _way;
 
     /// <summary>Le chef du camp, tant qu'il vit.</summary>
@@ -36,6 +37,8 @@ public partial class QuestPlace : Node3D
     public IEnumerable<Monster> Guards => _guards.Where(g => IsInstanceValid(g) && !g.Dead);
     public IReadOnlyList<int> Goals => _goals;
     public Node3D? Captive => _captive;
+    /// <summary>La chose à trouver d'un but, tant que le lieu est affiché.</summary>
+    public Node3D? Thing(int goal) => _things.GetValueOrDefault(goal);
 
     public QuestPlace() { }
     public QuestPlace(QuestKeeper keeper, ActiveQuest quest, IEnumerable<int> goals, World.World world, Player player, GameEvents events) =>
@@ -43,12 +46,12 @@ public partial class QuestPlace : Node3D
 
     private Goal GoalOf(int i) => Quest.Quest.Goals[i];
     /// <summary>Le terrain peut avoir été creusé : on se pose sur le sol d'origine, là où il reste plein.</summary>
-    private float Ground(Vector2 local) { Vector3 p = Transform * new Vector3(local.X, 0, local.Y); return _world.Gen.Height(p.X, p.Z) - Position.Y; }
+    private float Ground(Vector2 local) { if (GoalOf(_goals[0]).Depth != null) return 0; Vector3 p = Transform * new Vector3(local.X, 0, local.Y); return _world.Gen.Height(p.X, p.Z) - Position.Y; }
 
     public override void _Ready()
     {
         Goal first = GoalOf(_goals[0]);
-        Position = new Vector3(first.X, _world.Gen.Height(first.X, first.Z), first.Z);
+        Position = new Vector3(first.X, first.Depth ?? _world.Gen.Height(first.X, first.Z), first.Z);
         int guards = _goals.Max(i => GoalOf(i).Guards);
         if (guards > 0) Pitch(guards, first);
         foreach (int i in _goals.Where(i => !_keeper.Journal.Reached(Quest, i)))
@@ -94,7 +97,7 @@ public partial class QuestPlace : Node3D
         int mine = _goals.First(i => GoalOf(i).Kind == GoalKind.Chief);
         Chief = Post(MonsterKind.Chief, new Vector2(0.4f, -2.6f), first.Level);
         ChiefName = GoalOf(mine).Target;
-        Chief.Slain += _ => { Chief = null; _keeper.Reach(Quest, mine); };
+        Chief.Slain += _ => { Chief = null; _keeper.Reach(Quest, mine, ChiefName); };
         _guards.Add(Chief);
     }
 
@@ -113,7 +116,7 @@ public partial class QuestPlace : Node3D
     private void Lay(int goal, bool camp)
     {
         Goal g = GoalOf(goal);
-        var at = camp ? new Vector2(1.9f, -4.0f) : Vector2.Zero;
+        var at = !camp ? Vector2.Zero : _things.Count == 0 && g.Target != "page" ? new Vector2(1.9f, -4.0f) : new Vector2(-1.6f, -4.2f);
         var spot = new Node3D { Position = new Vector3(at.X, Ground(at), at.Y) };
         AddChild(spot);
         spot.AddChild(new MeshInstance3D { Mesh = QuestArt.Thing(g.Target).Build(VillageArt.Material) });
@@ -121,12 +124,14 @@ public partial class QuestPlace : Node3D
         shine.Position = Vector3.Up * 0.5f;
         spot.AddChild(shine);
         // Une mince colonne de lumière, bien plus fine que celle des donjons.
+        // Sous terre, elle percerait le plafond.
         MeshInstance3D beam = DungeonArt.Beacon(Tint.Darkened(0.35f));
         beam.Scale = new Vector3(0.16f, 0.24f, 0.16f);
         beam.Position = Vector3.Up * 8.6f;
+        beam.Visible = g.Depth == null;
         spot.AddChild(beam);
         _things[goal] = spot;
-        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'étoile des cimes", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", _ => "ramasser l'anneau" };
+        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'étoile des cimes", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", "grimoire" => "ouvrir le grimoire", "invocation" => "déchiffrer la pierre", "lettre" => "lire la lettre de la reine", _ => "ramasser l'anneau" };
         Interactable touch = null!;
         touch = new Interactable(prompt, () =>
         {
@@ -134,9 +139,9 @@ public partial class QuestPlace : Node3D
             shine.Emitting = false;
             beam.Hide();
             SpellFx.Sparks(this, spot.GlobalPosition + Vector3.Up * 0.5f, Tint, 16, 2);
-            Sfx.Play(g.Target == "stele" ? "rune" : "ramasser");
+            Sfx.Play(g.Target is "stele" or "invocation" ? "rune" : "ramasser");
             // La pierre reste en place ; le reste s'emporte.
-            if (g.Target != "stele") spot.GetChild<MeshInstance3D>(0).Hide();
+            if (g.Target is not ("stele" or "invocation")) spot.GetChild<MeshInstance3D>(0).Hide();
             _keeper.Reach(Quest, goal);
         }) { Position = Vector3.Up * 0.3f, Reach = 2.6f };
         spot.AddChild(touch);
@@ -173,6 +178,11 @@ public partial class QuestPlace : Node3D
         {
             _glow.Visible = SpellFx.Lights && _keeper.Night;
             if (_glow.Visible) _glow.LightEnergy = 2.2f + Flame.Flicker(5) * 0.35f;
+        }
+        if (!_hinted && GoalOf(_goals[0]).Depth is { } deep && _player.GlobalPosition.Y - deep is var above and > 6 && new Vector2(_player.GlobalPosition.X - Position.X, _player.GlobalPosition.Z - Position.Z).Length() < 12 && !_keeper.Journal.Reached(Quest, _goals[0]))
+        {
+            _hinted = true;
+            _events.OnMessage($"C'est juste en dessous, à {above:0} pas sous terre. Cherche une grotte, ou creuse.");
         }
         if (_captive == null) return;
         if (_flee < 0)

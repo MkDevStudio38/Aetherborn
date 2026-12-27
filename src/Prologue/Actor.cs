@@ -36,10 +36,9 @@ public static class Cast
     private static readonly Color Skin = new("fff0e6");
     public static Humanoid Hero() => new(Player.Face);
     public static Humanoid Of(Person who) => Villager.Dress(who);
-    public static Humanoid Aelis() => new(Castle.Aelis.Face);
-    public static Humanoid King() => Dressed(new Look(new Color("f4e2d4"), new Color("8c2a34"), Colors.White, Colors.White, new Color("d8d4cc")) { Folk = "villageois", Hairdo = 2, Crown = true, Cape = new Color("8c2030") });
-    /// <summary>Morcant, le magicien en chef : robe sombre et longs cheveux gris.</summary>
-    public static Humanoid Morcant() => Dressed(new Look(new Color("e8dcd2"), new Color("33284a"), Colors.White, Colors.White, new Color("8d8a92")) { Folk = "villageois", Hairdo = 1, Gown = new Color("2b2140"), Locks = new Color("8d8a92"), Cape = new Color("231a36") }, h => h.Hold("baton"));
+    public static Humanoid Aelis() => new(Story.Cast.Aelis);
+    public static Humanoid King() => new(Story.Cast.Alderic);
+    public static Humanoid Morcant() => Dressed(Story.Cast.Morcant, h => h.Hold("baton"));
     public static Humanoid Captain() => Dressed(new Look(new Color("f2d8c6"), new Color("3b5f9e"), Colors.White, Colors.White, new Color("8a4424")) { Folk = "villageoise", Hairdo = 1, Cape = new Color("2d55a0") }, h => h.Hold("epee_fer"), "bouclier_fer");
     public static Humanoid Guard() => Dressed(new Look(Skin, Skin, Skin, Skin, Skin) { Cape = new Color("2d55a0") }, h => h.Hold("epee_fer"), "casque_fer", "plastron_fer", "bottes_fer");
     /// <summary>Messire Godefroy, héros autoproclamé.</summary>
@@ -103,7 +102,7 @@ public partial class Actor : Node3D
     /// <summary>Un geste du bras, une fois.</summary>
     public void Strike() => _swing = 0;
     public void Solid(bool on) => _solid.ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
-    public Vector3 Head => GlobalPosition + Vector3.Up * (Body.Seat == Seat.Chair ? 1.62f - Humanoid.Sunk : 1.6f) * Body.Scale.Y;
+    public Vector3 Head => GlobalPosition + Vector3.Up * (Body.Seated ? 1.2f : 1.6f) * Body.Scale.Y;
 
     public override void _Process(double delta)
     {
@@ -121,11 +120,11 @@ public partial class Actor : Node3D
                 (speed, turn) = (Pace, MathF.Atan2(-way.X, -way.Z));
             }
         }
-        if (!Body.Petrified && Body.Seat != Seat.Chair) Body.Rotation = new Vector3(Body.Rotation.X, Mathf.LerpAngle(Body.Rotation.Y, turn, 1 - MathF.Exp(-dt * 6)), 0);
+        if (Body.Stone <= 0 && !Body.Seated) Body.Rotation = new Vector3(Body.Rotation.X, Mathf.LerpAngle(Body.Rotation.Y, turn, 1 - MathF.Exp(-dt * 6)), 0);
         if (_swing >= 0 && (_swing += dt * 1.6f) > 1) _swing = -1;
         Body.Swing = _swing;
         _nod = Mathf.Lerp(_nod, Greets && dist < 4 ? 0 : Nod, 1 - MathF.Exp(-dt * 4));
         Body.Nod = _nod;
-        Body.Animate(dt, speed, true, false);
+        if (Body.Stone <= 0) Body.Animate(dt, speed, true, false);
     }
 }

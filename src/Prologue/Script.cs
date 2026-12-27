@@ -14,7 +14,7 @@ public readonly record struct Line(string Who, string Words);
 public static class Script
 {
     /// <summary>Le vrai nom de la Bête, crié une seule fois. La seconde fin en dépendra.</summary>
-    public const string Ashkarel = "Ashkarel";
+    public const string Ashkarel = Story.Cast.Demon;
     /// <summary>La chanson des reines, à qui il manque la fin. Ses vers donnent l'ordre des runes de la porte.</summary>
     public const string Song = "Le feu dansait, l'eau l'a grondé, la terre a ri, le vent a chanté…";
     public const string Castle = "Aubeclaire", Horse = "Tonnerre", Captain = "Capitaine Bertille", King = "Le roi Aldéric", Mage = "Morcant", Princess = "Aélis", Recruit = "Colin";

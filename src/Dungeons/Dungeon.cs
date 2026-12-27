@@ -168,11 +168,20 @@ public partial class Dungeon : Node3D
 
     // ----- Autel, runes, porte -----
 
-    private string AltarPrompt() => !_player.Skills.Knows(Site.Element) ? $"apprendre : {Spells.Of(Site.Element).Name}" : _state.Altar ? "se recueillir (éther)" : "recevoir le don de l'autel";
+    /// <summary>Sans l'Éveil, le héros ne perçoit rien : l'autel attendra son retour.</summary>
+    private bool Deaf => !_player.Lore.Has(Learning.Lessons.Awaken);
+
+    private string AltarPrompt() => Deaf ? "toucher l'autel" : !_player.Skills.Knows(Site.Element) ? $"apprendre : {Spells.Of(Site.Element).Name}" : _state.Altar ? "se recueillir (éther)" : "recevoir le don de l'autel";
 
     private void TouchAltar()
     {
         Element e = Site.Element;
+        if (Deaf)
+        {
+            Sfx.Play("rune", 0.4f);
+            _events.OnMessage($"La pierre est tiède, et rien ne vient. Il te faut l'Éveil [{Controls.Label(Controls.Lore)}].");
+            return;
+        }
         SpellFx.Blast(this, ToGlobal(Plan.Altar) + Vector3.Up * 1.75f, e.Tint(), 3);
         SpellFx.Sparks(this, _player.GlobalPosition + Vector3.Up, e.Tint(), 26, 3);
         Sfx.Play("autel");
@@ -264,6 +273,7 @@ public partial class Dungeon : Node3D
         Award(2);
         ShowReward();
         _save();
+        _events.OnSealBroken(Site.Element);
     }
 
     private void ShowReward()
@@ -294,6 +304,8 @@ public partial class Dungeon : Node3D
         string el = Site.Element.Id();
         string[] wanted = index switch
         {
+            // Les premiers gardiens donnent du fer ; les armes de légende attendent plus loin.
+            -1 when Site.Level <= 2 => ["epee_fer", "bouclier_fer", "plastron_fer", "casque_fer", "amulette_" + el],
             -1 => ["lame_" + el, "plastron_ancien", "heaume_ancien", "bottes_vent", "amulette_" + el],
             0 => ["baton", "bouclier_ancien", "bottes_vent", "heaume_ancien", "amulette_" + el],
             _ => ["amulette_" + el, "bouclier_ancien", "bottes_vent", "heaume_ancien", "plastron_ancien"],
