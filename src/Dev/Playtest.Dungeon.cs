@@ -236,6 +236,7 @@ public partial class Playtest
             Vector3 goal = boss.Frozen && boss.Crystals.Count > 0 ? boss.Crystals.MinBy(c => c.GlobalPosition.DistanceTo(P.GlobalPosition))!.GlobalPosition : boss.Heart;
             P.LookAtPoint(goal);
             wounded |= P.Health < full - 1;
+            if (site.Level > 4) Mend(); // Trop peu équipé pour cette profondeur : le vrai duel est dans --gardiens.
             int heal = Array.FindIndex(P.Bag.Slots, s => s?.Id == "bandage");
             if (P.Health < 60) { if (heal >= 0) P.Consume(heal); else P.Bag.Add("bandage", 5); }
             if (P.Ether > 25 && !boss.Frozen) { await Press(Key.Q); await Physics(28); }
