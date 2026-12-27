@@ -144,7 +144,7 @@ public partial class Playtest
         P.Teleport(stand, crystal.GlobalPosition - stand);
         await Physics(20);
         P.LookAtPoint(crystal.GlobalPosition);
-        await Hold(Controls.Attack, 75);
+        await Loose(75);
         await Physics(40);
         Check(hits > 0, "une flèche frappe un cristal");
         crystal.QueueFree();
