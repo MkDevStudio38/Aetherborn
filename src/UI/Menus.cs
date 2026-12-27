@@ -113,7 +113,7 @@ public partial class MainMenu : Control
         void Create()
         {
             string s = seed.Text.Trim();
-            _play(new SaveData { Name = name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", Seed = s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff) });
+            _play(SaveData.Fresh(name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff)));
         }
         name.TextSubmitted += _ => Create();
         seed.TextSubmitted += _ => Create();
@@ -189,14 +189,16 @@ public partial class Overlay : Control
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add("Clic droit", "Maintenir pour parer au bouclier ; manger, si l'objet en main se mange");
+        Add("Clic droit", "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
         Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
+        Add($"{K(Controls.Dodge)}, {K(Controls.Smash)}", "Esquiver, porter un coup puissant (à apprendre)");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
         Add(K(Controls.Skills), "Compétences et sorts");
         Add(K(Controls.Quests), "Journal des quêtes");
         Add(K(Controls.Jobs), "Métiers");
+        Add(K(Controls.Lore), "Savoirs : ce qui s'apprend, et auprès de qui");
         Add(K(Controls.Recipes), "Toutes les recettes");
         Add(K(Controls.Build), "Construire sa maison");
         Add(K(Controls.Torch), "Allumer la torche");

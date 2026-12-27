@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak, --garde=1 pour se battre au bouclier), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête, --garde=bouclier_fer pour s'y battre au bouclier), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --musique (la musique suit la partie, --son=fichier.wav), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --bouclier (garde, parades, renvoi des traits), --nature (monstres de l'île : attaques, venin, duels), --galerie-monstres, --mesure-nature, --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak, --garde=1 pour se battre au bouclier), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête, --garde=bouclier_fer pour s'y battre au bouclier), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --musique (la musique suit la partie, --son=fichier.wav), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --bouclier (garde, parades, renvoi des traits), --savoirs (maîtres, leçons, portes des donjons, esquive), --nature (monstres de l'île : attaques, venin, duels), --galerie-monstres, --mesure-nature, --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -78,6 +78,7 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-maison")) await HomeGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure-maison")) await HomeCost(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--coffres")) await Treasures(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--savoirs")) await Schooling(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--bouclier")) await Shielded(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--melee")) await Brawl(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--quetes")) await Adventure(seed);
@@ -103,6 +104,8 @@ public partial class Playtest : Node
 
     private async Task Load(SaveData save)
     {
+        // Un essai qui ne parle pas des savoirs les a tous : il vérifie autre chose que la progression.
+        if (save.Lessons == null && save.Position == null) Learning.Lore.Grant(save, Learning.Lessons.All.Select(l => l.Id));
         ulong t = Time.GetTicksMsec();
         Game.StartGame(save);
         while (!Game.Playing)
@@ -158,7 +161,7 @@ public partial class Playtest : Node
 
     private async Task Play(int seed)
     {
-        await Load(new SaveData { Name = "Essai", Seed = seed });
+        await Load(SaveData.Fresh("Essai", seed));
         await Physics(30);
         Check(P.IsOnFloor(), "le héros tient debout au départ");
         await Shot("01_depart");
@@ -174,14 +177,16 @@ public partial class Playtest : Node
         while (P.Bag.CountOf("fibre") < 7 && _failed == 0) await Gather(PropType.TallGrass, PropType.Fern, PropType.Flowers, PropType.Bush);
         await Gather(PropType.Oak, PropType.Birch, PropType.Pine);
         while (P.Bag.CountOf("bois") < 11 && _failed == 0) await Gather(PropType.Oak, PropType.Birch, PropType.Pine);
-        Check(P.Craft(Catalog.Recipes.First(r => r.Result == "hache")), "fabrique la hache");
+        Recipe hatchet = Catalog.Recipes.First(r => r.Result == "hache");
+        Check(!P.Craft(hatchet) && P.Bag.CountOf("hache") == 0, "personne ne naît en sachant tailler une hache");
+        await LearnFrom("ermite", "outils");
+        Check(P.Craft(hatchet), "fabrique la hache");
         Check(P.Craft(Catalog.Recipes.First(r => r.Result == "pioche")), "fabrique la pioche");
         Grab("hache");
         await Gather(PropType.Oak, PropType.Birch, PropType.Pine);
         await Shot("02_recolte");
         Grab("pioche");
         await Gather(PropType.Rock);
-        Check(P.Craft(Catalog.Recipes.First(r => r.Result == "epee")), "fabrique l'épée");
         Check(P.Craft(Catalog.Recipes.First(r => r.Result == "torche")), "fabrique la torche");
         Game.ToggleBag();
         await Shot("03_sac");
@@ -203,7 +208,7 @@ public partial class Playtest : Node
         // Combat.
         Teleport(W.Spawn + Vector3.Up * 0.5f);
         await Physics(30);
-        Grab("epee");
+        Grab("baton_bois");
         Vector3 near = W.Spawn + new Vector3(0, 0, -7);
         near.Y = W.Gen.Height(near.X, near.Z) + 0.4f;
         Monster g = Game.Spawner!.Spawn(near);
@@ -212,11 +217,13 @@ public partial class Playtest : Node
         await Shot("05_gobelin");
         int gold = P.Bag.CountOf("or");
         for (int i = 0; i < 40 && IsInstanceValid(g) && !g.Dead; i++) { P.LookAtPoint(g.GlobalPosition + Vector3.Up * 0.8f); await Hold(Controls.Attack, 15); await Physics(45); if (i == 1) await Shot("06_combat"); }
-        Check(!IsInstanceValid(g) || g.Dead, "le gobelin est vaincu");
+        Check(!IsInstanceValid(g) || g.Dead, "le gobelin est vaincu au bâton");
         Check(P.Health < 100 && !P.Dead, $"il s'est défendu (vie {P.Health:0})");
         Check(P.Bag.CountOf("or") > gold, "il laisse de l'or");
 
-        Check(Game.Objectives!.Index >= 7, $"les objectifs avancent ({Game.Objectives.Text})");
+        await LearnFrom("ermite", "armes");
+        Check(P.Craft(Catalog.Recipes.First(r => r.Result == "epee")), "fabrique l'épée");
+        Check(Game.Objectives!.Index >= 9, $"les objectifs avancent ({Game.Objectives.Text})");
 
         // Grotte.
         if (FindCave() is { } cave)

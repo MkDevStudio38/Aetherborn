@@ -39,6 +39,7 @@ public static partial class UnitTests
         Places();
         Rooms();
         Trading();
+        Schooling();
         Errands();
         Strongholds();
         Trades();
@@ -161,13 +162,16 @@ public static partial class UnitTests
         Check(bag.CountOf("bois") == 117, "déplacer une pile ne perd rien");
         var full = new Inventory();
         Check(full.Add("hache", 40) == 8, "un sac plein refuse le surplus");
-        // Une partie de la 0.4.1 arrêtée après son premier donjon retombe sur la bonne étape malgré celle ajoutée pour la boussole.
+        // Les objectifs suivent les leçons, et une ancienne partie saute ce qu'elle a déjà fait.
         var events = new GameEvents();
-        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["item:fer"] = 5, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
-        Check(old.Index == 15 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
-        var fresh = new Objectives(events, 13, []);
-        events.OnItemGained("boussole", 1);
-        Check(fresh.Index == 14, "objectifs : une boussole achetée compte comme fabriquée");
+        var fresh = new Objectives(events, 0, []);
+        Check(fresh.Index == 0 && fresh.Lesson == null, "objectifs : une partie neuve commence par les cailloux");
+        foreach ((string id, int n) in new[] { ("pierre", 5), ("bois", 6), ("fibre", 4) }) events.OnItemGained(id, n);
+        Check(fresh.Lesson == "outils", "objectifs : les premières récoltes mènent à l'ermite");
+        events.OnLearned("outils");
+        Check(fresh.Index == 4 && fresh.Text.Contains("hache"), "objectifs : une leçon apprise fait avancer");
+        var led = new Objectives(events, 0, new Dictionary<string, int> { ["item:pierre"] = 5, ["item:bois"] = 6, ["item:fibre"] = 4, ["learn:outils"] = 1, ["craft:hache"] = 1, ["craft:pioche"] = 1, ["kill:goblin"] = 1, ["learn:armes"] = 1, ["craft:epee"] = 1, ["feat:village"] = 1 });
+        Check(led.Index == 10 && led.Text.Contains("marchand"), $"objectifs : ce qui est déjà fait est passé ({led.Index})");
         Check(Catalog.Recipes.All(r => Catalog.Items.ContainsKey(r.Result) && r.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "toutes les recettes utilisent des objets connus");
         Check(Enum.GetValues<PropType>().All(t => PropDefs.Of(t).Drops.All(d => Catalog.Items.ContainsKey(d.Item))), "tout ce qui se récolte donne des objets connus");
     }

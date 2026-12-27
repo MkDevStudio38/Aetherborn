@@ -96,21 +96,14 @@ public partial class Playtest
 
         // L'ancien offre à manger, une seule fois. L'aubergiste loue son lit le soir.
         Dwelling old = v.Hosts[1].Home!, inn = v.Hosts[0].Home!;
-        async Task Meet(Villager who)
-        {
-            Room r = who.Home!.Room;
-            Vector2 from = r.Of.Kind == BuildingKind.Tavern ? r.Host + new Vector2(r.Side * 1.5f, 0) : r.Way[^2];
-            P.Teleport(InRoom(v, who.Home, from, 0.05f), Vector3.Forward);
-            for (int i = 0; i < 4; i++) { P.LookAtPoint(who.GlobalPosition + Vector3.Up * 1.4f); await Physics(8); await Frames(5); }
-        }
-        await Meet(v.Hosts[1]);
+        await Meet(v, v.Hosts[1]);
         Check(v.Hosts[1].Visible && P.Near?.Prompt.StartsWith("parler") == true, $"l'ancien est chez lui ({P.Near?.Prompt})");
         await Shot("f_ancien");
         await Press(Key.E); await Frames(3);
         int bread = P.Bag.CountOf("pain");
         await Press(Key.E); await Frames(3);
         Check(bread == 2 && P.Bag.CountOf("pain") == 2, $"il offre du pain, une seule fois ({bread}, {P.Bag.CountOf("pain")})");
-        await Meet(v.Hosts[0]);
+        await Meet(v, v.Hosts[0]);
         Check(P.Near?.Prompt.StartsWith("parler") == true, $"l'aubergiste répond derrière son comptoir ({P.Near?.Prompt})");
         await Press(Key.E); await Frames(3);
         await Shot("f_aubergiste");
@@ -230,6 +223,15 @@ public partial class Playtest
                 await Time($"dans {v.Dwellings[n].Of.Kind}");
             }
         }
+    }
+
+    /// <summary>Va trouver l'aubergiste ou l'ancien chez lui, et se tourne vers lui.</summary>
+    private async Task Meet(Village v, Villager who)
+    {
+        Room r = who.Home!.Room;
+        Vector2 from = r.Of.Kind == BuildingKind.Tavern ? r.Host + new Vector2(r.Side * 1.5f, 0) : r.Way[^2];
+        P.Teleport(InRoom(v, who.Home, from, 0.05f), Vector3.Forward);
+        for (int i = 0; i < 4; i++) { P.LookAtPoint(who.GlobalPosition + Vector3.Up * 1.4f); await Physics(8); await Frames(5); }
     }
 }
 #endif

@@ -259,7 +259,7 @@ public partial class Playtest
         await Press(Key.E);
         await Frames(45);
         await Shot("d10_butin");
-        Check(P.Owns("lame_" + site.Element.Id()), "le coffre du gardien donne l'arme de l'élément");
+        Check(P.Owns(site.Level <= 2 ? "bouclier_fer" : "lame_" + site.Element.Id()), "le coffre du gardien donne de quoi aller plus loin");
         Game.ToggleSkills();
         await Frames(3);
         Button raise = GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.Text == "Améliorer");

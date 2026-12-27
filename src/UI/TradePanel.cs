@@ -23,6 +23,11 @@ public partial class TradePanel : Control
     private ScrollContainer _scroll = null!;
     private readonly Dictionary<Tab, Button> _tabs = [];
 
+    /// <summary>Combien de savoirs ce marchand peut encore enseigner, et comment l'écouter.</summary>
+    public Func<Stall, int> Lessons { get; set; } = _ => 0;
+    public Action<Stall> Learn { get; set; } = _ => { };
+    private Button _learn = null!;
+
     public void Setup(Player player, GameEvents events)
     {
         (_player, _events) = (player, events);
@@ -39,7 +44,7 @@ public partial class TradePanel : Control
         _greeting.CustomMinimumSize = new Vector2(640, 0);
         var purses = UiKit.Row(8);
         var gap = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        purses.With(CoinIcon(26), _gold = UiKit.Label("", 19, UiKit.Gold, false, true), gap, _purse = UiKit.Label("", 16, UiKit.Muted));
+        purses.With(CoinIcon(26), _gold = UiKit.Label("", 19, UiKit.Gold, false, true), gap, _purse = UiKit.Label("", 16, UiKit.Muted), _learn = UiKit.Button("", () => Learn(_stall!)));
         var tabs = UiKit.Row(8);
         foreach ((Tab tab, string text) in new[] { (Tab.Buy, "Acheter"), (Tab.Sell, "Vendre"), (Tab.Swap, "Troquer") })
         {
@@ -64,6 +69,9 @@ public partial class TradePanel : Control
         _stall = stall;
         _who.Text = who.Title;
         _greeting.Text = "« " + Gossip.Greeting(stall.Kind, who.Said++) + " »";
+        int lessons = Lessons(stall);
+        _learn.Visible = lessons > 0;
+        _learn.Text = lessons > 1 ? $"Apprendre ({lessons} savoirs)" : "Apprendre un savoir";
         Visible = true;
         Choose(Tab.Buy);
     }

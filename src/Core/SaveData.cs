@@ -56,6 +56,14 @@ public sealed class SaveData
     public HashSet<int> Treasures { get; set; } = [];
     /// <summary>Monstres déjà affrontés, dont le conseil a été donné.</summary>
     public HashSet<string> Met { get; set; } = [];
+
+    /// <summary>Savoirs acquis auprès des maîtres. Null : partie d'avant les savoirs, qui garde ce qu'elle savait faire.</summary>
+    public List<string>? Lessons { get; set; }
+    /// <summary>Savoir que la boussole suit.</summary>
+    public string Follow { get; set; } = "";
+
+    /// <summary>Une partie toute neuve : un bâton pour se défendre, et tout à apprendre.</summary>
+    public static SaveData Fresh(string name, int seed) => new() { Name = name, Seed = seed, Lessons = [], Inventory = [new(0, "baton_bois", 1)] };
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>

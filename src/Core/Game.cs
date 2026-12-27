@@ -26,6 +26,7 @@ public partial class Game : Node
     public Treasures.TreasureKeeper? Treasures { get; private set; }
     public QuestKeeper? Quests { get; private set; }
     public Castle.CastleKeeper? Castle { get; private set; }
+    public Learning.MentorKeeper? Mentors { get; private set; }
     public Homes.HouseKeeper? Homes { get; private set; }
     public Homes.Builder? Builder { get; private set; }
     public Farm.FarmKeeper? Farm { get; private set; }
@@ -45,6 +46,7 @@ public partial class Game : Node
     private TalkPanel? _talk;
     private JobPanel? _jobs;
     private RecipeBook? _book;
+    private LorePanel? _lore;
     private ChestPanel? _chest;
     private Overlay? _overlay;
     private Control? _loading;
@@ -111,9 +113,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _chest = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree();
+        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -145,6 +147,7 @@ public partial class Game : Node
     {
         Clear();
         _save = save;
+        Learning.Lore.Settle(save);
         BuildWorld(save.Seed, save);
         Sky!.Clock = save.Clock;
         World!.Day = save.Clock;
@@ -175,7 +178,12 @@ public partial class Game : Node
         Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Quality > 0 ? 9 : 6 };
         AddChild(Farm);
         Farm.Setup(World, Player, Sky, events, save);
-        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle);
+        AddChild(Mentors = new Learning.MentorKeeper { ProcessMode = ProcessModeEnum.Pausable });
+        Mentors.Setup(World, Player, Sky, events, Objectives, Villages!, Keeper, Quests.Book, Save, _hud.Banner, _hud.Say, OpenLessons);
+        Spawner.Quiet = Mentors.Quiet;
+        Keeper.Relabel();
+        events.Learned += _ => Keeper.Relabel();
+        _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle, Mentors);
         AddChild(Homes = new Homes.HouseKeeper { ProcessMode = ProcessModeEnum.Pausable });
         Homes.Setup(World, Player, Sky, events, save, Treasures);
         (Homes.Work, Homes.Opened, Homes.Slept) = (OpenBench, OpenChest, Sleep);
@@ -199,7 +207,12 @@ public partial class Game : Node
         _jobs.Setup(Player);
         AddUi(_book = new RecipeBook());
         _book.Setup(Player);
+        _book.Where = Mentors.Whereabouts;
         _bag.Browse = ToggleBook;
+        AddUi(_lore = new LorePanel());
+        _lore.Setup(Mentors, Player, ClosePanels);
+        _trade.Lessons = stall => Mentors.Merchant(stall) is { } post ? Mentors.Left(post).Length : 0;
+        _trade.Learn = stall => { HidePanels(); OpenLessons(Mentors.Merchant(stall)!); };
         AddUi(_chest = new ChestPanel());
         _chest.Setup(Player);
         Villages!.Work = OpenBench;
@@ -311,9 +324,21 @@ public partial class Game : Node
         if (_overlay == null && !PanelOpen) SetMenuOpen(false);
     }
 
+    /// <summary>Un maître prend la parole.</summary>
+    private void OpenLessons(Learning.Posting with)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _lore!.Open(with);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();
+    }
+
+    public void ToggleLore() { if (!_lore!.Visible) _lore.Browse(); Toggle(_lore); }
+
     public void ToggleBuilder()
     {
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
+        if (!Player.Lore.Has(Learning.Lessons.Carpentry)) { _hud!.Say("Charpente", $"Tu ne sais pas encore bâtir. Ce savoir s'apprend auprès de {Mentors!.Whereabouts(Learning.Lessons.Of(Learning.Lessons.Carpentry))}."); return; }
         if (PanelOpen) ClosePanels();
         Builder!.Toggle();
     }
@@ -340,9 +365,9 @@ public partial class Game : Node
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _chest!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _chest!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = false;
 
     private void ClosePanels()
     {
@@ -462,8 +487,9 @@ public partial class Game : Node
         if (e.IsActionPressed(Controls.Bag)) { ToggleBag(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Skills)) { ToggleSkills(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Quests)) { ToggleJournal(); GetViewport().SetInputAsHandled(); }
-        else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible || _jobs!.Visible || _chest!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Interact) && (_trade!.Visible || _talk!.Visible || _jobs!.Visible || _lore!.Visible || _chest!.Visible)) { ClosePanels(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Build)) { ToggleBuilder(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Lore)) { ToggleLore(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Recipes)) { ToggleBook(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
