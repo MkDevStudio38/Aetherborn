@@ -38,7 +38,7 @@ public partial class Player : CharacterBody3D
     private Node3D _yaw = null!;
     private SpringArm3D _arm = null!;
     public Camera3D Camera { get; private set; } = null!;
-    public static Look Face => new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") };
+    public static Look Face => new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24"), CapeLength = 0.74f };
     private Humanoid _body = null!;
     private OmniLight3D _torchLight = null!;
     private float _pitch = -0.22f, _zoom = 4.2f;

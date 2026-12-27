@@ -7,6 +7,7 @@ godot --headless --import >/dev/null
 godot --headless -- --tests
 godot --headless --fixed-fps 60 -- --essai
 godot --headless --fixed-fps 60 -- --essai --escalade --graine=1234
+godot --headless --fixed-fps 60 -- --essai --allure
 godot --headless --fixed-fps 60 -- --essai --donjon
 godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --foyers
