@@ -13,6 +13,7 @@ uniform float seed = 0.0;
 // Articulations, hauteur puis profondeur.
 uniform vec2 neck; uniform vec2 hip_front; uniform vec2 hip_back; uniform vec2 knee_front; uniform vec2 knee_back; uniform vec2 tail_root;
 uniform float shed = 0.0;                                         // épaisseur retirée par la tonte
+uniform float gallop = 0.0;                                       // 1 = les jambes vont par paires (Tonnerre)
 uniform float hops = 0.0;                                         // 1 = bondit (lapin)
 // Pose, réglée à chaque image.
 uniform float phase = 0.0; uniform float stride = 0.0; uniform float bow = 0.0; uniform float look = 0.0; uniform float flap = 0.0; uniform float young = 0.0;
@@ -48,7 +49,7 @@ void vertex() {
 	} else if (limb >= 2 && limb <= 5) {
 		bool front = limb < 4;
 		vec2 hip = front ? hip_front : hip_back, knee = front ? knee_front : knee_back;
-		float step_ = limb == 2 ? 0.0 : limb == 3 ? 3.1416 : limb == 4 ? 4.2 : 1.06;
+		float step_ = limb == 2 ? 0.0 : limb == 3 ? mix(3.1416, 0.75, gallop) : limb == 4 ? mix(4.2, 2.7, gallop) : mix(1.06, 3.4, gallop);
 		float t = phase + mix(step_, front ? 0.0 : 2.4, hops);
 		float swing = sin(t) * stride * 0.55, fold = max(0.0, cos(t)) * stride * 1.05 * smoothstep(knee.x + 0.08 * hip.x, knee.x - 0.12 * hip.x, p.y);
 		float f = front ? -fold : fold * 0.8;

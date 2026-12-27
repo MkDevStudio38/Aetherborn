@@ -25,6 +25,7 @@ godot --headless --fixed-fps 60 -- --essai --chateau --nom
 godot --headless --fixed-fps 60 -- --essai --preambule
 godot --headless --fixed-fps 60 -- --essai --ferme
 godot --headless --fixed-fps 60 -- --essai --maison
+godot --headless --fixed-fps 60 -- --essai --monture
 godot --headless --fixed-fps 60 -- --essai --nature
 godot --headless -- --essai --bruits
 godot --headless -- --essai --musique          # en temps réel : le son ne s'accélère pas

@@ -70,8 +70,10 @@ public partial class Player : CharacterBody3D
         CollisionMask = 1 | 2;
         FloorMaxAngle = Mathf.DegToRad(52);
         FloorSnapLength = 0.45f;
-        AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.34f, Height = 1.75f }, Position = Vector3.Up * 0.875f });
-        AddChild(_body = new Humanoid(Face));
+        AddChild(_hull = new CollisionShape3D());
+        FitHull(false);
+        AddChild(_body = new Humanoid(Face) { Fidgets = true, Terrain = Underfoot });
+        _body.Stepped += _ => Tread();
         AddChild(_yaw = new Node3D { Position = Vector3.Up * 1.55f, Rotation = new Vector3(0, _startYaw, 0) });
         _body.Rotation = new Vector3(0, _startYaw, 0);
         _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1 | Aetherborn.Homes.House.WallLayer, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
@@ -91,6 +93,7 @@ public partial class Player : CharacterBody3D
     {
         if (_load == null) _body.AddChild(_load = new MeshInstance3D { Position = new Vector3(0, 0.95f, -0.42f) });
         _load.Mesh = what;
+        _body.Laden = what != null;
     }
 
     public bool UsesShadows => _settings.Shadows;
@@ -208,27 +211,21 @@ public partial class Player : CharacterBody3D
     {
         float dt = (float)delta;
         _arm.Rotation = new Vector3(_pitch, 0, 0);
-        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
-        _body.Swing = _swing < 0 ? -1 : _swing / Stroke;
-        Roll();
-        _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
-        _body.Staff = Worn[EquipSlot.Shield] == null;
-        _body.Guard = Mathf.MoveToward(_body.Guard, Guarding ? 1 : 0, dt * 9);
-        (_body.Climbing, _body.ClimbPace) = (_climbing, _climbPace);
-        _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
+        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom + (Riding ? 1.6f : 0), 1 - MathF.Exp(-dt * 8));
+        Embody(dt);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
         _body.Visible = Dead || _arm.GetHitLength() > 0.75f;
         if (TorchLit)
         {
             // La lumière danse avec la flamme : un peu d'intensité, de portée et de position.
             float f = Flame.Flicker(0);
-            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * (1.7f + f * 0.06f) + _body.GlobalBasis * new Vector3(-0.4f + Flame.Flicker(5) * 0.05f, 0.1f, -0.85f + Flame.Flicker(9) * 0.05f);
+            _torchLight.GlobalPosition = GlobalPosition + Vector3.Up * (1.7f + EyeRise + f * 0.06f) + _body.GlobalBasis * new Vector3(-0.4f + Flame.Flicker(5) * 0.05f, 0.1f, -0.85f + Flame.Flicker(9) * 0.05f);
             _torchLight.LightEnergy = 2.4f + f * 0.45f;
             _torchLight.OmniRange = 15 + f * 0.9f;
         }
-        _blob.Visible = IsOnFloor() && !_swimming && !_settings.Shadows;
-        Near = Controllable && !Dead ? FindInteractable() : null;
-        Target = Controllable && !Dead && !Building && Near == null ? FindTarget() : null;
+        _blob.Visible = !Riding && IsOnFloor() && !_swimming && !_settings.Shadows;
+        Near = Controllable && !Dead && !Riding ? FindInteractable() : null;
+        Target = Controllable && !Dead && !Building && !Riding && Near == null ? FindTarget() : null;
     }
 
     private MeshInstance3D _blob = null!;
@@ -236,6 +233,7 @@ public partial class Player : CharacterBody3D
 
     private void Move(float dt)
     {
+        if (Riding) { Ride(dt); return; }
         bool active = Controllable && !Dead;
         Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
@@ -278,20 +276,25 @@ public partial class Player : CharacterBody3D
         _blocked = dir.LengthSquared() > 0.2f && new Vector2(GetRealVelocity().X, GetRealVelocity().Z).Length() < 0.6f ? _blocked + dt : MathF.Max(0, _blocked - dt * 2);
         if (wasAir && IsOnFloor() && !_swimming)
         {
+            _body.Land(_fallSpeed);
             if (_fallSpeed > 5) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 8);
             if (_fallSpeed > 13) TakeDamage((_fallSpeed - 13) * 6.5f, Vector3.Zero);
             else if (_fallSpeed > 5) Sfx.Play("terre", 0.35f);
         }
-        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play(Ground, 0.16f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
-        // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
-        if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
-            for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
-        if (Position.Y < WorldGen.MinY - 5 && !World.World.Indoors(Position)) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
+        Unbury();
 
         bool aiming = _swing >= 0 || _casting >= 0 || Guarding;
         Vector3 face = Dodging ? _dodgeWay : aiming ? -_yaw.Basis.Z : dir;
         if (face.LengthSquared() > 0.02f && !Dead)
             _body.Rotation = new Vector3(_body.Rotation.X, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (Dodging ? 40 : aiming ? 22 : 11))), 0);
+    }
+
+    /// <summary>Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.</summary>
+    private void Unbury()
+    {
+        if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
+            for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;
+        if (Position.Y < WorldGen.MinY - 5 && !World.World.Indoors(Position)) Position = new Vector3(Position.X, _world.Gen.Height(Position.X, Position.Z) + 1, Position.Z);
     }
 
     private void Survive(float dt)
@@ -337,6 +340,7 @@ public partial class Player : CharacterBody3D
             if (Stamina < 4) return;
             _swing = 0;
             _smash = _struck = false;
+            _body.Blow = NextBlow();
             Stamina -= 4 * Effort;
             _sinceSprint = 0.1f;
             Sfx.Play("elan", 0.5f);
@@ -365,7 +369,7 @@ public partial class Player : CharacterBody3D
             if (_smash) g.Stun(1.1f);
             hit = true;
         }
-        if (hit | SmashUrns(forward)) return;
+        if (hit | SmashUrns(forward) || Riding) return;          // le reste se travaille les pieds au sol
         if (Farm?.Work(tool, forward, damage) == true) return;
         if (FindTarget() is { } prop) { Harvest(prop, tool); return; }
         if (tool?.Tool == ToolKind.Pickaxe) DigTerrain(tool);
@@ -395,10 +399,11 @@ public partial class Player : CharacterBody3D
 
     private void PickUp()
     {
-        if (Near is { } thing) { thing.Use(); return; }
-        if (Farm?.Harvest() == true) return;
+        if (Riding) { Dismount(); return; }
+        if (Near is { } thing) { _body.Do(Gesture.Reach); thing.Use(); return; }
+        if (Farm?.Harvest() == true) { _body.Do(Gesture.PickUp); return; }
         if (Target is not { } p) return;
-        if (p.Def.Pickable) Harvest(p, null);
+        if (p.Def.Pickable) { _body.Do(Gesture.PickUp); Harvest(p, null); }
         else _events.OnMessage($"{p.Def.Name} : frappe avec le {Controls.Label(Controls.Attack)}.");
     }
 
@@ -479,6 +484,7 @@ public partial class Player : CharacterBody3D
         Health = MathF.Min(MaxHealth, Health + def.Heal);
         Ether = MathF.Min(MaxEther, Ether + def.Ether);
         Sfx.Play("manger");
+        _body.Do(Gesture.Eat);
         Bag.TakeOne(slot);
     }
 
@@ -502,11 +508,13 @@ public partial class Player : CharacterBody3D
             Sfx.Play("blesse");
             Hurt?.Invoke();
         }
+        if (push != Vector3.Zero) Flinch(push, parry != Parry.None ? 1.6f : heavy ? 5f : 3.2f);
         if (Health > 0) return parry;
         Health = 0;
+        Dismount();
         Dead = true;
         _swing = _raised = -1;
-        CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.6f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
+        CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.75f).SetDelay(0.12f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
         Died?.Invoke();
         return parry;
     }

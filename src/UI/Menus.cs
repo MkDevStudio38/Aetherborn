@@ -193,6 +193,7 @@ public partial class Overlay : Control
         Add("Clic droit", "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
         Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
         Add($"{K(Controls.Dodge)}, {K(Controls.Smash)}", "Esquiver, porter un coup puissant (à apprendre)");
+        Add(K(Controls.Whistle), "Siffler Tonnerre, une fois retrouvé ; à cheval, courir devient galoper");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");

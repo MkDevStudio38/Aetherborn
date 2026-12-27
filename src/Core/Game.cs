@@ -31,6 +31,8 @@ public partial class Game : Node
     public Homes.HouseKeeper? Homes { get; private set; }
     public Homes.Builder? Builder { get; private set; }
     public Farm.FarmKeeper? Farm { get; private set; }
+    /// <summary>Tonnerre, une fois l'île ouverte.</summary>
+    public Riding.MountKeeper? Stable { get; private set; }
     /// <summary>Le préambule au château du roi, tant qu'il dure.</summary>
     public Prologue.PrologueKeeper? Prologue { get; private set; }
     private bool Prelude => IsInstanceValid(Prologue) && Prologue!.Active;
@@ -117,8 +119,8 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
-        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Stable?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
+        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Castle = null; Farm = null; Stable = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
         _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
@@ -199,6 +201,8 @@ public partial class Game : Node
         var building = new BuildView { ProcessMode = ProcessModeEnum.Pausable };
         AddUi(building);
         building.Setup(Builder, Player);
+        AddChild(Stable = new Riding.MountKeeper { ProcessMode = ProcessModeEnum.Pausable, Bar = NoHorse });
+        Stable.Setup(World, Player, events, save, Quests, _hud.Banner, _hud.Say);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -355,7 +359,19 @@ public partial class Game : Node
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Prelude) return;
         if (!Player.Lore.Has(Learning.Lessons.Carpentry)) { _hud!.Say("Charpente", $"Tu ne sais pas encore bâtir. Ce savoir s'apprend auprès de {Mentors!.Whereabouts(Learning.Lessons.Of(Learning.Lessons.Carpentry))}."); return; }
         if (PanelOpen) ClosePanels();
+        Player.Dismount();
         Builder!.Toggle();
+    }
+
+    /// <summary>Pourquoi Tonnerre ne vient pas ici, ou n'ira pas plus loin.</summary>
+    private string NoHorse(Vector3 at)
+    {
+        const string Horse = Riding.MountKeeper.Horse;
+        if (Keeper!.Inside != null || World!.DepthBelowSurface(at) > 4.5f || global::Aetherborn.World.World.Indoors(at)) return $"{Horse} ne descend pas sous terre. Il a des principes, et des oreilles.";
+        if (Homes?.Roofed == true || Villages!.Roofed) return $"{Horse} essuie ses sabots, mais pas à ce point : pas de cheval dans la maison.";
+        // Il a déjà quitté ce château une fois, au galop, dans la brume.
+        if (Castle!.Within && !_save!.Castle.Slain && !_save.Castle.Named) return $"{Horse} s'arrête au pont. Ce château, il l'a déjà fui une fois. Il t'attend ici.";
+        return "";
     }
 
     public void ToggleBook() => Toggle(_book!);

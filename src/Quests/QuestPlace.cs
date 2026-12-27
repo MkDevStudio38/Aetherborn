@@ -116,6 +116,7 @@ public partial class QuestPlace : Node3D
     private void Lay(int goal, bool camp)
     {
         Goal g = GoalOf(goal);
+        if (g.Target == QuestBook.HorseGoal) return;          // il tient sur ses propres jambes : voir Riding.MountKeeper
         var at = !camp ? Vector2.Zero : _things.Count == 0 && g.Target != "page" ? new Vector2(1.9f, -4.0f) : new Vector2(-1.6f, -4.2f);
         var spot = new Node3D { Position = new Vector3(at.X, Ground(at), at.Y) };
         AddChild(spot);

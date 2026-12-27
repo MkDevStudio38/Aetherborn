@@ -18,6 +18,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
+| H | Siffler Tonnerre, le cheval, une fois retrouvé. En selle : Maj pour galoper, Espace pour sauter, E pour descendre |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
@@ -66,6 +67,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
 - Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
+- Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
@@ -103,6 +105,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
+| `src/Riding` | Tonnerre : le retrouver, le siffler, l'endroit où il attend |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Learning` | Savoirs, maîtres et ce que le héros a appris |
 | `src/Items` | Objets, recettes, sac, équipement, dépouilles |
@@ -202,6 +205,13 @@ On laboure en prairie, en forêt ou au marais, hors des villages, des donjons et
 Une bête qui a faim ne donne plus rien, mais ne meurt pas. Deux adultes nourris près d'une mangeoire font un petit. Le troupeau compte 24 bêtes au plus.
 Les corps sont d'une seule pièce et bougent dans `shaders/animal.gdshader`, sans squelette : ajouter une espèce = une sculpture dans `tools/animaux.py` et une entrée dans `Species.All`.
 `--essai --ferme` joue une saison complète, `--galerie-animaux` photographie les modèles et `--mesure-ferme` mesure leur coût.
+
+### Fonctionnement de la monture
+
+En selle, `Player` reste le corps que déplace la physique, et le cheval (`Steed`) est dessiné sous lui : `Player.Riding.cs` remplace la marche. Le cheval a son propre cap, et le buste du cavalier se tourne vers ce qu'il vise.
+À pied, `Mount` attend, broute et accourt. S'il est trop loin ou coincé, il réapparaît hors du champ de vision. `MountKeeper` relie le tout à la quête « Un cheval dans la brume » (`QuestBook.Horse`), au sifflet et à la sauvegarde (`MountState`).
+`Game.NoHorse` dit où il refuse d'aller : sous terre, sous un toit, au château tant que la Bête y règne.
+`--essai --monture` joue tout, et `--essai --galerie-monture --images=dossier` photographie les allures.
 
 ### Livre des recettes
 

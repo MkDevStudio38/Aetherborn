@@ -43,6 +43,7 @@ public sealed class QuestBook
                 for (int i = 0; i < left.Count; i++)
                     if (left[i].Tell(teller) is { } q) { _side[(v.Index, p)] = q; left.RemoveAt(i); break; }
             }
+        Horse = _story.Length > 0 ? Strayed() : null;
     }
 
     // ----- Consulter -----
@@ -65,6 +66,8 @@ public sealed class QuestBook
             if (journal.Open(q) && (q.Village, q.Person) == (village, person)) return q;
             break;          // l'histoire se suit dans l'ordre
         }
+        // Le cheval sorti de la brume : dès que l'ancien a commencé son histoire, et à n'importe quel moment ensuite.
+        if (Horse is { } horse && (horse.Village, horse.Person) == (village, person) && !journal.Open(_story[0]) && journal.Open(horse)) return horse;
         return _side.TryGetValue((village, person), out Quest? s) && journal.Open(s) ? s : null;
     }
 
@@ -190,6 +193,36 @@ public sealed class QuestBook
                     Speech = $"« Aldéric, c'est Morcant qui a réveillé les éléments, en voulant leur pouvoir. Il invoquera pire pour le cacher. J'ai vu la fin du nom dans son livre : …{part[2]}. S'il m'arrive malheur, ce ne sera pas une fièvre. Orlane. »" },
             ],
             Gold = 150, Points = 2, Items = Pack(("cristal", 4), ("fiole_ether", 3)),
+        };
+    }
+
+    /// <summary>« Un cheval dans la brume » : l'ancien maître d'écurie reconnaît la selle de Tonnerre, et le héros retrouve sa monture.</summary>
+    public const string HorseId = "histoire:cheval", HorseGoal = "cheval";
+    public Quest? Horse { get; }
+
+    private Quest? Strayed()
+    {
+        VillageSite home = _gen.Villages[0];
+        var taken = _story.Concat(Name is { } n ? [n] : []).Concat(Side).SelectMany(q => q.Goals).Where(g => g.Placed).ToArray();
+        Vector3? spot = null;
+        for (int i = 0; i < 6 && spot == null; i++)
+            spot = QuestSites.Spot(_gen, home.Position, home.Seed, 110, 260 + i * 70, 931 + i, false, p => taken.All(g => new Vector2(g.X - p.X, g.Z - p.Z).Length() > 50));
+        if (spot is not { } at) return null;
+        const string Horse = Prologue.Script.Horse;
+        return new Quest
+        {
+            Id = HorseId, Kind = QuestKind.Story, Title = "Un cheval dans la brume", Village = 0, Person = FirstWalker, EndVillage = 0, EndPerson = FirstWalker,
+            Pitch = "Toi qui sens le foin, écoute. Un cheval est sorti de la brume, l'autre matin, au galop et de très mauvaise humeur. Il a mangé une clôture et mordu le forgeron. Mais il porte une selle que je connais : je l'ai graissée pendant vingt ans. "
+                + $"C'est celle de {Horse}, le cheval de la reine Orlane. Seulement, {Horse} s'est perdu il y a dix ans. Il devrait être vieux, gris et raisonnable. "
+                + $"Des gobelins l'ont pris au piège {Gossip.Way(home.Position, at)}, à {Gossip.Far(home.Position, at)}, et ils discutent de la sauce. Va le chercher. Moi, il me mordrait.",
+            Thanks = $"C'est bien lui. Dix ans de brume, et pas un poil gris. Les miens sont partis sans m'attendre. {Horse} ne se laissait monter que par la reine, et par un palefrenier qui lui parlait trop. Il t'a choisi, et il juge mieux les gens que moi. "
+                + "Garde la selle, garde le cheval. Et méfie-toi des papillons : il n'a peur de rien d'autre.",
+            Goals =
+            [
+                new Goal { Kind = GoalKind.Find, Target = HorseGoal, Placed = true, X = at.X, Z = at.Z, Guards = 2, Level = 1, Text = "Délivre le cheval sorti de la brume, puis tends-lui la main",
+                    Speech = "(Il souffle dans ta paume. Tu sens le foin, la brume et un peu le gobelin. Il a l'air de trouver que tu as mis le temps.)" },
+            ],
+            Gold = 20, Items = Pack(("carotte", 3)),
         };
     }
 

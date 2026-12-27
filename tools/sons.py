@@ -116,6 +116,12 @@ RECIPES = {
     "cochon": lambda: [[cut("F:freesound/pig-3.mp3", end=1.33)], [cut("F:freesound/pig-4.mp3", end=1.19)], [cut("F:freesound/pig-1.mp3", 1.85, 2.4)]],
     "poule": lambda: [[cut("F:freesound/chicken-1.mp3")], [cut("F:freesound/chicken-3.mp3", 0.38, 1.5)], [cut("F:freesound/chicken-4.mp3", 0.0, 1.6, out=0.2)], [cut("F:freesound/chicken-4.mp3", 2.4, 4.2, out=0.2)]],
 
+    # ----- Tonnerre : son hennissement, ses sabots, et le sifflet qui l'appelle -----
+    "cheval": lambda: [[cut("8:baby-animals-sounds-pack/Whinny.ogg", pitch=p, out=0.15)] for p in (0.92, 1.0, 0.96)],
+    "sabot": lambda: [[cut(f"F:impact-sounds/impactSoft_medium_00{n}.mp3", pitch=0.72), cut(f"F:impact-sounds/footstep_grass_00{n}.mp3", pitch=0.7, gain=0.5, at=0.02)] for n in range(5)],
+    "sabot_pierre": lambda: [[cut(f"F:impact-sounds/footstep_concrete_00{n}.mp3", pitch=0.8), cut(f"F:impact-sounds/impactPlank_medium_00{n}.mp3", pitch=0.8, gain=0.35)] for n in range(5)],
+    "siffler": lambda: [[cut("10:sound-effects-pack/attention-whistle.wav")], [cut("10:sound-effects-pack/attention-whistle.wav", pitch=1.06)]],
+
     # ----- Bêtes hostiles : repérer le héros, attaquer, être touché, mourir -----
     "loup_alerte": lambda: [[cut(IDLE, 0.02, 1.9, pitch=1.12, out=0.4)], [cut(IDLE, 3.93, 5.7, pitch=1.15, out=0.3)], [cut(IDLE, 8.75, 10.6, pitch=1.2, out=0.4)]],
     "loup_attaque": lambda: [[cut("11:dog-snarl-grunt-grumble/dog-snarl.flac")], [cut("11:dog-snarl-grunt-grumble/dog-grumble.flac", pitch=1.1)], [cut("11:dog-grunt/dog-frieda-grunt-96khz-01.flac")], [cut(DOG2, 8.81, 9.46, pitch=0.85)]],

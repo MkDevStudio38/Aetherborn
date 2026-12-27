@@ -695,7 +695,6 @@ public partial class PrologueKeeper
         Humanoid rider = Cast.Hero();
         rider.Rides = true;
         _horse.AddChild(rider);
-        rider.Position = V(0, Steed.Seat - (0.86f - Humanoid.Mounted) + 0.02f, 0.06f);
         rider.Ready += () => rider.Hold("baton_bois");
         _horse.Speed = 8.5f;
         double start = _time;
@@ -706,7 +705,9 @@ public partial class PrologueKeeper
             if (!IsInstanceValid(_horse) || _horse.IsQueuedForDeletion()) return true;
             float z = 36 + (float)(_time - start) * 6.8f;
             _horse.GlobalPosition = _horse.GlobalPosition.Lerp(On(z), 1);
-            rider.Position = rider.Position with { Y = Steed.Seat - (0.86f - Humanoid.Mounted) + 0.02f + _horse.Lift };
+            Transform3D saddle = _horse.Saddle;
+            rider.Transform = new Transform3D(saddle.Basis, saddle.Origin - saddle.Basis * (Vector3.Up * Humanoid.SaddleSeat));
+            (rider.RidePhase, rider.RidePace) = (_horse.Phase, 0.8f);
             rider.Animate((float)GetProcessDeltaTime(), 6, true, false);
             _stage!.Veil = veil = MathF.Min(1, veil + (float)GetProcessDeltaTime() * 0.35f);
             return false;

@@ -17,7 +17,7 @@ public sealed class GameEvents
     public event Action<string>? EnemyKilled;
     public event Action? CaveEntered;
     public event Action<string>? Message;
-    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse », « construction » (une pièce posée), « nuit » (dormir dans son lit), « semis », « moisson », « apprivoise », « elevage », « naissance », « chasse ».</summary>
+    /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse », « construction » (une pièce posée), « nuit » (dormir dans son lit), « semis », « moisson », « apprivoise », « elevage », « naissance », « chasse », « monture » (Tonnerre retrouvé).</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
     /// <summary>Le gardien d'un donjon de cet élément vient de tomber.</summary>
@@ -62,6 +62,7 @@ public sealed class Objectives
         new("Apprends à cuisiner auprès de l'aubergiste", "learn", "feu_de_camp", 1),
         new("Un « ! » flotte au-dessus d'un villageois : parle-lui et accepte sa quête", "feat", "quete", 1),
         new("Un vétéran campe près du village : apprends à esquiver", "learn", "combat1", 1),
+        new("L'ancien du premier village parle d'un cheval sorti de la brume : retrouve-le", "feat", "monture", 1),
         // Le fer.
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),

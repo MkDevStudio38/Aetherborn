@@ -452,7 +452,7 @@ public static partial class UnitTests
 
     private static void Errands()
     {
-        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0, nameless = 0;
+        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0, nameless = 0, strayed = 0;
         bool same = true, told = true;
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
@@ -462,7 +462,8 @@ public static partial class UnitTests
             var book = new QuestBook(g);
             slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
             if (book.Name == null) nameless++;
-            Quest[] all = [.. book.Tale, .. book.Side, .. book.Name is { } erased ? [erased] : Array.Empty<Quest>()];
+            Quest[] all = Again(book);
+            if (book.Horse == null) strayed++;
             fewest = Math.Min(fewest, book.Side.Count());
             same &= JsonSerializer.Serialize(all) == JsonSerializer.Serialize(Again(new QuestBook(g)));
             told &= book.Tale.Count == QuestBook.StorySteps && all.Select(q => q.Id).Distinct().Count() == all.Length && all.Select(q => q.Title).Distinct().Count() == all.Length;
@@ -477,8 +478,9 @@ public static partial class UnitTests
             }
             GD.Print($"        graine {seed} : {book.Side.Count()} quêtes d'habitants en {clock.ElapsedMilliseconds} ms");
         }
-        static Quest[] Again(QuestBook b) => [.. b.Tale, .. b.Side, .. b.Name is { } n ? [n] : Array.Empty<Quest>()];
+        static Quest[] Again(QuestBook b) => [.. b.Tale, .. b.Side, .. b.Name is { } n ? [n] : Array.Empty<Quest>(), .. b.Horse is { } h ? [h] : Array.Empty<Quest>()];
         Check(nameless == 0 && string.Concat(Story.Cast.DemonParts) == Story.Cast.Demon, $"chaque île cache les trois morceaux du nom effacé ({nameless} sans)");
+        Check(strayed == 0, $"chaque île rend son cheval au héros ({strayed} sans)");
         Check(fewest >= 9 && told, $"chaque île a son histoire et ses quêtes, toutes différentes (minimum {fewest})");
         Check(lost == 0, $"buts et récompenses existent ({lost})");
         Check(bad == 0, $"les lieux de quête sont au sec, loin des villages et des donjons ({bad}, au plus à {far} m)");

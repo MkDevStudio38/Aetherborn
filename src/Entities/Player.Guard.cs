@@ -57,7 +57,7 @@ public partial class Player
     {
         Vector3 from = -(push with { Y = 0 });
         if (!Guarding || Shield is not { } shield || from.LengthSquared() < 0.01f || from.Normalized().Dot(-_yaw.GlobalBasis.Z) < Cover) return Parry.None;
-        Vector3 at = GlobalPosition + Vector3.Up * 1.25f - _yaw.GlobalBasis.Z * 0.55f;
+        Vector3 at = GlobalPosition + Vector3.Up * (1.25f + EyeRise) - _yaw.GlobalBasis.Z * 0.55f;
         if (Precise && !heavy)
         {
             Stamina = MathF.Min(100, Stamina + 12);

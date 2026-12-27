@@ -302,6 +302,7 @@ public partial class Hud : Control
 
     private string Hint()
     {
+        if (_player.Riding) return _player.Halted ? $"[{Controls.Label(Controls.Interact)}] descendre" : "";
         if (_player.Near is { } near) return $"[{Controls.Label(Controls.Interact)}] {near.Prompt}";
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
