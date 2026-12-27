@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Aetherborn.Core;
 using Aetherborn.World;
@@ -31,7 +33,7 @@ public partial class Diagnostic : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
-        Label note = UiKit.Overlay("Mesure en cours, ne touche à rien pendant 20 secondes", 20);
+        Label note = UiKit.Overlay("Mesure en cours, ne touche à rien pendant 30 secondes", 20);
         note.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
         note.GrowHorizontal = GrowDirection.Both;
         note.OffsetTop = 70;
@@ -66,6 +68,11 @@ public partial class Diagnostic : Control
             await Without("Sans la végétation", on => world.ShowLayer(World.World.Layer.Vegetation, on));
             await Without("Sans le terrain ni l'eau", on => world.ShowLayer(World.World.Layer.Terrain, on));
             await Without("Sans le ciel ni les animaux", on => _game.Sky!.ShowDome(on));
+            await Without("Sans les personnages ni les bêtes", Hiding(() => _game.FindChildren("*", nameof(Node3D), true, false).OfType<Node3D>().Where(n => n is Entities.Humanoid or Entities.Prowler or Farm.Critter)));
+            await Without("Sans les villages ni les donjons", Hiding(() => new Node3D?[] { _game.Villages, _game.Keeper, _game.Castle }.OfType<Node3D>()));
+            // Ce qui reste alors ne dépend plus du jeu : agrandir l'image et la remettre au bureau.
+            await Without("Scène vide", Hiding(() => _game.GetChildren().OfType<Node3D>()));
+            await Without("Finesse à 100 %", on => view.Scaling3DScale = on ? full : 1);
             await Without("Finesse à 50 %", on => view.Scaling3DScale = on ? full : 0.5f);
             await Without("Sans la 3D", on => view.Disable3D = !on);
         }
@@ -79,9 +86,36 @@ public partial class Diagnostic : Control
             _game.Scaler.Paused = false;
         }
         Vector2I size = DisplayServer.WindowGetSize();
-        _done($"{RenderingServer.GetVideoAdapterName()}, {OS.GetProcessorName()}\n{size.X}×{size.Y}, finesse {full * 100:0} %, qualité {_game.Settings.Quality switch { 0 => "légère", 1 => "moyenne", _ => "haute" }}, " +
+        string window = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen ? "plein écran" : "fenêtre";
+        string place = _game.Player is { } p && !World.World.Indoors(p.GlobalPosition) ? $"{WorldGen.BiomeName(p.CurrentBiome)} ({p.GlobalPosition.X:0}, {p.GlobalPosition.Z:0})" : "intérieur";
+        _done($"{RenderingServer.GetVideoAdapterName()}, {OS.GetProcessorName()}, {DisplayServer.GetName()}, {place}\n{window} {size.X}×{size.Y}{Panel()}, finesse {full * 100:0} %, qualité {_game.Settings.Quality switch { 0 => "légère", 1 => "moyenne", _ => "haute" }}, " +
             $"{calls:0} appels, {triangles / 1000:0} k triangles, affichage {draw:0.0} ms, logique {logic:0.0} ms", rows);
         QueueFree();
+    }
+
+    /// <summary>Masque les nœuds visibles que donne la recherche, puis remontre exactement ceux-là.</summary>
+    private static Action<bool> Hiding(Func<IEnumerable<Node3D>> find)
+    {
+        List<Node3D> hidden = [];
+        return on =>
+        {
+            if (!on) hidden = [.. find().Where(n => n.Visible)];
+            foreach (Node3D n in hidden) if (IsInstanceValid(n)) n.Visible = on;
+        };
+    }
+
+    /// <summary>Taille réelle des écrans sous Linux : un bureau agrandi fait dessiner plus de points que la dalle n'en montre.</summary>
+    private static string Panel()
+    {
+        try
+        {
+            const string Cards = "/sys/class/drm";
+            if (!Directory.Exists(Cards)) return "";
+            var modes = Directory.GetDirectories(Cards).Where(d => File.Exists(d + "/status") && File.ReadAllText(d + "/status").Trim() == "connected" && File.Exists(d + "/modes"))
+                .Select(d => File.ReadLines(d + "/modes").FirstOrDefault()).OfType<string>().Distinct().ToList();
+            return modes.Count == 0 ? "" : $" sur dalle {string.Join(" et ", modes)}";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
     }
 
     private async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds, true), SceneTreeTimer.SignalName.Timeout);

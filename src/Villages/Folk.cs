@@ -148,7 +148,8 @@ public static class Gossip
     }
 
     /// <summary>Réplique numéro <paramref name="turn"/> d'un habitant. Une sur deux aide à trouver quelque chose.</summary>
-    public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn, Tide tide = Tide.Calm)
+    /// <param name="tales">Ce que les récits en cours font dire.</param>
+    public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn, Tide tide = Tide.Calm, IEnumerable<string>? tales = null)
     {
         int k = turn + (int)(who.Roll(40) * 12);
         if (k % 2 == 0)
@@ -160,7 +161,7 @@ public static class Gossip
             if (next != null) return $"J'ai de la famille à {next.Name}, {Way(home.Position, next.Position)}. Compte {Far(home.Position, next.Position)} de marche.";
         }
         // Les nouvelles fraîches passent avant les vieilles rumeurs.
-        string[] news = News(tide);
+        string[] news = [.. News(tide), .. tales ?? []];
         if (news.Length > 0 && k / 2 % 2 == 0) return news[k / 4 % news.Length];
         return Rumours[k / 2 % Rumours.Length];
     }

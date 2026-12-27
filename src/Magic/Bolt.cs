@@ -59,6 +59,7 @@ public partial class Bolt : Node3D
         }
         else
         {
+            if (Dungeons.Target.Along(GetTree(), from, to)) { End(to); return; }
             foreach (Farm.Critter c in Farm.Critter.All(GetTree()))
                 if (_radius > 0 && c.Tame == null && Geometry3D.GetClosestPointToSegment(c.Heart, from, to).DistanceTo(c.Heart) < c.Def.Radius + 0.35f) { End(c.Heart); return; }
             foreach (Monster m in Monster.Alive(GetTree()))
@@ -88,6 +89,7 @@ public partial class Bolt : Node3D
         {
             SpellFx.Explosion(parent, at, _radius);
             Sfx.At("sort_impact", at);
+            Dungeons.Target.Around(GetTree(), at, _radius * 0.6f);
             foreach (Monster m in Monster.Alive(GetTree()))
             {
                 float d = m.Heart.DistanceTo(at) - m.Def.Radius;

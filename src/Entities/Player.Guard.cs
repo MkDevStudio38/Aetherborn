@@ -22,8 +22,8 @@ public partial class Player
     private float _raised = -1, _lowered = 99, _broken, _sincePress = 99;
     private bool _precise, _held;
 
-    /// <summary>Ce qui pare : le bouclier au bras, sinon l'arme en main si elle le permet.</summary>
-    public ItemDef? Shield => Worn[EquipSlot.Shield] ?? (InHand?.Def is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
+    /// <summary>Ce qui pare : le bouclier au bras, sinon l'arme en main si elle le permet. L'arc occupe les deux mains.</summary>
+    public ItemDef? Shield => Bow != null ? null : Worn[EquipSlot.Shield] ?? (InHand?.Def is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
     public bool Guarding => _raised >= 0;
     /// <summary>Un coup reçu maintenant serait paré parfaitement.</summary>
     public bool Precise => Guarding && _precise && _raised <= PerfectTime;
@@ -57,7 +57,7 @@ public partial class Player
     {
         Vector3 from = -(push with { Y = 0 });
         if (!Guarding || Shield is not { } shield || from.LengthSquared() < 0.01f || from.Normalized().Dot(-_yaw.GlobalBasis.Z) < Cover) return Parry.None;
-        Vector3 at = GlobalPosition + Vector3.Up * 1.25f - _yaw.GlobalBasis.Z * 0.55f;
+        Vector3 at = GlobalPosition + Vector3.Up * (1.25f + EyeRise) - _yaw.GlobalBasis.Z * 0.55f;
         if (Precise && !heavy)
         {
             Stamina = MathF.Min(100, Stamina + 12);

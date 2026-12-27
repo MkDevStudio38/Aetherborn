@@ -17,7 +17,7 @@ namespace Aetherborn.Dev;
 
 /// <summary>
 /// Joue une vraie partie avec les vraies commandes : marcher, récolter, fabriquer, creuser, se battre, sauvegarder.
-/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak, --garde=1 pour se battre au bouclier), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête, --garde=bouclier_fer pour s'y battre au bouclier), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --musique (la musique suit la partie, --son=fichier.wav), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --bouclier (garde, parades, renvoi des traits), --savoirs (maîtres, leçons, portes des donjons, esquive), --nature (monstres de l'île : attaques, venin, duels), --galerie-monstres, --mesure-nature, --preambule (le préambule en entier, --etape=N pour commencer plus loin), --galerie-preambule, --mesure-preambule, --qualite=0..2.
+/// Arguments : --graine=N, --images=dossier (captures d'écran), --visite (tour des biomes), --biomes=A,B, --nuit, --menus, --vent (tremblement des arbres), --donjon (visite complète, --numero=N), --epreuves (épreuves et pièges du donjon --numero=N), --gardiens (vrais duels contre le gardien du donjon --numero=N, --manches=N), --village (achat, vente, troc), --quetes (toutes les quêtes de l'île), --melee (vrai combat contre un camp, --roi=1 pour Gorrak, --garde=1 pour se battre au bouclier), --galerie-village, --foyers (visite des maisons d'un village), --galerie-foyers, --mesure-foyers, --chateau (fin de l'histoire), --fauve (duels contre la Bête, --garde=bouclier_fer pour s'y battre au bouclier), --galerie-chateau, --galerie-bete, --ferme (champs, troupeau, chasse), --galerie-animaux, --mesure-ferme, --maison (bâtir, ranger, dormir), --galerie-maison, --mesure-maison, --coffres (coffres de l'île), --musique (la musique suit la partie, --son=fichier.wav), --recettes (livre des recettes), --metiers (récolte, postes de travail, renforts), --mesure-village (coût du village, avec et sans), --mesure (temps par image, finesse fixe sauf avec --ajuster), --bouclier (garde, parades, renvoi des traits), --savoirs (maîtres, leçons, portes des donjons, esquive), --nature (monstres de l'île : attaques, venin, duels), --galerie-monstres, --mesure-nature, --preambule (le préambule en entier, --etape=N pour commencer plus loin), --galerie-preambule, --mesure-preambule, --allure (le corps du héros suit ce qu'il fait, pieds au sol), --galerie-heros (gestes décomposés, --pose=nom pour un seul), --carte (la carte de l'île et son repère), --monture (retrouver Tonnerre, galoper, siffler), --galerie-monture, --arc (visée, flèches, carquois, duels à distance), --qualite=0..2.
 /// </summary>
 public partial class Playtest : Node
 {
@@ -62,6 +62,8 @@ public partial class Playtest : Node
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
             if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--epreuves")) await Ordeal(seed, int.Parse(Arg("numero") ?? "0"));
+            else if (OS.GetCmdlineUserArgs().Contains("--gardiens")) await Wardens(seed, int.Parse(Arg("numero") ?? "0"));
             else if (OS.GetCmdlineUserArgs().Contains("--chateau")) await Rescue(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--fauve")) await Duel(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-chateau")) await CastleGallery(seed);
@@ -83,19 +85,30 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--coffres")) await Treasures(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--savoirs")) await Schooling(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--bouclier")) await Shielded(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--arc")) await Shooting(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--melee")) await Brawl(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--quetes")) await Adventure(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--recits")) await Chronicle(seed, int.Parse(Arg("numero") ?? "0"));
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-recits")) await FellowGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--recettes")) await Reading(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--metiers")) await Working(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--foyers")) await Calls(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-foyers")) await RoomGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure-foyers")) await RoomCost(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-monture")) await RidingGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--monture")) await Riding(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--village")) await Visit(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--escalade")) await Climbs(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-heros")) await HeroGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--allure")) await Bearing(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-histoire")) await StoryGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--carte")) await Mapping(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--musique")) await Listening(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--bruits")) await Noises(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--vent")) await Wind(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-flore")) await FloraGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--mesure-flore")) await FloraCost(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--bilan")) await Audit(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));

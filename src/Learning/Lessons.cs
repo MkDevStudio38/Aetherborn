@@ -42,7 +42,7 @@ public static class Lessons
     /// <summary>Recettes que chacun connaît en arrivant sur l'île.</summary>
     public static readonly string[] Basics = ["baton_bois", "torche"];
 
-    public const string Dodge = "combat1", Smash = "combat2", Riposte = "combat3", Awaken = "magie1", Channel = "magie2", Harmony = "magie3", Carpentry = "charpente";
+    public const string Dodge = "combat1", Smash = "combat2", Riposte = "combat3", Awaken = "magie1", Channel = "magie2", Harmony = "magie3", Carpentry = "charpente", Archery = "archerie";
 
     private static Mentor Smith(int v, string greeting) => new($"forgeron{v}", Haunt.Village, v, "forgeron", "forgeronne", greeting) { Trade = Merchant.Smith };
     private static Mentor Herbs(int v, string greeting) => new($"herboriste{v}", Haunt.Village, v, "herboriste", "herboriste", greeting) { Trade = Merchant.Herbalist };
@@ -111,6 +111,10 @@ public static class Lessons
         new(Dodge, Branch.Combat, "Esquive", "veteran", "bottes_fourrure", "Une roulade vive : tant qu'elle dure, aucun coup ne t'atteint.") { Proofs = [new("kill:*", 3, "Vaincre des monstres")] },
         new(Smash, Branch.Combat, "Coup puissant", "veteran", "epee_fer", "Un coup lent qui frappe plus de deux fois plus fort et fait chanceler.") { After = Dodge, Proofs = [new("kill:*", 15, "Vaincre des monstres"), new("kill:gardien", 1, "Vaincre un gardien de donjon")] },
         new(Riposte, Branch.Combat, "Riposte", "sergent", "bouclier_fer", "Après une parade parfaite, ton prochain coup frappe deux fois et demie plus fort.") { After = Smash, Proofs = [new("feat:parade", 3, "Réussir des parades parfaites")] },
+
+        new(Archery, Branch.Combat, "Tir à l'arc", "trappeur", "arc", "Fabriquer un arc et des flèches, pour toucher avant d'être touché.") { Recipes = ["arc", "fleche"], After = "outils", Proofs = [new("kill:*", 2, "Vaincre des monstres"), new("item:fibre", 10, "Ramasser des fibres pour la corde")] },
+        new("archerie_longue", Branch.Combat, "Arc long", "forgeron1", "arc_long", "Un arc plus puissant, et des pointes de fer.") { Recipes = ["arc_long", "fleche_fer"], After = Archery, Gold = 25, Proofs = [new("feat:tir", 12, "Toucher des cibles à l'arc")] },
+        new("fleches_feu", Branch.Combat, "Flèches embrasées", "herboriste1", "fleche_feu", "Un peu de résine, un chiffon, et la cible prend feu.") { Recipes = ["fleche_feu"], After = Archery, Gold = 15 },
 
         // Magie.
         new(Awaken, Branch.Magic, "Éveil", "mage", "cristal", "Sentir l'éther. Sans cela, les autels restent muets.") { Proofs = [new("kill:*", 5, "Vaincre des monstres")] },

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Aetherborn.Core;
+using Aetherborn.Updates;
 using Godot;
 
 namespace Aetherborn.UI;
@@ -26,6 +27,7 @@ public partial class OptionsView : VBoxContainer
         AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
         AddChild(Toggle("Inverser l'axe vertical", s.InvertY, v => { s.InvertY = v; changed(); }));
+        AddChild(Toggle("Télécharger les mises à jour toutes seules", s.AutoUpdate, v => { s.AutoUpdate = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);
         AddChild(tip);
         if (diagnose != null) AddChild(UiKit.Button("Chercher ce qui ralentit le jeu", diagnose));
@@ -64,11 +66,12 @@ public partial class MainMenu : Control
     private Action<SaveData> _play = null!;
     private Control? _page;
 
-    public void Setup(Settings settings, Action changed, Action<SaveData> play, Action quit)
+    public void Setup(Settings settings, Action changed, Action<SaveData> play, Action quit, Updater updater, Action install)
     {
         (_settings, _changed, _play, _quit) = (settings, changed, play, quit);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         ShowHome();
+        AddChild(new UpdateNote(updater, install));
     }
 
     private void Show(Control page)
@@ -191,13 +194,15 @@ public partial class Overlay : Control
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
         Add("Clic droit", "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
+        Add("Arc en main", $"Maintenir le clic gauche pour viser, relâcher pour tirer ; {K(Controls.NextArrow)} : changer de flèche");
         Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
         Add($"{K(Controls.Dodge)}, {K(Controls.Smash)}", "Esquiver, porter un coup puissant (à apprendre)");
+        Add(K(Controls.Whistle), "Siffler Tonnerre, une fois retrouvé ; à cheval, courir devient galoper");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
         Add(K(Controls.Skills), "Compétences et sorts");
-        Add(K(Controls.Quests), "Journal des quêtes");
+        Add($"{K(Controls.Quests)}, {K(Controls.Map)}", "Journal des quêtes, carte de l'île");
         Add(K(Controls.Jobs), "Métiers");
         Add(K(Controls.Lore), "Savoirs : ce qui s'apprend, et auprès de qui");
         Add(K(Controls.Recipes), "Toutes les recettes");

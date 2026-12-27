@@ -29,14 +29,18 @@ public partial class Game : Node
     public Castle.CastleKeeper? Castle { get; private set; }
     public Learning.MentorKeeper? Mentors { get; private set; }
     public Homes.HouseKeeper? Homes { get; private set; }
+    public Maps.AtlasKeeper? Atlas { get; private set; }
     public Homes.Builder? Builder { get; private set; }
     public Farm.FarmKeeper? Farm { get; private set; }
+    /// <summary>Tonnerre, une fois l'île ouverte.</summary>
+    public Riding.MountKeeper? Stable { get; private set; }
     /// <summary>Le préambule au château du roi, tant qu'il dure.</summary>
     public Prologue.PrologueKeeper? Prologue { get; private set; }
     private bool Prelude => IsInstanceValid(Prologue) && Prologue!.Active;
     public bool Playing { get; private set; }
 
     public Music Music { get; private set; } = null!;
+    public Updates.Updater Updater { get; } = new();
     public AutoScaler Scaler { get; } = new();
     private CanvasLayer _ui = null!;
     private Theme _theme = null!;
@@ -52,6 +56,7 @@ public partial class Game : Node
     private RecipeBook? _book;
     private LorePanel? _lore;
     private ChestPanel? _chest;
+    private MapPanel? _map;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -64,6 +69,7 @@ public partial class Game : Node
 
     public override async void _Ready()
     {
+        if (Updates.Updater.Handover()) { GetTree().Quit(); return; }
         ProcessMode = ProcessModeEnum.Always;
         GetTree().AutoAcceptQuit = false;
         Controls.Register();
@@ -79,6 +85,14 @@ public partial class Game : Node
         if (Dev.DevTools.Start(this)) return;
 #endif
         ShowMenu();
+    }
+
+    /// <summary>Range la mémoire avant que le moteur ne s'arrête : un nettoyage en cours à cet instant ferait planter la fermeture.</summary>
+    public override void _ExitTree()
+    {
+        Updater.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 
     // ----- Menu -----
@@ -101,7 +115,8 @@ public partial class Game : Node
         AddUi(_menuVeil = new ColorRect { Color = UiKit.Ink, MouseFilter = Control.MouseFilterEnum.Ignore });
         _menuVeil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddUi(_menu);
-        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit());
+        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit(), Updater, () => { if (Updater.InstallNow()) GetTree().Quit(); });
+        Updater.Start(Settings.AutoUpdate);
     }
 
     /// <summary>Un thème ne traverse pas un CanvasLayer : chaque écran le reçoit ici.</summary>
@@ -117,9 +132,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
-        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Atlas?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Stable?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
+        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Atlas = null; Castle = null; Farm = null; Stable = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _map = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -143,6 +158,7 @@ public partial class Game : Node
         if (Farm != null) Farm.WildCount = Settings.Quality > 0 ? 9 : 6;
         if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
+        if (World != null && Keeper != null) Keeper.Sight = World.ViewDistance;
     }
 
     // ----- Partie -----
@@ -163,9 +179,9 @@ public partial class Game : Node
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
         Spawner.Setup(World, Player, Sky, events, save);
         AddChild(Spawner);
-        Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
+        Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable, Sight = World.ViewDistance };
         AddChild(Keeper);
-        Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text));
+        Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text), (who, words) => _hud?.Say(who, words));
         AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 });
         Treasures.Setup(World, Player, Spawner, events, save, Save);
         Magic.SpellFx.Lights = Settings.Quality > 0;
@@ -180,7 +196,9 @@ public partial class Game : Node
         AddChild(Castle);
         Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say, Decide);
         events.SealBroken += Remember;
-        Spawner.Threat = () => save.Castle.Named ? 0.6f : Quests!.Journal.Finished("histoire:2") ? 1.35f : 1;
+        // Des gobelins bien nourris restent chez eux : c'est ce que promet Grignote.
+        Spawner.Threat = () => (save.Castle.Named ? 0.6f : Quests!.Journal.Finished("histoire:2") ? 1.35f : 1) * (Quests!.Journal.Chosen(SagaBook.Id(SagaBook.Table, 4)) == "camp" ? 0.85f : 1);
+        Villages!.Tales = () => Quests!.Rumours;
         Villages!.Tide = () => save.Castle.Named ? Gossip.Tide.Restored : save.Castle.Slain ? Gossip.Tide.Fallen : Quests!.Journal.Finished("histoire:2") ? Gossip.Tide.Restless : Gossip.Tide.Calm;
         Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Quality > 0 ? 9 : 6 };
         AddChild(Farm);
@@ -191,6 +209,9 @@ public partial class Game : Node
         Keeper.Relabel();
         events.Learned += _ => Keeper.Relabel();
         _hud.Setup(Player, World, Sky, events, Objectives, Scaler, Keeper, Villages!, Quests, Castle, Mentors);
+        AddChild(Atlas = new Maps.AtlasKeeper { ProcessMode = ProcessModeEnum.Pausable, Away = () => !Playing || Prelude, Errand = () => _hud?.Errand });
+        Atlas.Setup(World, Player, events, save, Villages!, Keeper, Quests, Mentors);
+        _hud.Atlas = Atlas;
         AddChild(Homes = new Homes.HouseKeeper { ProcessMode = ProcessModeEnum.Pausable });
         Homes.Setup(World, Player, Sky, events, save, Treasures);
         (Homes.Work, Homes.Opened, Homes.Slept) = (OpenBench, OpenChest, Sleep);
@@ -199,6 +220,8 @@ public partial class Game : Node
         var building = new BuildView { ProcessMode = ProcessModeEnum.Pausable };
         AddUi(building);
         building.Setup(Builder, Player);
+        AddChild(Stable = new Riding.MountKeeper { ProcessMode = ProcessModeEnum.Pausable, Bar = NoHorse });
+        Stable.Setup(World, Player, events, save, Quests, _hud.Banner, _hud.Say);
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -222,6 +245,8 @@ public partial class Game : Node
         _trade.Learn = stall => { HidePanels(); OpenLessons(Mentors.Merchant(stall)!); };
         AddUi(_chest = new ChestPanel());
         _chest.Setup(Player);
+        AddUi(_map = new MapPanel());
+        _map.Setup(Atlas, Player);
         Villages!.Work = OpenBench;
         Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
@@ -262,6 +287,8 @@ public partial class Game : Node
         _autoSave = AutoSaveEvery;
         SetMenuOpen(false);
         if (_save!.Position == null) Save();
+        // La carte se prépare pendant que l'on joue : elle est prête quand on l'ouvre.
+        Atlas!.Draw();
         if (Prelude) Prologue!.Begin();
     }
 
@@ -287,6 +314,7 @@ public partial class Game : Node
     public void ToggleBag() => Toggle(_bag!);
     public void ToggleSkills() => Toggle(_skills!);
     public void ToggleJournal() => Toggle(_journal!);
+    public void ToggleMap() => Toggle(_map!);
 
     private void OpenTalk(QuestTalk talk)
     {
@@ -355,7 +383,19 @@ public partial class Game : Node
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Prelude) return;
         if (!Player.Lore.Has(Learning.Lessons.Carpentry)) { _hud!.Say("Charpente", $"Tu ne sais pas encore bâtir. Ce savoir s'apprend auprès de {Mentors!.Whereabouts(Learning.Lessons.Of(Learning.Lessons.Carpentry))}."); return; }
         if (PanelOpen) ClosePanels();
+        Player.Dismount();
         Builder!.Toggle();
+    }
+
+    /// <summary>Pourquoi Tonnerre ne vient pas ici, ou n'ira pas plus loin.</summary>
+    private string NoHorse(Vector3 at)
+    {
+        const string Horse = Riding.MountKeeper.Horse;
+        if (Keeper!.Inside != null || World!.DepthBelowSurface(at) > 4.5f || global::Aetherborn.World.World.Indoors(at)) return $"{Horse} ne descend pas sous terre. Il a des principes, et des oreilles.";
+        if (Homes?.Roofed == true || Villages!.Roofed) return $"{Horse} essuie ses sabots, mais pas à ce point : pas de cheval dans la maison.";
+        // Il a déjà quitté ce château une fois, au galop, dans la brume.
+        if (Castle!.Within && !_save!.Castle.Slain && !_save.Castle.Named) return $"{Horse} s'arrête au pont. Ce château, il l'a déjà fui une fois. Il t'attend ici.";
+        return "";
     }
 
     public void ToggleBook() => Toggle(_book!);
@@ -382,9 +422,9 @@ public partial class Game : Node
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible || _map!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = _map!.Visible = false;
 
     private void ClosePanels()
     {
@@ -556,6 +596,7 @@ public partial class Game : Node
         else if (e.IsActionPressed(Controls.Build)) { ToggleBuilder(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Lore)) { ToggleLore(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Recipes)) { ToggleBook(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Map)) { ToggleMap(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {

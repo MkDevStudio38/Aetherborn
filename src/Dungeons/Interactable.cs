@@ -15,7 +15,7 @@ public partial class Interactable : Node3D
     private readonly Action _used = () => { };
     /// <summary>Ce que propose la touche, par exemple « ouvrir le coffre ».</summary>
     public string Prompt { get; set; } = "";
-    public float Reach { get; init; } = 2.4f;
+    public float Reach { get; set; } = 2.4f;
     public bool Enabled { get; set; } = true;
 
     public Interactable() { }

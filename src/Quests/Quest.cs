@@ -24,9 +24,13 @@ public enum GoalKind
     Seal,
     /// <summary>Une étape du château : sa brume, ses brasiers, sa Bête, sa prisonnière.</summary>
     Castle,
+    /// <summary>Conduire quelqu'un jusqu'à un endroit : il suit le héros.</summary>
+    Lead,
+    /// <summary>Tenir un endroit contre ceux qui arrivent, jusqu'à en avoir vaincu assez.</summary>
+    Hold,
 }
 
-/// <summary>Un but de quête. Tous les buts d'une quête se poursuivent en même temps.</summary>
+/// <summary>Un but de quête. Les buts d'une même étape se poursuivent en même temps.</summary>
 public sealed record Goal
 {
     public GoalKind Kind { get; init; }
@@ -48,9 +52,21 @@ public sealed record Goal
     public int Person { get; init; } = -1;
     /// <summary>Ce que l'on entend ou découvre une fois le but atteint.</summary>
     public string Speech { get; init; } = "";
+    /// <summary>Ce but n'apparaît qu'une fois atteints ceux des étapes précédentes.</summary>
+    public int Step { get; init; }
+    /// <summary>Celui que l'on conduit se bat aux côtés du héros, au lieu de se cacher derrière lui.</summary>
+    public bool Fights { get; init; }
 }
 
-public enum QuestKind { Story, Side, Notice }
+/// <summary>Une façon de conclure une quête, avec ce qu'elle rapporte en plus. Le jeu s'en souvient.</summary>
+public sealed record Choice(string Key, string Label, string Reply)
+{
+    public int Gold { get; init; }
+    public List<SavedStack> Items { get; init; } = [];
+}
+
+/// <summary>Les numéros vont dans les sauvegardes : toute nouvelle sorte s'ajoute à la fin.</summary>
+public enum QuestKind { Story, Side, Notice, Saga }
 
 /// <summary>Une quête telle qu'on la propose. Elle est copiée dans la sauvegarde quand on l'accepte : une mise à jour ne la change pas en route.</summary>
 public sealed record Quest
@@ -74,6 +90,11 @@ public sealed record Quest
     public int Gold { get; init; }
     public List<SavedStack> Items { get; init; } = [];
     public int Points { get; init; }
+    /// <summary>« Le héros de l'île, 2 sur 4 » : le récit dont c'est un chapitre.</summary>
+    public string Part { get; init; } = "";
+    /// <summary>Personnages de récit présents dans le village où elle commence, même s'ils n'ont rien à demander.</summary>
+    public List<int> With { get; init; } = [];
+    public List<Choice> Choices { get; init; } = [];
 }
 
 public sealed class ActiveQuest
@@ -89,4 +110,8 @@ public sealed class QuestLog
     public List<ActiveQuest> Active { get; set; } = [];
     public List<string> Done { get; set; } = [];
     public string Tracked { get; set; } = "";
+    /// <summary>Ce que le héros a choisi, par quête.</summary>
+    public Dictionary<string, string> Choices { get; set; } = [];
+    /// <summary>Dernier jour de certaines choses qui n'arrivent qu'une fois par jour.</summary>
+    public Dictionary<string, int> Days { get; set; } = [];
 }

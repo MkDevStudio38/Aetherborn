@@ -116,6 +116,12 @@ RECIPES = {
     "cochon": lambda: [[cut("F:freesound/pig-3.mp3", end=1.33)], [cut("F:freesound/pig-4.mp3", end=1.19)], [cut("F:freesound/pig-1.mp3", 1.85, 2.4)]],
     "poule": lambda: [[cut("F:freesound/chicken-1.mp3")], [cut("F:freesound/chicken-3.mp3", 0.38, 1.5)], [cut("F:freesound/chicken-4.mp3", 0.0, 1.6, out=0.2)], [cut("F:freesound/chicken-4.mp3", 2.4, 4.2, out=0.2)]],
 
+    # ----- Tonnerre : son hennissement, ses sabots, et le sifflet qui l'appelle -----
+    "cheval": lambda: [[cut("8:baby-animals-sounds-pack/Whinny.ogg", pitch=p, out=0.15)] for p in (0.92, 1.0, 0.96)],
+    "sabot": lambda: [[cut(f"F:impact-sounds/impactSoft_medium_00{n}.mp3", pitch=0.72), cut(f"F:impact-sounds/footstep_grass_00{n}.mp3", pitch=0.7, gain=0.5, at=0.02)] for n in range(5)],
+    "sabot_pierre": lambda: [[cut(f"F:impact-sounds/footstep_concrete_00{n}.mp3", pitch=0.8), cut(f"F:impact-sounds/impactPlank_medium_00{n}.mp3", pitch=0.8, gain=0.35)] for n in range(5)],
+    "siffler": lambda: [[cut("10:sound-effects-pack/attention-whistle.wav")], [cut("10:sound-effects-pack/attention-whistle.wav", pitch=1.06)]],
+
     # ----- Bêtes hostiles : repérer le héros, attaquer, être touché, mourir -----
     "loup_alerte": lambda: [[cut(IDLE, 0.02, 1.9, pitch=1.12, out=0.4)], [cut(IDLE, 3.93, 5.7, pitch=1.15, out=0.3)], [cut(IDLE, 8.75, 10.6, pitch=1.2, out=0.4)]],
     "loup_attaque": lambda: [[cut("11:dog-snarl-grunt-grumble/dog-snarl.flac")], [cut("11:dog-snarl-grunt-grumble/dog-grumble.flac", pitch=1.1)], [cut("11:dog-grunt/dog-frieda-grunt-96khz-01.flac")], [cut(DOG2, 8.81, 9.46, pitch=0.85)]],
@@ -176,6 +182,11 @@ RECIPES = {
     "coup": lambda: each("12:37-hitspunches/hit{}.mp3.flac", ("03", "07", "08", "14", "18", "19")),
     "blesse": lambda: [[cut("F:impact-sounds/impactPunch_heavy_000.mp3"), cut("3:hurt-sound-effects/hurt_01_0.mp3", gain=0.5, at=0.03)], [cut("F:impact-sounds/impactPunch_heavy_002.mp3"), cut("10:80-cc0-creature-sfx/hurt_01.ogg", gain=0.4, at=0.03)], [cut("F:impact-sounds/impactPunch_heavy_003.mp3"), cut("3:hurt-sound-effects/hurt_04.mp3", gain=0.5, at=0.03)]],
     "secousse": lambda: [[cut(SPELL.format("Earth Spell Impact 5_s07.wav"), pitch=0.85, out=0.4), cut(RUMBLE, 4, 5.2, gain=0.4, out=0.6)], [cut(SPELL.format("Earth Spell Impact 4_s07.wav"), pitch=0.85, out=0.4), cut(RUMBLE, 10, 11.2, gain=0.4, out=0.6)]],
+    "arc_tend": lambda: [[cut("8:medieval-sound-effects-weapon-textures/English Longbow Draw.wav", a, a + 0.85, low=120, out=0.15), cut("11:fantasy-weapons-and-apparel-sfx-library/quiver-leather-squeeze-0%d.wav" % n, gain=0.35)] for a, n in ((2.72, 5), (11.85, 7), (18.8, 8))],
+    "arc_tire": lambda: [[cut("8:medieval-sound-effects-weapon-textures/%s Shoot.wav" % bow, a - 0.01, a + 0.28, out=0.1), cut("12:swishes-sound-pack/swish-%d.wav" % n, gain=0.3, pitch=1.3, at=0.03)] for bow, a, n in (("English Longbow", 0.46, 2), ("English Longbow", 2.11, 4), ("Scythian Recurve", 0.22, 5), ("Scythian Recurve", 2.98, 8))],
+    "fleche_plante": lambda: [[cut("8:medieval-sound-effects-weapon-textures/Scythian Recurve %sArrow Approach.wav" % kind, a - 0.02, a + 0.3, out=0.12), cut("F:impact-sounds/impactWood_light_00%d.mp3" % n, gain=0.5, pitch=0.9)] for kind, a, n in (("", 1.17, 0), ("", 2.4, 1), ("Heavy ", 5.23, 2), ("Heavy ", 2.15, 3))],
+    "fleche_touche": lambda: [[cut("12:37-hitspunches/hit%s.mp3.flac" % h, gain=0.8, pitch=1.2), cut("8:medieval-sound-effects-weapon-textures/Scythian Recurve Arrow Approach.wav", a - 0.01, a + 0.2, out=0.1)] for h, a in (("03", 1.17), ("08", 2.4), ("14", 4.24))],
+    "carquois": lambda: each("11:fantasy-weapons-and-apparel-sfx-library/arrow-return-to-quiver-0{}.wav", (1, 2, 7)),
     "bouclier": lambda: [[cut(f"F:impact-sounds/impactPlank_medium_00{n}.mp3"), cut(f"F:impact-sounds/impactMetal_medium_00{n}.mp3", gain=0.45)] for n in (0, 2, 3)],
     "parade": lambda: [[cut("9:20-sword-sound-effects-attacks-and-clashes/sword_clash.3.ogg", out=0.15), cut("11:fantasy-sound-effects-tinysized-sfx/sword-clash-02.wav", gain=0.7)], [cut("9:20-sword-sound-effects-attacks-and-clashes/sword_clash.10.ogg", out=0.15), cut("11:fantasy-sound-effects-tinysized-sfx/sword-clash-01.wav", gain=0.7)]],
     "garde_brisee": lambda: [[cut("F:impact-sounds/impactWood_heavy_001.mp3", pitch=0.8), cut("8:fleshy-bone-breaksnap-sfx/Wet Break 9.wav", gain=0.5), cut("F:impact-sounds/impactMetal_heavy_002.mp3", gain=0.6, at=0.04)]],

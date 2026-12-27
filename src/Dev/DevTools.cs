@@ -12,6 +12,15 @@ public static partial class DevTools
         foreach (string arg in Godot.OS.GetCmdlineUserArgs())
         {
             if (arg == "--tests") { Active = true; UnitTests.Run(game); return true; }
+            if (arg.StartsWith("--publier="))
+            {
+                Active = true;
+                int code = 0;
+                try { Publisher.Run(arg.Split('=', 2)[1]); }
+                catch (System.Exception e) { Godot.GD.PrintErr(e); code = 1; }
+                game.GetTree().Quit(code);
+                return true;
+            }
             if (arg == "--essai") { Active = true; game.AddChild(new Playtest { Game = game }); return true; }
         }
         return false;

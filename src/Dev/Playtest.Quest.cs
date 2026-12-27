@@ -89,6 +89,9 @@ public partial class Playtest
 
         await Do(Q.Journal.Find(first.Id)!);
         await Conclude(first);
+        await Take(Q.Book.Horse!);
+        await Do(Q.Journal.Find(QuestBook.HorseId)!);
+        await Conclude(Q.Book.Horse!);
         // Toutes les autres, chacune auprès de celui qui la propose.
         int only = int.Parse(Arg("numero") ?? "-1"), k = 0;
         foreach (Quest q in Q.Book.Side.ToArray())
@@ -173,13 +176,15 @@ public partial class Playtest
         await Frames(5);
     }
 
-    private async Task Do(ActiveQuest a)
+    /// <param name="only">Un seul but, quand la quête se joue étape par étape.</param>
+    private async Task Do(ActiveQuest a, int only = -1)
     {
         for (int i = 0; i < a.Quest.Goals.Count; i++)
         {
+            if (only >= 0 && i != only) continue;
             if (Q.Journal.Reached(a, i)) continue;
             Goal g = a.Quest.Goals[i];
-            string shot = $"q1_{a.Quest.Id.Split(':')[^1]}_{i}";
+            string shot = $"q1_{(a.Quest.Kind == QuestKind.Saga ? a.Quest.Id.Split(':')[1] : "")}{a.Quest.Id.Split(':')[^1]}_{i}";
             switch (g.Kind)
             {
                 case GoalKind.Bring: P.Bag.Add(g.Target, g.Count - P.Bag.CountOf(g.Target)); break;
@@ -201,9 +206,10 @@ public partial class Playtest
                     Check(who.Mark == "?", $"{who.Who.Name} attend le héros");
                     for (int t = 0; t < 12 && !Q.Journal.Reached(a, i); t++)
                     {
-                        await Approach(who, 1.6f);
+                        await Approach(who, 1.6f, t * 0.9f);
                         if (P.Near?.Prompt.Contains(who.Who.Name) == true) await Press(Key.E); else await Frames(40);
                     }
+                    if (!Q.Journal.Reached(a, i)) Check(false, $"{who.Who.Name} ne répond pas : à {who.GlobalPosition.DistanceTo(P.GlobalPosition):0.0} m, vie {P.Health:0}, libre {P.Controllable}, dehors {who.Visible}, près de {P.Near?.Prompt}, affiché : {string.Join(" | ", Shown())}");
                     await Frames(10);
                     await Shot(shot);
                     if (Buttons("Plus tard").Count > 0) await Click("Plus tard");
@@ -237,11 +243,12 @@ public partial class Playtest
                     // Le camp peut avoir eu raison du robot, qui ne se défend pas pendant les photos.
                     if (P.Dead) { await Frames(120); await Click("Se relever"); await Arrive(at + new Vector3(0, W.Gen.Height(at.X, at.Z + 17) - at.Y + 0.6f, 17), Vector3.Forward); }
                     if (g.Kind == GoalKind.Chief) break;
+                    if (g.Target == QuestBook.HorseGoal) { await Befriend(shot); Check(Q.Journal.Reached(a, i), g.Text); break; }
                     Vector3 thing = g.Kind == GoalKind.Free ? place.Captive!.GlobalPosition : place.Thing(i)!.GlobalPosition;
                     if (g.Depth == null) thing.Y = W.Gen.Height(thing.X, thing.Z);
                     await Reach(thing);
                     await Shot(shot);
-                    string prompt = P.Near?.Prompt ?? "rien";
+                    string prompt = P.Near?.Prompt ?? $"rien, à {P.GlobalPosition.DistanceTo(thing):0.0} m, vie {P.Health:0}, au sol {P.IsOnFloor()}, libre {P.Controllable}";
                     await Press(Key.E);
                     Check(Q.Journal.Reached(a, i), $"{g.Text} ({prompt})");
                     await Frames(12);
@@ -250,7 +257,7 @@ public partial class Playtest
             }
             await Frames(3);
         }
-        Check(Q.Journal.Ready(a), $"« {a.Quest.Title} » est prête à conclure");
+        if (only < 0) Check(Q.Journal.Ready(a), $"« {a.Quest.Title} » est prête à conclure");
     }
 
     /// <summary>Le héros, épée et armure de fer, face au camp du premier chef : il frappe et recule, comme un joueur prudent.</summary>

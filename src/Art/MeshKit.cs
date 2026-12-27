@@ -7,6 +7,9 @@ namespace Aetherborn.Art;
 /// <summary>Cases de la planche decor.png, dans l'ordre où tools/textures.py les dessine.</summary>
 public enum Tex { Plain, Bark, Birch, Rock, Leaves, Needles, Tuft, Frond, Cloth, Leather, Hair, Metal, Wood, Flower, Vine, Skin }
 
+/// <summary>Cases de la planche flore.png, dans l'ordre où tools/flore.py les dessine.</summary>
+public enum Flora { Plain, Meadow, Seeded, Fern, Daisy, Poppy, Spike, Leafy, Cap, Gills, Stem, Bell }
+
 /// <summary>Petit atelier de modèles : formes lisses et cartes découpées, texturées par une planche unique.</summary>
 public sealed class MeshKit
 {
@@ -17,12 +20,15 @@ public sealed class MeshKit
     private readonly Random _rng;
     private Tex _tex = Tex.Plain;
     private bool _facets;
-    private int _wrap = 1;
+    private int _wrap = 1, _rows = 4;
 
     public MeshKit(int seed = 1) => _rng = new Random(seed);
 
     /// <summary>Texture des formes suivantes.</summary>
-    public MeshKit Use(Tex t) { _tex = t; return this; }
+    public MeshKit Use(Tex t) { (_tex, _rows) = (t, 4); return this; }
+
+    /// <summary>Case de la planche « flore ». Un même modèle n'utilise qu'une planche.</summary>
+    public MeshKit Use(Flora f) { (_tex, _rows) = ((Tex)f, 3); return this; }
 
     /// <summary>Arêtes vives pour les formes suivantes : cristaux, lames.</summary>
     public MeshKit Facets(bool on = true) { _facets = on; return this; }
@@ -44,7 +50,7 @@ public sealed class MeshKit
         // Marge pour que les versions réduites de la planche ne débordent pas sur la case voisine.
         const float Pad = 0.03f;
         uv = new Vector2(Math.Clamp(uv.X, 0, 1), Math.Clamp(uv.Y, 0, 1)) * (1 - 2 * Pad) + new Vector2(Pad, Pad);
-        return new Vector2(((int)_tex % 4 + uv.X) / 4f, ((int)_tex / 4 + uv.Y) / 4f);
+        return new Vector2(((int)_tex % 4 + uv.X) / 4f, ((int)_tex / 4 + uv.Y) / _rows);
     }
 
     private readonly record struct Vert(Vector3 P, Vector3 N, Color C, Vector2 Uv);
@@ -120,6 +126,113 @@ public sealed class MeshKit
             Vert a = At(i, Rings, true) with { N = o }, b = At(i + 1, Rings, true) with { N = o }, c = At(i, Rings, false) with { N = o, C = color }, d = At(i + 1, Rings, false) with { N = o, C = color };
             Tri(a, b, c);
             Tri(b, d, c);
+        }
+        return this;
+    }
+
+    /// <summary>Forme tournée autour d'un axe vertical : chapeaux, lamelles, pieds.</summary>
+    /// <param name="profile">Rayon et hauteur, du haut vers le bas. La texture suit ce profil.</param>
+    /// <param name="lean">Décalage du sommet : la forme se courbe en montant.</param>
+    /// <param name="under">Vrai pour une surface tournée vers le bas.</param>
+    public MeshKit Lathe(Vector3 at, Vector2[] profile, int sides, Color top, Color bottom, Vector3 lean = default, bool under = false)
+    {
+        float high = 0.001f;
+        foreach (Vector2 p in profile) high = MathF.Max(high, p.Y);
+        Vert At(int i, int j)
+        {
+            Vector2 p = profile[j], d = (profile[Math.Min(j + 1, profile.Length - 1)] - profile[Math.Max(j - 1, 0)]).Normalized();
+            float a = i * MathF.Tau / sides, h = p.Y / high, v = j / (float)(profile.Length - 1);
+            var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+            Vector3 n = o * -d.Y + Vector3.Up * d.X;
+            return new(at + o * p.X + Vector3.Up * p.Y + lean * h * MathF.Abs(h), under ? -n : n, top.Lerp(bottom, v), new(i / (float)sides, v));
+        }
+        for (int j = 0; j + 1 < profile.Length; j++)
+            for (int i = 0; i < sides; i++)
+            {
+                Tri(At(i, j), At(i + 1, j), At(i, j + 1));
+                Tri(At(i + 1, j), At(i + 1, j + 1), At(i, j + 1));
+            }
+        return this;
+    }
+
+    /// <summary>Fronde arquée, pliée en gouttière le long de sa nervure : chaque pan prend sa propre lumière.</summary>
+    public MeshKit Frond(Vector3 root, Vector3 rise, Vector3 tip, float half, float fold, int steps, Color foot, Color end)
+    {
+        Vector3 Along(float t) => root * (1 - t) * (1 - t) + rise * 2 * t * (1 - t) + tip * t * t;
+        Vector3 out_ = (tip - root) with { Y = 0 };
+        Vector3 side = out_.Normalized().Cross(Vector3.Up);
+        for (int i = 0; i < steps; i++)
+        {
+            float t0 = i / (float)steps, t1 = (i + 1) / (float)steps;
+            Vector3 a = Along(t0), b = Along(t1);
+            Vector3 up = side.Cross(b - a).Normalized();
+            if (up.Y < 0) up = -up;
+            Color c0 = foot.Lerp(end, t0), c1 = foot.Lerp(end, t1);
+            foreach (float s in (ReadOnlySpan<float>)[-1, 1])
+            {
+                Vector3 wing = side * s * half + up * fold * half, n = (up - side * s * fold * 1.6f).Normalized();
+                float w0 = FrondHalf(t0), w1 = FrondHalf(t1);
+                Vert p = new(a, n, c0, new(0.5f, 1 - t0)), q = new(b, n, c1, new(0.5f, 1 - t1)), r = new(a + wing * w0 * 2, n, c0, new(0.5f + w0 * s, 1 - t0)), w = new(b + wing * w1 * 2, n, c1, new(0.5f + w1 * s, 1 - t1));
+                Tri(p, q, r);
+                Tri(q, w, r);
+            }
+        }
+        return this;
+    }
+
+    /// <summary>Corolle en coupe, vue de dessus dans la texture.</summary>
+    public MeshKit Dish(Vector3 at, Vector3 axis, float radius, float depth, Color color)
+    {
+        const int Sides = 6;
+        axis = axis.Normalized();
+        Vector3 u = axis.Cross(MathF.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized(), w = axis.Cross(u);
+        Vert Rim(int i)
+        {
+            float a = i * MathF.Tau / Sides;
+            Vector3 d = u * MathF.Cos(a) + w * MathF.Sin(a);
+            return new(at + d * radius * 1.12f + axis * depth, (axis + d * -0.35f).Normalized(), color, new(0.5f + MathF.Cos(a) * 0.56f, 0.5f + MathF.Sin(a) * 0.56f));
+        }
+        for (int i = 0; i < Sides; i++) Tri(new(at, axis, color.Darkened(0.2f), new(0.5f, 0.5f)), Rim(i), Rim(i + 1));
+        return this;
+    }
+
+    /// <summary>Prisme de quartz à six pans, terminé par une pointe de travers. Pour le shader des cristaux.</summary>
+    /// <param name="twin">Vrai pour une pointe à chaque bout.</param>
+    public MeshKit Gem(Vector3 from, Vector3 to, float radius, Color foot, Color tip, bool twin = false)
+    {
+        const int Sides = 6;
+        Use(Tex.Rock);
+        (foot.A, tip.A) = (0, 0);
+        Vector3 axis = (to - from).Normalized(), u = axis.Cross(MathF.Abs(axis.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized(), w = axis.Cross(u);
+        float turn = Rnd(1), length = from.DistanceTo(to), head = MathF.Min(radius * 1.7f, length * 0.4f);
+        Vector3 apex = to + (u * Rnd(1) + w * Rnd(1)) * radius * 0.35f;
+        var low = new Vector3[Sides + 1]; var high = new Vector3[Sides + 1];
+        for (int i = 0; i < Sides; i++)
+        {
+            // Pans inégaux, comme sur un vrai quartz.
+            float a = turn + (i + Rnd(0.16f)) * MathF.Tau / Sides;
+            Vector3 d = u * MathF.Cos(a) + w * MathF.Sin(a);
+            low[i] = twin ? from + axis * head * (1 + Rnd(0.28f)) + d * radius : from + d * radius * 0.86f;
+            high[i] = to - axis * head * (1 + Rnd(0.28f)) + d * radius;
+        }
+        (low[Sides], high[Sides]) = (low[0], high[0]);
+        Color neck = foot.Lerp(tip, 0.65f);
+        for (int i = 0; i < Sides; i++)
+        {
+            Vector3 mid = (low[i] + low[i + 1]) * 0.5f - from;
+            mid -= axis * mid.Dot(axis);
+            Vector3 n = (low[i + 1] - low[i]).Cross(high[i] - low[i]).Normalized();
+            if (n.Dot(mid) < 0) n = -n;
+            Vert a = new(low[i], n, foot, new(0, 1)), b = new(low[i + 1], n, foot, new(1, 1)), c = new(high[i], n, neck, new(0, 0.25f)), e = new(high[i + 1], n, neck, new(1, 0.25f));
+            Tri(a, b, c);
+            Tri(b, e, c);
+            Vector3 m = (high[i + 1] - high[i]).Cross(apex - high[i]).Normalized();
+            if (m.Dot(mid) < 0) m = -m;
+            Tri(new(high[i], m, neck, new(0, 0.25f)), new(high[i + 1], m, neck, new(1, 0.25f)), new(apex, m, tip, new(0.5f, 0)));
+            if (!twin) continue;
+            Vector3 q = (low[i + 1] - low[i]).Cross(from - low[i]).Normalized();
+            if (q.Dot(mid) < 0) q = -q;
+            Tri(new(low[i], q, foot, new(0, 0.25f)), new(low[i + 1], q, foot, new(1, 0.25f)), new(from, q, foot, new(0.5f, 0)));
         }
         return this;
     }
@@ -208,6 +321,36 @@ public sealed class MeshKit
         return this;
     }
 
+    /// <summary>Carte taillée au plus près du dessin : un pixel transparent coûte autant à calculer qu'un autre.</summary>
+    /// <param name="shape">Hauteur dans la case, puis demi-largeur (0,5 = toute la case), du pied vers la pointe.</param>
+    public MeshKit Cut(Vector3 root, Vector3 tip, Vector3 side, Vector3 normal, Color rootColor, Color tipColor, params (float V, float Half)[] shape)
+    {
+        normal = normal.Normalized();
+        (Vert L, Vert R) At((float V, float Half) p)
+        {
+            float t = (p.V - shape[0].V) / (shape[^1].V - shape[0].V);
+            Vector3 mid = root.Lerp(tip, t), out_ = side * p.Half * 2;
+            Color c = rootColor.Lerp(tipColor, t);
+            return (new(mid - out_, normal, c, new(0.5f - p.Half, p.V)), new(mid + out_, normal, c, new(0.5f + p.Half, p.V)));
+        }
+        for (int i = 0; i + 1 < shape.Length; i++)
+        {
+            (Vert a, Vert b) = At(shape[i]);
+            (Vert d, Vert c) = At(shape[i + 1]);
+            Tri(a, b, c);
+            Tri(a, c, d);
+        }
+        return this;
+    }
+
+    /// <summary>Contour d'une fronde de fougère, du pied à la pointe.</summary>
+    private static float FrondHalf(float t)
+    {
+        ReadOnlySpan<float> half = [0.25f, 0.40f, 0.42f, 0.33f, 0.11f];
+        int i = Math.Min((int)(t * 4), 3);
+        return Mathf.Lerp(half[i], half[i + 1], t * 4 - i);
+    }
+
     /// <summary>Pan d'étoffe qui tombe en plis depuis les épaules, avec son envers.</summary>
     public MeshKit Drape(float top, float bottom, float length, Color color)
     {
@@ -260,7 +403,8 @@ public sealed class MeshKit
             Vector3 u = n.Cross(MathF.Abs(n.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(n, Rnd(MathF.PI)), w = n.Cross(u);
             float s = size * (1 + Rnd(0.28f));
             Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.1f) : color.Darkened(-dir.Y * 0.42f)).Lerp(new Color("8a8440"), 0.1f + Rnd(0.1f));
-            Card(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c);
+            // Un bouquet est rond : ses quatre coins vides sont coupés.
+            Cut(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c, (1, 0.22f), (0.72f, 0.5f), (0.28f, 0.5f), (0, 0.22f));
         }
         return this;
     }

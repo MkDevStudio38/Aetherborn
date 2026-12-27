@@ -10,7 +10,7 @@ public static class Controls
     public const string Forward = "avancer", Back = "reculer", Left = "gauche", Right = "droite", Jump = "sauter", Sprint = "courir",
         Attack = "frapper", Use = "utiliser", Interact = "ramasser", Bag = "inventaire", Torch = "torche", Pause = "pause", Stats = "mesures",
         Cast = "sort", NextSpell = "sort_suivant", Skills = "competences", Quests = "quetes", Jobs = "metiers", Recipes = "recettes", Build = "construire", Matter = "matiere",
-        Lore = "savoirs", Dodge = "esquiver", Smash = "coup_puissant";
+        Lore = "savoirs", Dodge = "esquiver", Smash = "coup_puissant", NextArrow = "fleche_suivante", Whistle = "siffler", Map = "carte";
 
     public static void Register()
     {
@@ -20,8 +20,9 @@ public static class Controls
         Key(Bag, Godot.Key.Tab, Godot.Key.I); Key(Torch, Godot.Key.F); Key(Pause, Godot.Key.Escape); Key(Stats, Godot.Key.F3);
         Key(Cast, Godot.Key.Q); Key(NextSpell, Godot.Key.R); Key(Skills, Godot.Key.C);
         Key(Quests, Godot.Key.J); Key(Jobs, Godot.Key.K); Key(Recipes, Godot.Key.L);
-        Key(Build, Godot.Key.B); Key(Matter, Godot.Key.T);
-        Key(Lore, Godot.Key.N); Key(Dodge, Godot.Key.V); Key(Smash, Godot.Key.G);
+        Key(Build, Godot.Key.B); Key(Matter, Godot.Key.T); Key(NextArrow, Godot.Key.T);          // la même touche : on ne bâtit pas l'arc à la main
+        Key(Lore, Godot.Key.N); Key(Dodge, Godot.Key.V); Key(Smash, Godot.Key.G); Key(Whistle, Godot.Key.H);
+        Letter(Map, Godot.Key.M);
         Mouse(Attack, MouseButton.Left); Mouse(Use, MouseButton.Right);
         for (int i = 0; i < 8; i++) Key(Slot(i), Godot.Key.Key1 + i);
     }
@@ -32,6 +33,13 @@ public static class Controls
     {
         InputMap.AddAction(action);
         foreach (Key k in keys) InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = k });
+    }
+
+    /// <summary>Touche reconnue à sa lettre, pas à sa place : le M n'est pas au même endroit en AZERTY et en QWERTY.</summary>
+    private static void Letter(string action, Key k)
+    {
+        InputMap.AddAction(action);
+        InputMap.ActionAddEvent(action, new InputEventKey { Keycode = k });
     }
 
     private static void Mouse(string action, MouseButton b)
@@ -47,6 +55,7 @@ public static class Controls
         {
             if (e is InputEventMouseButton m) return m.ButtonIndex == MouseButton.Left ? "clic gauche" : "clic droit";
             if (e is not InputEventKey k) continue;
+            if (k.Keycode != Godot.Key.None) return OS.GetKeycodeString(k.Keycode);
             switch (k.PhysicalKeycode)
             {
                 case Godot.Key.Space: return "Espace";

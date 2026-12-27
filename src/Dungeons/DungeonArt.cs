@@ -8,7 +8,7 @@ using Godot;
 namespace Aetherborn.Dungeons;
 
 /// <summary>Matériaux et modèles des donjons, construits par code comme le reste du décor.</summary>
-public static class DungeonArt
+public static partial class DungeonArt
 {
     private static readonly Color Wood = new("7a5232"), Iron = new("7d8894"), Gold = new("e2b04a"), Clay = new("b0703f");
 

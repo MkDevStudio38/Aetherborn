@@ -33,7 +33,10 @@ public static class ItemMeshes
                 k.Use(Tex.Rock).Blob(V(0, 0.24f, 0), V(0.38f, 0.28f, 0.32f), new Color("74737a"), 0.18f);
                 for (int i = 0; i < 7; i++) k.Blob(V(MathF.Cos(i * 2.4f) * 0.3f, 0.14f + i * 0.05f, MathF.Sin(i * 2.4f) * 0.27f), Vector3.One * 0.09f, new Color("d08a58"), 0.1f);
                 break;
-            case "cristal": k.Facets().Taper(V(0, 0.3f, 0), V(0.05f, 0.75f, 0), 0.2f, 0, 6, new Color("8be6f2")).Taper(V(0, 0.3f, 0), V(-0.02f, 0, 0), 0.2f, 0, 6, new Color("58bfe0")); break;
+            case "cristal":
+                k.Gem(V(0, 0.02f, 0), V(0.03f, 0.75f, 0), 0.15f, new Color("2f86ad"), new Color("a4ecf8")).Gem(V(0.08f, 0.02f, 0.03f), V(0.27f, 0.47f, 0.07f), 0.095f, new Color("378fb5"), new Color("98e4f2"))
+                 .Gem(V(-0.08f, 0.02f, -0.02f), V(-0.24f, 0.4f, 0.06f), 0.085f, new Color("378fb5"), new Color("98e4f2"));
+                return k.Build(PropMeshes.Gems);
             case "fibre":
                 k.Use(Tex.Hair);
                 for (int i = 0; i < 9; i++) k.Taper(V((i - 4) * 0.035f, 0, (i % 3) * 0.05f), V((i - 4) * 0.1f, 0.72f - 0.04f * MathF.Abs(i - 4), (i % 3) * 0.06f), 0.026f, 0.008f, 3, new Color(i % 2 == 0 ? "a8bb5c" : "8ba54a"));
@@ -56,7 +59,7 @@ public static class ItemMeshes
                 k.Blob(V(-0.13f, 0.18f, 0.05f), Vector3.One * 0.17f, new Color("d2334b"), 0.03f).Blob(V(0.16f, 0.16f, 0.1f), Vector3.One * 0.16f, new Color("c22a42"), 0.03f)
                  .Blob(V(0.02f, 0.4f, 0), Vector3.One * 0.16f, new Color("e0485e"), 0.03f).Taper(V(0.03f, 0.52f, 0), V(0.22f, 0.63f, 0.03f), 0.03f, 0.1f, 6, new Color("5ba54b"), 0, 0.25f).Taper(V(0.22f, 0.63f, 0.03f), V(0.42f, 0.68f, 0.05f), 0.1f, 0, 6, new Color("6fb85a"), 0, 0.25f);
                 break;
-            case "champignon": k.Taper(V(0, 0, 0), V(0, 0.36f, 0), 0.1f, 0.08f, 9, new Color("efe6d2")).Taper(V(0, 0.3f, 0), V(0, 0.6f, 0), 0.34f, 0.08f, 9, new Color("c8392f")); break;
+            case "champignon": PropMeshes.Amanita(k, V(0, 0.02f, 0), 0.32f, 0.4f, 0.62f, V(0.03f, 0, 0)); return k.Build(PropMeshes.Caps);
             case "salade":
                 k.Use(Tex.Wood).Taper(V(0, 0, 0), V(0, 0.26f, 0), 0.2f, 0.42f, 9, Wood);
                 k.Use(Tex.Plain);
@@ -161,10 +164,10 @@ public static class ItemMeshes
                 k.Taper(V(0, 0.16f, -0.03f), V(0, 0.16f, 0.03f), 0.17f, 0.17f, 18, Gold).Use(Tex.Plain).Blob(V(0, 0.16f, 0.03f), V(0.115f, 0.115f, 0.07f), gem, 0, 2);
                 break;
             default:
-                if (ShieldMeshes.Draw(k, id) || CraftMeshes.Draw(k, id) || FarmMeshes.Draw(k, id) || SpoilMeshes.Draw(k, id)) break;
+                if (ShieldMeshes.Draw(k, id) || BowMeshes.Draw(k, id) || CraftMeshes.Draw(k, id) || FarmMeshes.Draw(k, id) || SpoilMeshes.Draw(k, id)) break;
                 k.Blob(V(0, 0.25f, 0), Vector3.One * 0.25f, Colors.Magenta); break;
         }
-        return k.Build(id is "cristal" or "fiole_ether" || CraftMeshes.Glows(id) ? PropMeshes.Glow : PropMeshes.Matte);
+        return k.Build(id is "fiole_ether" || CraftMeshes.Glows(id) ? PropMeshes.Glow : PropMeshes.Matte);
     }
 
     // Les pièces d'armure se posent telles quelles sur les articulations du héros (voir Humanoid.Wear).

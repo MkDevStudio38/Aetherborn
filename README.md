@@ -8,16 +8,21 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 1. Décompresse l'archive de ton système.
 2. Lance `Aetherborn.exe` (Windows) ou `Aetherborn.x86_64` (Linux).
 
+Le jeu se met ensuite à jour tout seul. Au lancement, il cherche une version plus récente, télécharge en arrière-plan les seuls morceaux qui ont changé, puis s'installe quand on relance le jeu.
+Une option coupe le téléchargement automatique. Les parties sont enregistrées ailleurs que dans le dossier du jeu : une mise à jour n'y touche pas.
+
 | Touche (clavier AZERTY) | Action |
 | --- | --- |
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
-| Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi |
+| Clic gauche | Frapper ; avec un arc, maintenir pour bander et relâcher pour tirer ; récolter, creuser avec la pioche, labourer, semer, arroser |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi. Arc bandé : détendre la corde sans tirer |
 | V | Esquiver, une fois la technique apprise |
 | G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
+| H | Siffler Tonnerre, le cheval, une fois retrouvé. En selle : Maj pour galoper, Espace pour sauter, E pour descendre |
+| T | Changer de flèche, un arc en main |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
@@ -25,30 +30,37 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
 | N | Savoirs : ce qui s'apprend, auprès de qui, et par où aller |
 | J | Journal des quêtes |
+| M | Carte de l'île : clic pour poser un repère que montre la boussole, clic droit pour le retirer, molette pour zoomer |
 | B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
 | Avancer contre une paroi | Grimper |
 | F3 | Afficher les images par seconde |
 
-Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort.
+Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort. Seul le M de la carte suit sa lettre.
 
 ## Ce que contient cette étape
 
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
-- Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
+- Une végétation dessinée brin par brin : hautes herbes en épi, fougères, marguerites, coquelicots et sauges, amanites sous les arbres.
+- Des grottes avec charbon, fer, gerbes de cristaux et champignons luisants, et un terrain que l'on peut creuser.
 - Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
-- Un début avec un simple bâton, et vingt-neuf savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- Un début avec un simple bâton, et trente-deux savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- Un héros qui bouge avec naturel : il se penche dans les virages, pose ses pieds sur les pentes, varie ses coups, mange et ramasse pour de vrai.
 - La récolte, la fabrication, la faim, l'énergie, le cycle jour et nuit.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
 - Une suite d'objectifs pour débuter.
 - Huit donjons par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Une colonne de lumière les signale de loin.
+- Une épreuve devant chaque rune, six sortes en tout : stèles à toucher dans l'ordre d'une inscription, braseros qui s'allument ensemble, rayon à guider de statue en statue, blocs à pousser, cristaux à frapper avant qu'ils ne s'éteignent, vagues d'ennemis. Plus le donjon est profond, plus il compte de salles et de runes.
+- Quatre pièges dans les couloirs : pics, jets de flammes, éboulements, barrières d'éclairs. Tous préviennent, tous se franchissent au bon moment.
+- Quatre gardiens qui se battent chacun à leur façon : la braise laisse le sol en feu, le givre s'enferme dans la glace, la pierre charge derrière sa carapace, l'orage disparaît dans un éclair. Les plus profonds appellent des serviteurs.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
+- Trois arcs et trois sortes de flèches, à fabriquer ou à acheter. Le carquois en tient vingt-quatre de chaque sorte, et celles qui ne se brisent pas se ramassent.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
@@ -63,8 +75,11 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
 - Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
+- Cinq longs récits, dix-sept chapitres en tout, avec six personnages du château que l'on retrouve d'un village à l'autre : Godefroy, la capitaine Bertille, Colin, Florimond, Perrette et Grignote le gobelin. Certains font route avec le héros, se battent ou se cachent. Quatre récits se terminent par un choix dont l'île se souvient.
+- Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer, tirer à l'arc et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
+- Une carte de l'île, qui se colore là où l'on est passé et retient les lieux découverts. Un repère s'y pose d'un clic, et la boussole en donne la direction et la distance.
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
@@ -94,25 +109,45 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
+| `src/Maps` | Carte de l'île : dessin, terres parcourues, lieux connus et repère |
 | `src/Homes` | Maison du joueur : pièces, règles, construction, meubles et clôtures |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
 | `src/Story` | Personnages de l'histoire, chanson, nom du démon et souvenirs des gardiens |
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
+| `src/Riding` | Tonnerre : le retrouver, le siffler, l'endroit où il attend |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Learning` | Savoirs, maîtres et ce que le héros a appris |
 | `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
+| `src/Updates` | Mise à jour automatique : recherche, téléchargement, installation |
 | `src/Core` | Déroulement de la partie, sauvegardes, options, sons |
 | `src/Dev` | Essais automatisés, absents de la version distribuée |
+
+### Publier une version
+
+1. Changer le numéro dans `project.godot` et `export_presets.cfg`.
+2. Ajouter la version en tête de `NOUVEAUTES.md` : sa première phrase s'affiche dans le menu du jeu. L'exportation échoue si elle manque.
+3. Fusionner dans `main` : `.github/workflows/publier.yml` vérifie les règles, exporte et publie la version sur GitHub. Rien n'est publié si le numéro n'est pas plus grand que le dernier.
+
+### Fonctionnement des mises à jour
+
+`src/Updates/Chunks.cs` découpe chaque fichier selon son contenu, en morceaux d'environ 40 Ko. Une version publiée comprend la liste des morceaux et un paquet qui les contient tous, comprimés.
+Le jeu lit `version.json`, compare la liste avec ses propres fichiers et ne demande que les morceaux absents. Il reconstitue la nouvelle version dans un dossier `maj`, à côté de lui, puis vérifie l'empreinte de chaque fichier.
+Un programme ne peut pas se remplacer lui-même sous Windows : au lancement suivant, la nouvelle version démarre sans affichage depuis `maj`, attend que l'ancienne se ferme, échange les fichiers (`Workshop.cs`) et relance le jeu. En cas d'erreur, l'ancienne version est remise en place, et le jeu propose le téléchargement à la main.
+`-- --depot=http://127.0.0.1:8765/releases` fait lire les versions ailleurs, pour un essai.
 
 ### Fonctionnement des donjons
 
 Les emplacements, les plans et le butin se déduisent de la graine de l'île.
 Le donjon est construit sous la carte au moment d'y entrer, puis retiré à la sortie. La lumière des torches est calculée une fois dans les murs, ce qui coûte très peu à l'affichage.
-La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les runes et les autres monstres reviennent à chaque visite.
+La sauvegarde retient l'autel, les coffres ouverts, les épreuves réussies et le gardien vaincu. Les autres monstres reviennent à chaque visite.
+`Trials.cs` contient les règles des épreuves, sans affichage, et `Trial.Of` dit lesquelles garnissent un donjon selon son niveau. Toute épreuve tirée au sort a une solution, ce que `--tests` vérifie. `TrialNodes.cs` les met en scène, `Trap.cs` anime les pièges.
+`Monster.Guardian.cs` règle la façon de combattre de chaque gardien. Un danger au sol (`Hazard`) est toujours annoncé avant de blesser, et ne se pare pas.
+Un `Target` est un cristal à frapper : épée, sorts et tout nouveau projectile passent par `Target.Along`, `Swept` ou `Around`. Aucune épreuve n'exige une arme à distance.
+`--essai --epreuves --numero=2` joue les pièges et les épreuves du donjon n° 2, `--essai --gardiens --numero=2 --manches=3` livre de vrais duels contre son gardien.
 `--essai --donjon --numero=2` joue le donjon n° 2 en entier, et `--essai --galerie-donjon --images=dossier` photographie chaque élément.
 
 ### Fonctionnement des villages
@@ -140,6 +175,11 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 `Journal` contient les règles (accepter, avancer, conclure), sans affichage. `QuestKeeper` les relie au monde, et `QuestPlace` installe un camp ou un objet à l'approche du héros.
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
+Les récits sont dans `SagaBook` : une `Saga` est une suite de chapitres, chacun une quête ordinaire (`recit:<récit>:<n>`) qui s'ouvre quand le précédent est conclu. Leurs lieux sont choisis après ceux des autres quêtes et des maîtres : rien ne bouge dans une partie en cours.
+`Goal.Step` cache les étapes suivantes tant que les précédentes ne sont pas faites. `Lead` conduit un compagnon quelque part, `Hold` défend un lieu contre des vagues. `Quest.Choices` propose les façons de conclure, et `Journal.Chosen` retient la réponse.
+`Fellows` décrit les personnages (numéros à partir de 100, pour ne pas se confondre avec les habitants), `Fellow` est leur corps sur l'île, et `QuestKeeper.Fellows` décide où chacun se tient. Un compagnon ne meurt pas et ne barre pas le passage.
+Pour ajouter un chapitre, écrire une entrée dans `SagaBook`. Les tests jouent tous les récits sur huit îles, avec les deux réponses.
+`--essai --recits --numero=0` joue un récit en entier (0 à 4 ; `--choix=1` pour l'autre fin), et `--essai --galerie-recits --images=dossier` photographie personnages et objets.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
 
 ### Fonctionnement de l'histoire
@@ -150,12 +190,28 @@ Un gardien vaincu montre une fois le souvenir de son élément (`Memories`, affi
 Quand la Bête n'a plus de vie, elle s'agenouille (`Monster.Kneeled`) et le jeu demande un choix. Sans la quête, le joueur peut encore taper le nom entendu au préambule. `CastleState.Named` retient la fin choisie : elle change les paroles, l'écran de fin et la force des nuits.
 `--essai --chateau` joue la première fin, `--chateau --nom` la seconde, et `--essai --galerie-histoire --images=dossier` photographie les souvenirs.
 
+### Fonctionnement de l'animation
+
+Aucune animation n'est enregistrée : `Humanoid` calcule chaque pose, pour le héros, les habitants, les gobelins, les squelettes et les gardiens. Le corps a quinze articulations, posées par `tools/corps.py`. Après avoir refait les corps, lancer `godot --headless --import`.
+`Humanoid.Gait.cs` contient la marche, la course, le saut et la nage : le pied posé avance exactement à la vitesse du corps, et la jambe se plie pour l'atteindre. `Humanoid.Blows.cs` contient les coups, qui touchent à `Impact` de leur durée. `Humanoid.Gestures.cs` contient les gestes du quotidien, l'escalade et la cape.
+Les poses s'appliquent dans l'ordre de `Humanoid.Animate`, chacune par-dessus les précédentes. `Blend(poids, pose)` fond une pose dans ce qui précède : ajouter une posture = une méthode `Pose…` appelée à sa place dans cet ordre.
+`Player.Body.cs` dit au corps ce que fait le héros. Les bruits de pas partent au moment où le pied se pose.
+`--essai --allure` contrôle le glissement des pieds, leur contact avec le sol et l'absence de saut entre deux images. `--essai --galerie-heros --images=dossier` décompose chaque mouvement, et `--film` les enchaîne.
+
 ### Fonctionnement du bouclier
 
 `src/Items/Shields.cs` contient les boucliers et la règle de la garde : un coup de face est amorti contre de l'énergie. À bout d'énergie, la garde se brise.
 Levé moins d'un quart de seconde avant le coup, il l'annule, déséquilibre l'attaquant et renvoie les traits à leur tireur. Les coups au sol et les charges s'amortissent, sans parade parfaite.
 `Player.TakeDamage` lit la direction du coup dans son élan : une nouvelle attaque se pare d'elle-même si son élan va de l'attaquant vers le héros.
 `--essai --bouclier` vérifie tout, et photographie les modèles avec `--images=dossier`. `--garde=1` avec `--melee`, ou `--garde=bouclier_fer` avec `--fauve`, fait combattre le robot au bouclier.
+
+### Fonctionnement de l'arc
+
+`src/Items/Archery.cs` contient les arcs, les flèches, leurs recettes et les règles du tir. Un objet qui a une valeur `Carry` ne dépasse jamais ce nombre dans le sac du héros ; un coffre n'a pas cette limite.
+Bander l'arc prend un peu moins d'une seconde : une corde à moitié tirée frappe moins fort et vise moins bien, et garder l'arc bandé fatigue. `Player.Bow` gère la visée, `Arrow` le vol, l'impact et le ramassage.
+Une cible qui n'a rien vu prend moitié plus de dégâts, un tir à la tête aussi. L'arc occupe les deux mains : pas de bouclier, et la torche passe à la ceinture.
+Le tir à l'arc s'apprend auprès du trappeur, l'arc long et les pointes de fer chez le forgeron, les flèches embrasées chez l'herboriste. Un arc acheté se manie sans leçon.
+`Humanoid.Bow` place les bras, plie les branches et tend la corde. `--essai --arc` vérifie tout, et photographie les poses avec `--images=dossier`.
 
 ### Fonctionnement des monstres de la nature
 
@@ -196,6 +252,13 @@ Une bête qui a faim ne donne plus rien, mais ne meurt pas. Deux adultes nourris
 Les corps sont d'une seule pièce et bougent dans `shaders/animal.gdshader`, sans squelette : ajouter une espèce = une sculpture dans `tools/animaux.py` et une entrée dans `Species.All`.
 `--essai --ferme` joue une saison complète, `--galerie-animaux` photographie les modèles et `--mesure-ferme` mesure leur coût.
 
+### Fonctionnement de la monture
+
+En selle, `Player` reste le corps que déplace la physique, et le cheval (`Steed`) est dessiné sous lui : `Player.Riding.cs` remplace la marche. Le cheval a son propre cap, et le buste du cavalier se tourne vers ce qu'il vise.
+À pied, `Mount` attend, broute et accourt. S'il est trop loin ou coincé, il réapparaît hors du champ de vision. `MountKeeper` relie le tout à la quête « Un cheval dans la brume » (`QuestBook.Horse`), au sifflet et à la sauvegarde (`MountState`).
+`Game.NoHorse` dit où il refuse d'aller : sous terre, sous un toit, au château tant que la Bête y règne.
+`--essai --monture` joue tout, et `--essai --galerie-monture --images=dossier` photographie les allures.
+
 ### Livre des recettes
 
 Il lit `Catalog.Recipes` : une recette ajoutée y apparaît seule. `src/Items/Sources.cs` déduit où trouver chaque ingrédient des récoltes, des monstres et des étals. Pour toute autre provenance, ajouter une ligne dans `Sources.Extra` ; un test refuse un ingrédient sans provenance.
@@ -208,6 +271,13 @@ Le toit monte depuis ses bords : sa forme suit celle de la maison, quelle qu'ell
 Poser une fondation déblaie la terre qui dépasserait du plancher. On ne bâtit pas près d'un village, d'un donjon, du château ou de l'eau. Démonter une pièce rend tous ses matériaux.
 Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient à travers ses murs. Une seule flamme, la plus proche, éclaire vraiment.
 `--essai --maison` bâtit, meuble et habite une maison, `--essai --galerie-maison --images=dossier` photographie trois exemples, et `--essai --mesure-maison` en mesure le coût.
+
+### Fonctionnement de la carte
+
+`Atlas` peint l'île à partir de la graine, une fois par partie et en arrière-plan. L'alpha de l'image contient un croquis, que `carte.gdshader` montre là où le héros n'est pas passé.
+`AtlasKeeper.Marks` dit quels lieux sont connus : découverts, vus de près, ou déjà montrés par la boussole. Ajouter un lieu = une ligne à cet endroit, et un symbole dans `MapView.Symbol`.
+La sauvegarde (`MapState`) ne retient que les cases parcourues et le repère. Un repère s'efface quand le héros y arrive, après s'en être éloigné.
+`--essai --carte` vérifie tout, et photographie la carte avec `--images=dossier`.
 
 ### Fonctionnement de la musique
 
@@ -223,6 +293,13 @@ Les fichiers de `assets/sons` sont des enregistrements CC0 découpés, mélangé
 `Sfx.At` joue un bruit à un endroit du monde, `Sfx.Play` un bruit du héros ou de l'interface.
 Un ennemi a quatre bruits, d'après son `Voice` : `_alerte`, `_attaque` (avant le coup, pour l'esquiver à l'oreille), `_touche` et `_mort`.
 `--essai --bruits` vérifie qu'aucun ne manque et fait défiler tous les ennemis, en temps réel ; `--son=fichier.wav` enregistre ce que l'on entend.
+
+### Fonctionnement de la végétation basse
+
+Herbes, fougères, fleurs et champignons lisent leur propre planche, `flore.png` (énumération `Flora`), avec les shaders `flore` et `flore_pleine`. Un gris moyen y laisse intacte la teinte des sommets, une image colorée se pose sur des sommets blancs.
+Une touffe épouse la pente (`PropInstance.Slope`) et reçoit la lumière du sol. À l'approche de sa distance limite, elle rapetisse au lieu de disparaître d'un coup (`PropMeshes.SetReach`).
+Les cristaux (`MeshKit.Gem`, shader `cristal`) sont opaques : leur profondeur est feinte.
+`--essai --galerie-flore --images=dossier` photographie chaque plante sur place. `--essai --mesure-flore --qualite=0`, avec affichage et `--disable-vsync`, mesure le coût dans une prairie, une forêt et un marais.
 
 ### Fonctionnement du terrain
 
@@ -246,6 +323,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | Script | Produit |
 | --- | --- |
 | `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
+| `tools/flore.py` | Herbes, fougères, fleurs et champignons, sans photo |
 | `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
 | `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
@@ -263,4 +341,7 @@ En qualité légère, le sol perd son relief et les arbres ont moins de feuilles
 
 ## Fluidité
 
-En jeu : Échap, Options, « Chercher ce qui ralentit le jeu ». La mesure dure une vingtaine de secondes et affiche ce que coûte chaque partie de l'image.
+En jeu : Échap, Options, « Chercher ce qui ralentit le jeu ». La mesure dure une trentaine de secondes et affiche ce que coûte chaque partie de l'image.
+
+`--essai --bilan --qualite=0`, avec affichage et `--disable-vsync`, mesure le temps, les triangles et les appels au départ, en forêt et dans un village. `--detail` masque chaque famille d'objets tour à tour, `--images=dossier` photographie les lieux.
+Un pixel transparent coûte autant qu'un pixel visible : une carte de feuillage se taille au plus près de son dessin (`MeshKit.Cut`).

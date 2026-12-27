@@ -94,7 +94,7 @@ public partial class PrologueKeeper : Node3D
     private void Hold(bool on)
     {
         ProcessModeEnum mode = on ? ProcessModeEnum.Disabled : ProcessModeEnum.Pausable;
-        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures, _game.Mentors }) if (n != null) n.ProcessMode = mode;
+        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures, _game.Mentors, _game.Stable }) if (n != null) n.ProcessMode = mode;
         _game.Keeper!.Visible = !on;
         P.Shelter = on ? Spot(Step).At : null;
     }
@@ -338,7 +338,7 @@ public partial class PrologueKeeper : Node3D
 
     private Actor Put(Humanoid body, string title, Vector3 at, float yaw, params string[] barks)
     {
-        var a = new Actor(body, title, () => P.GlobalPosition) { Position = at, Yaw = yaw, Barks = barks };
+        var a = new Actor(body, title, () => _game.Player?.GlobalPosition ?? at) { Position = at, Yaw = yaw, Barks = barks };
         if (barks.Length > 0) a.Spoken = () => { _hud.Say(title, a.Bark()); Sfx.Play("clic", 0.5f); };
         _set.AddChild(a);
         if (barks.Length == 0) a.Talk.Enabled = false;

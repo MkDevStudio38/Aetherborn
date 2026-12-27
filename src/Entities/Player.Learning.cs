@@ -50,6 +50,7 @@ public partial class Player
         Lessons.Riposte => "Riposte : frappe juste après une parade parfaite.",
         Lessons.Awaken => "Touche l'autel d'un donjon pour apprendre son sort.",
         Lessons.Harmony => $"Harmonie : change de sort [{Controls.Label(Controls.NextSpell)}] avant de lancer le suivant.",
+        Lessons.Archery => $"Arc : maintiens le {Controls.Label(Controls.Attack)} pour viser, relâche pour tirer. [{Controls.Label(Controls.NextArrow)}] change de flèche.",
         Lessons.Carpentry => $"Construire : touche {Controls.Label(Controls.Build)}.",
         _ => null,
     };
@@ -65,7 +66,7 @@ public partial class Player
     private void AskDodge()
     {
         if (!Lore.Has(Lessons.Dodge)) { _events.OnMessage("Tu ne sais pas encore esquiver : cherche qui pourrait te l'apprendre."); return; }
-        if (Dodging || _dodgeRest > 0 || Building || _climbing || _swimming || !IsOnFloor() || _casting >= 0 || Smashing) return;
+        if (Riding || Dodging || _dodgeRest > 0 || Building || _climbing || _swimming || !IsOnFloor() || _casting >= 0 || Smashing) return;
         if (Stamina < DodgeCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
         Vector2 input = Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back);
         // Sans direction, un bond en arrière : c'est de là que vient le salut le plus souvent.
@@ -104,10 +105,11 @@ public partial class Player
     private void AskSmash()
     {
         if (!Lore.Has(Lessons.Smash)) { _events.OnMessage("Ce coup-là s'apprend auprès d'un vétéran."); return; }
-        if (_swing >= 0 || _casting >= 0 || Dodging || Building || _climbing || _swimming || InHand?.Def.Tool is null or ToolKind.None) return;
+        if (_swing >= 0 || _casting >= 0 || Dodging || Building || _climbing || _swimming || InHand?.Def.Tool is null or ToolKind.None or ToolKind.Bow) return;
         if (Stamina < SmashCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
         Stamina -= SmashCost * Effort;
         (_smash, _swing, _struck, _raised, _sinceSprint) = (true, 0, false, -1, 0);
+        _body.Blow = Blow.Smash;
         Sfx.Play("elan", 0.9f);
     }
 

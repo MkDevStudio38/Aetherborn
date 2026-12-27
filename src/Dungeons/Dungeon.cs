@@ -26,6 +26,7 @@ public partial class Dungeon : Node3D
     private GameEvents _events = null!;
     private Action _leave = null!, _save = null!;
     private Action<string> _announce = null!;
+    private Action<string, string> _read = null!;
 
     private ShaderMaterial _decor = null!;
     private Node3D _seal = null!, _orb = null!;
@@ -47,7 +48,7 @@ public partial class Dungeon : Node3D
     {
         var (plan, mesh) = await Task.Run(() =>
         {
-            var p = new DungeonPlan(HashCode(seed, site.Index), site.Level);
+            var p = new DungeonPlan(HashCode(seed, site.Index), site.Level, site.Element);
             return (p, new DungeonMesh(p));
         });
         return new Dungeon(site, plan, mesh, state) { Position = new Vector3(site.Position.X, Depth, site.Position.Z) };
@@ -55,8 +56,8 @@ public partial class Dungeon : Node3D
 
     public static int HashCode(int seed, int index) => unchecked(seed * 486187739 + index * 16777619 + 97);
 
-    public void Setup(World.World world, Player player, GameEvents events, Action leave, Action save, Action<string> announce) =>
-        (_world, _player, _events, _leave, _save, _announce) = (world, player, events, leave, save, announce);
+    public void Setup(World.World world, Player player, GameEvents events, Action leave, Action save, Action<string> announce, Action<string, string> read) =>
+        (_world, _player, _events, _leave, _save, _announce, _read) = (world, player, events, leave, save, announce, read);
 
     /// <summary>Lumière ambiante là où se tient le héros : les personnages s'éclairent en passant près des torches.</summary>
     public Vector3 Ambient
@@ -70,7 +71,8 @@ public partial class Dungeon : Node3D
         }
     }
 
-    private Vector2 Lit(Vector3 at) => _mesh.LightAt(at, Vector3.Zero);
+    /// <summary>Lumière des torches en un point, pour les objets posés dans les salles.</summary>
+    public Vector2 Lit(Vector3 at) => _mesh.LightAt(at, Vector3.Zero);
 
     public override void _Ready()
     {
@@ -91,7 +93,8 @@ public partial class Dungeon : Node3D
         AddChild(new Interactable(AltarPrompt(), TouchAltar) { Position = Plan.Altar, Reach = 2.7f, Name = "Autel" });
         AddPortal(Plan.Exit.At, Plan.Exit.Out, "sortir du donjon");
 
-        for (int i = 0; i < Plan.Runes.Count; i++) AddRune(Plan.Runes[i].At, Plan.Runes[i].Out);
+        AddTrials();
+        for (int i = 0; i < Plan.Runes.Count; i++) AddRune(i);
         for (int i = 0; i < Plan.Chests.Count; i++) AddChest(i, Plan.Chests[i].At, Plan.Chests[i].Out);
         AddSeal();
 
@@ -104,14 +107,17 @@ public partial class Dungeon : Node3D
         }
         foreach (Dweller d in Plan.Dwellers) Spawn(d.Kind, d.Position);
 
+        if (_state.Cleared || _runes >= Plan.Runes.Count) OpenSeal(true);
         if (_state.Cleared)
         {
-            OpenSeal(true);
             ShowReward();
         }
         else
         {
             Guardian = Spawn(MonsterKind.Guardian, Plan.Guardian);
+            Guardian.Perches = [.. Plan.Perches.Select(ToGlobal)];
+            Guardian.Roused += _ => _read(GuardianName, Guardians.Advice(Site.Element));
+            Guardian.Calls += Reinforce;
             Guardian.Slain += _ => Conquer();
         }
 
@@ -208,27 +214,6 @@ public partial class Dungeon : Node3D
         Sfx.Play("niveau");
     }
 
-    private void AddRune(Vector3 at, Vector3 outward)
-    {
-        var sign = new MeshInstance3D { Mesh = DungeonArt.Sign(Site.Element, 0.24f), Basis = Facing(outward), Position = at + Vector3.Up * 1.35f + outward * 0.27f, Transparency = 0, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddChild(sign);
-        if (_state.Cleared) return;
-        Interactable point = null!;
-        point = new Interactable("éveiller la rune", () =>
-        {
-            point.Enabled = false;
-            _runes++;
-            Sfx.Play("rune");
-            SpellFx.Blast(this, sign.GlobalPosition, Site.Element.Tint(), 2);
-            sign.AddChild(SpellFx.Trail(Site.Element, 18, 1.1f, 0.3f, 0.9));
-            Tween t = sign.CreateTween();
-            t.TweenProperty(sign, "scale", Vector3.One * 1.35f, 0.4f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-            if (_runes < Plan.Runes.Count) _announce($"Rune éveillée, {_runes} sur {Plan.Runes.Count}");
-            else { _announce("La porte du gardien s'ouvre"); OpenSeal(false); }
-        }) { Position = at + outward * 0.4f };
-        AddChild(point);
-    }
-
     private void AddSeal()
     {
         var body = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0, Transform = new Transform3D(Facing(-Plan.Seal.Along), Plan.Seal.At) };
@@ -238,7 +223,7 @@ public partial class Dungeon : Node3D
         AddChild(body);
         _seal = body;
         if (!_state.Cleared)
-            body.AddChild(new Interactable("examiner la porte scellée", () => _events.OnMessage($"Scellée. Éveille les runes cachées dans les salles à l'écart ({_runes} sur {Plan.Runes.Count}).")) { Position = new Vector3(0, 0, 0.6f), Name = "Porte" });
+            body.AddChild(new Interactable("examiner la porte scellée", () => _events.OnMessage($"Scellée. Éveille les runes cachées dans les salles à l'écart ({_runes} sur {Plan.Runes.Count}). Une épreuve endort chacune d'elles.")) { Position = new Vector3(0, 0, 0.6f), Name = "Porte" });
     }
 
     private void OpenSeal(bool now)
@@ -264,11 +249,13 @@ public partial class Dungeon : Node3D
 
     // ----- Gardien et butin -----
 
-    public string GuardianName => Site.Element switch { Element.Fire => "Gardien de braise", Element.Water => "Gardien de givre", Element.Earth => "Gardien de pierre", _ => "Gardien d'orage" };
+    public string GuardianName => (Site.Level >= Guardians.Elder ? "Grand g" : "G") + Site.Element switch { Element.Fire => "ardien de braise", Element.Water => "ardien de givre", Element.Earth => "ardien de pierre", _ => "ardien d'orage" };
 
     private void Conquer()
     {
         _state.Cleared = true;
+        Release();
+        foreach (Trap t in _traps) t.Still = true;
         _announce("Le gardien est vaincu");
         Award(2);
         ShowReward();

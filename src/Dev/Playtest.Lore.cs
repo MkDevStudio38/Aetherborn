@@ -30,6 +30,7 @@ public partial class Playtest
         if (t == null) { Check(false, $"{post.Title} est introuvable"); return null; }
         await Frames(10);
         Vector3 him = t.GetChildren().OfType<Humanoid>().First().GlobalPosition, back = t.GlobalBasis * new Vector3(0.75f, 0, 0.75f);
+        if (post.Dungeon >= 0) back = t.GlobalBasis * new Vector3(0.6f, 0, -0.8f); // Dos au mur : on l'aborde de face.
         await Arrive(him + back * 1.9f + Vector3.Up * 0.3f, -back);
         await Physics(20);
         P.LookAtPoint(him + Vector3.Up * 1.3f);

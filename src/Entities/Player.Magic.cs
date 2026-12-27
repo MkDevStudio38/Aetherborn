@@ -118,6 +118,7 @@ public partial class Player
 
     private void AskCast()
     {
+        Relax();
         if (!Skills.AnySpell) _events.OnMessage(NoSpell);
         else if (_casting < 0 || _casting > CastTime * 0.5f) _castAsked = true;      // un clic un peu en avance compte
     }
@@ -149,7 +150,7 @@ public partial class Player
         if (_casting >= CastTime) _casting = -1;
     }
 
-    private Vector3 Palm => GlobalPosition + Vector3.Up * 1.35f - _yaw.GlobalBasis.Z * 0.65f - _yaw.GlobalBasis.X * 0.25f;
+    private Vector3 Palm => GlobalPosition + Vector3.Up * (1.35f + EyeRise) - _yaw.GlobalBasis.Z * 0.65f - _yaw.GlobalBasis.X * 0.25f;
 
     private void Release(SpellDef s)
     {
@@ -170,6 +171,7 @@ public partial class Player
             case Element.Water:
                 float radius = 4.6f + 0.6f * rank;
                 SpellFx.Frost(parent, GlobalPosition, radius, GroundUnder);
+                Dungeons.Target.Around(GetTree(), GlobalPosition + Vector3.Up, radius);
                 foreach (Monster m in Monster.Alive(GetTree()))
                 {
                     if (m.Heart.DistanceTo(GlobalPosition + Vector3.Up * 0.9f) - m.Def.Radius > radius || !Clear(GlobalPosition + Vector3.Up, m.Heart)) continue;
@@ -229,6 +231,7 @@ public partial class Player
             {
                 SpellFx.RockSpike(parent, ground, yaw, scale);
                 Sfx.Play("pierre", 0.5f);
+                Dungeons.Target.Around(GetTree(), ground + Vector3.Up, 1.2f);
                 foreach (Monster m in Monster.Alive(GetTree()))
                 {
                     Vector3 d = m.GlobalPosition - ground;
@@ -249,6 +252,7 @@ public partial class Player
         {
             if ((end - from).Length() > 18) end = from + (end - from).Normalized() * 18;
             SpellFx.Lightning(parent, from, end, Element.Air.Tint());
+            Dungeons.Target.Along(GetTree(), from, end, 0.6f);
             return;
         }
         var struck = new HashSet<Monster>();
@@ -289,6 +293,7 @@ public partial class Player
     /// <summary>Déplace le héros d'un coup, tourné dans une direction.</summary>
     public void Teleport(Vector3 at, Vector3 facing)
     {
+        Dismount();
         Position = at;
         Velocity = _knock = Vector3.Zero;
         _pitch = -0.12f;
@@ -329,7 +334,7 @@ public partial class Player
 
     private bool SmashUrns(Vector3 forward)
     {
-        bool any = false;
+        bool any = Dungeons.Target.Swept(GetTree(), GlobalPosition, forward);
         foreach (Urn u in GetTree().GetNodesInGroup(Urn.Group).OfType<Urn>().ToList())
         {
             Vector3 d = u.GlobalPosition - GlobalPosition;

@@ -25,6 +25,7 @@ public partial class Hud : Control
     private Control _etherBox = null!, _foeBox = null!;
     private Label _foeName = null!, _points = null!, _boons = null!;
     private SpellView _spell = null!;
+    private SlotView _arrows = null!;
     private DungeonKeeper _keeper = null!;
     private VillageKeeper _villages = null!;
     private QuestKeeper _quests = null!;
@@ -45,6 +46,10 @@ public partial class Hud : Control
     /// <summary>Pendant le préambule, son récit remplace objectifs, quêtes et villages.</summary>
     public Func<Prologue.Tale?>? Story { get; set; }
     private bool _told;
+    /// <summary>La carte, qui connaît le repère posé par le joueur.</summary>
+    public Maps.AtlasKeeper? Atlas { get; set; }
+    /// <summary>Quête ou savoir que montre la boussole.</summary>
+    public (Vector3 To, string Label)? Errand { get; private set; }
 
     public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle, Learning.MentorKeeper mentors)
     {
@@ -78,6 +83,8 @@ public partial class Hud : Control
         var hotbar = UiKit.Row(6);
         for (int i = 0; i < _slots.Length; i++) hotbar.AddChild(_slots[i] = new SlotView(58, (i + 1).ToString()) { MouseFilter = MouseFilterEnum.Ignore });
         // Le sort choisi, à droite de la barre d'action.
+        // Les flèches prêtes à partir, quand un arc est en main.
+        hotbar.AddChild(_arrows = new SlotView(58, Controls.Label(Controls.NextArrow)) { MouseFilter = MouseFilterEnum.Ignore, Visible = false });
         hotbar.AddChild(_spell = new SpellView(58) { MouseFilter = MouseFilterEnum.Ignore, Key = Controls.Label(Controls.Cast) });
         bottom.With(_handName, bars, hotbar);
         AddChild(_bottom = bottom);
@@ -165,6 +172,8 @@ public partial class Hud : Control
     private void RefreshBar()
     {
         for (int i = 0; i < _slots.Length; i++) _slots[i].Show(_player.Bag.Slots[i], i == _player.Slot);
+        _arrows.Visible = _player.Bow != null;
+        if (_player.Bow != null) _arrows.Show(_player.Nocked is { } arrow ? new ItemStack(arrow.Id, _player.Bag.CountOf(arrow.Id)) : null, _player.Nocked != null);
         string? name = _player.InHand?.Def.Name;
         if (name == _lastHand) return;
         _lastHand = name;
@@ -243,6 +252,8 @@ public partial class Hud : Control
         string foeName = _keeper.Inside?.GuardianName ?? "";
         if (boss == null && (_castle.Foe ?? _quests.Foe) is { } chief) (boss, foeName) = chief;
         _foeBox.Visible = boss != null;
+        // Plusieurs directions affichées repoussent la jauge vers le bas.
+        if (boss != null) _foeBox.OffsetTop = _foeBox.OffsetBottom = MathF.Max(100, _compass.Bottom + 8);
         if (boss != null) { _foeName.Text = foeName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
         // Sans la boussole des donjons, la bande ne montre que les directions et le point de départ.
         DungeonSite? guide = _player.HasCompass ? _keeper.Guide : null;
@@ -254,8 +265,13 @@ public partial class Hud : Control
         (Vector3 To, string Label)? errand = _quests.Guide;
         // Le savoir que le joueur a choisi de suivre passe avant la quête ; celui de l'objectif, après.
         if (_mentors.Guide is { } master && (master.Chosen || errand == null)) errand = (master.To, master.Label);
-        // Deux repères au même endroit se gêneraient : celui de la quête l'emporte.
-        bool Shared(Vector3 at) => errand is { } e && new Vector2(e.To.X - at.X, e.To.Z - at.Z).Length() < 30;
+        Errand = errand;
+        // Deux repères au même endroit se gêneraient : celui du joueur l'emporte, puis celui de la quête.
+        (Vector3 To, string Label)? pin = Atlas?.Guide;
+        static bool Close((Vector3 To, string)? mark, Vector3 at) => mark is { } m && new Vector2(m.To.X - at.X, m.To.Z - at.Z).Length() < 30;
+        if (errand is { } first && Close(pin, first.To)) errand = null;
+        bool Shared(Vector3 at) => Close(errand, at) || Close(pin, at);
+        _compass.Pin(pin?.To - _player.GlobalPosition, pin is { } flag ? $"{flag.Label}, {new Vector2(flag.To.X - _player.GlobalPosition.X, flag.To.Z - _player.GlobalPosition.Z).Length():0} m" : "");
         if (guide != null && Shared(guide.Position)) guide = null;
         if ((_questTimer -= delta) <= 0)
         {
@@ -274,6 +290,7 @@ public partial class Hud : Control
         Tell(Story?.Invoke());
         _hint.Text = Hint();
         _cross.Guard = _player.GuardBroken ? GuardMark.Broken : _player.Precise ? GuardMark.Precise : _player.Guarding ? GuardMark.Up : GuardMark.None;
+        _cross.Draw = _player.Tension;
         if (_stats.Visible)
         {
             Vector3 p = _player.GlobalPosition;
@@ -295,6 +312,7 @@ public partial class Hud : Control
         Vector3 me = _player.GlobalPosition;
         (_objective.Text, _questHead.Visible, _quest.Visible, _points.Visible) = (tale.Goal, false, false, false);
         _place.Text = tale.Place;
+        _compass.Pin(null, "");
         _compass.Quest(tale.To - me, tale.To is { } to ? $"{tale.Label}, {new Vector2(to.X - me.X, to.Z - me.Z).Length():0} m" : "");
         _compass.Village(null, "");
         _compass.Turn(_player.Yaw, Vector3.Zero, null, Colors.White, "");
@@ -302,6 +320,7 @@ public partial class Hud : Control
 
     private string Hint()
     {
+        if (_player.Riding) return _player.Halted ? $"[{Controls.Label(Controls.Interact)}] descendre" : "";
         if (_player.Near is { } near) return $"[{Controls.Label(Controls.Interact)}] {near.Prompt}";
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
@@ -319,10 +338,26 @@ public partial class Crosshair : Control
     /// <summary>Un arc de chaque côté du réticule dit où en est le bouclier.</summary>
     public GuardMark Guard { get => _guard; set { if (value == _guard) return; _guard = value; QueueRedraw(); } }
 
+    private float _draw = -1;
+    /// <summary>Tension de l'arc, de 0 à 1 ; négative au repos.</summary>
+    public new float Draw { get => _draw; set { if (MathF.Abs(value - _draw) < 0.01f && (value >= 1) == (_draw >= 1)) return; _draw = value; QueueRedraw(); } }
+
     public override void _Draw()
     {
         DrawCircle(Vector2.Zero, 4f, new Color(0, 0, 0, 0.5f));
         DrawCircle(Vector2.Zero, 2.4f, new Color(1, 1, 1, 0.9f));
+        if (_draw >= 0)
+        {
+            // Quatre traits se resserrent sur la cible ; dorés, l'arc est bandé à fond.
+            float gap = Mathf.Lerp(26, 9, _draw);
+            Color line = _draw >= 1 ? UiKit.Gold : UiKit.Text;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 d = Vector2.FromAngle(i * MathF.PI / 2);
+                DrawLine(d * gap, d * (gap + 9), new Color(0, 0, 0, 0.5f), 4.5f, true);
+                DrawLine(d * (gap + 1), d * (gap + 8), line, 2, true);
+            }
+        }
         if (_guard == GuardMark.None) return;
         Color tint = _guard switch { GuardMark.Precise => UiKit.Gold, GuardMark.Broken => UiKit.Red, _ => UiKit.Text };
         foreach (float side in new[] { 0, MathF.PI })
@@ -344,13 +379,30 @@ public partial class Compass : Control
 
     private Vector3? _toVillage, _toQuest;
     private string _questLabel = "";
-    private static readonly Color QuestTint = new("7fe0d0");
+    private static Color QuestTint => Maps.AtlasKeeper.QuestTint;
 
     /// <summary>Direction de la quête suivie, ou null pour ne rien montrer.</summary>
     public void Quest(Vector3? to, string label)
     {
         if (label == _questLabel) return;
         (_toQuest, _questLabel) = (to, label);
+        QueueRedraw();
+    }
+
+    private const float Top = 70;
+    /// <summary>Bas des noms affichés sous la bande : ce qui se place dessous s'y aligne.</summary>
+    public float Bottom => Top - 18 + 18 * new[] { _toQuest != null, _toDoor != null, _toPin != null, _toVillage != null }.Count(on => on);
+
+    private Vector3? _toPin;
+    private string _pinLabel = "";
+
+    public string PinLabel => _pinLabel;
+
+    /// <summary>Direction du repère posé sur la carte, ou null pour ne rien montrer.</summary>
+    public void Pin(Vector3? to, string label)
+    {
+        if (label == _pinLabel) return;
+        (_toPin, _pinLabel) = (to, label);
         QueueRedraw();
     }
 
@@ -396,7 +448,7 @@ public partial class Compass : Control
                 DrawString(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, new Color(UiKit.Text, a));
             });
         // La quête suivie : une goutte claire, sinon une flèche du côté où se tourner. Son nom passe avant les autres.
-        float row = 70;
+        float row = Top;
         if (_toQuest is { } quest)
         {
             float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(quest.X, -quest.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
@@ -405,6 +457,20 @@ public partial class Compass : Control
             DrawPolyline([.. pin, pin[0]], new Color(0, 0, 0, 0.65f), 1.5f, true);
             if (MathF.Abs(d) < Span) DrawCircle(new Vector2(x, 38), 2.6f, new Color(0.05f, 0.12f, 0.12f));
             Caption(Math.Clamp(x, -Half + 60, Half - 60), _questLabel, QuestTint.Lightened(0.3f));
+        }
+        // Le repère posé sur la carte : un fanion, ou une flèche du côté où se tourner.
+        if (_toPin is { } goal)
+        {
+            float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(goal.X, -goal.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
+            Color tint = Maps.AtlasKeeper.PinTint;
+            if (MathF.Abs(d) < Span) MapView.Flag(this, new Vector2(x, 51), 1, tint);
+            else
+            {
+                Vector2[] arrow = [new(x + side * 58, 41), new(x + side * 44, 32), new(x + side * 44, 50)];
+                DrawColoredPolygon(arrow, tint);
+                DrawPolyline([.. arrow, arrow[0]], new Color(0, 0, 0, 0.65f), 1.5f, true);
+            }
+            Caption(Math.Clamp(x, -Half + 60, Half - 60), _pinLabel, tint.Lightened(0.3f));
         }
         void Caption(float x, string text, Color color)
         {

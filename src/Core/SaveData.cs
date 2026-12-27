@@ -49,7 +49,11 @@ public sealed class SaveData
     public Farm.FarmState Farm { get; set; } = new();
     /// <summary>Préambule au château du roi. Rien : la partie commence directement sur l'île, comme avant la 0.16.</summary>
     public Prologue.PrologueState? Prologue { get; set; }
+    /// <summary>Tonnerre : retrouvé ou non, et où il attend.</summary>
+    public Riding.MountState Mount { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
+    /// <summary>Terres parcourues, et repère posé sur la carte.</summary>
+    public Maps.MapState Map { get; set; } = new();
     /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
     public List<string> Memories { get; set; } = [];
 
@@ -78,6 +82,8 @@ public sealed class DungeonState
     public bool Cleared { get; set; }
     /// <summary>Coffres ouverts ; -1 désigne celui du gardien.</summary>
     public List<int> Chests { get; set; } = [];
+    /// <summary>Épreuves réussies : leur rune reste éveillée d'une visite à l'autre.</summary>
+    public List<int> Trials { get; set; } = [];
 }
 
 public static class SaveStore
