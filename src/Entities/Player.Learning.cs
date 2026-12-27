@@ -108,6 +108,7 @@ public partial class Player
         if (Stamina < SmashCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
         Stamina -= SmashCost * Effort;
         (_smash, _swing, _struck, _raised, _sinceSprint) = (true, 0, false, -1, 0);
+        _body.Blow = Blow.Smash;
         Sfx.Play("elan", 0.9f);
     }
 

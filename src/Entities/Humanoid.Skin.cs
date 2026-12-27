@@ -5,15 +5,16 @@ using Godot;
 namespace Aetherborn.Entities;
 
 /// <summary>
-/// Corps réaliste d'une seule pièce (assets/corps, fabriqué par tools/corps.py). Ses dix os suivent les articulations :
+/// Corps réaliste d'une seule pièce (assets/corps, fabriqué par tools/corps.py). Ses quinze os suivent les articulations :
 /// les animations, les objets tenus et l'armure ne connaissent que ces dernières.
 /// </summary>
 public partial class Humanoid
 {
-    private static readonly string[] Bones = ["torso", "head", "armR", "foreR", "armL", "foreL", "legR", "shinR", "legL", "shinL"];
+    private static readonly string[] Bones = ["torso", "chest", "head", "armR", "foreR", "handR", "armL", "foreL", "handL", "legR", "shinR", "footR", "legL", "shinL", "footL"];
     private static readonly Dictionary<string, ShaderMaterial> Skins = [];
     private Skeleton3D? _bones;
     private Node3D[] _joints = [];
+    private int[] _boneIds = [];
 
     private readonly Dictionary<string, MeshInstance3D> _layers = [];
 
@@ -76,17 +77,18 @@ public partial class Humanoid
         }
         if (_look.Folk != null) Dress(name);
         _joints = new Node3D[Bones.Length];
+        _boneIds = new int[Bones.Length];
         for (int i = 0; i < Bones.Length; i++)
         {
             int bone = _bones.FindBone(Bones[i]), parent = _bones.GetBoneParent(bone);
             var joint = new Node3D { Position = _bones.GetBoneRest(bone).Origin };
             (parent < 0 ? this : _joints[System.Array.IndexOf(Bones, _bones.GetBoneName(parent))]).AddChild(joint);
             _joints[i] = joint;
+            _boneIds[i] = bone;
         }
-        (_torso, _head, _armR, _foreR, _armL, _foreL, _legR, _shinR, _legL, _shinL) =
-            (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
-        _hips = _torso.Position.Y;
-        (_seatR, _seatL) = (_legR.Position, _legL.Position);
+        (_torso, _chest, _head) = (_joints[0], _joints[1], _joints[2]);
+        (_armR, _foreR, _handR, _armL, _foreL, _handL) = (_joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8]);
+        (_legR, _shinR, _footR, _legL, _shinL, _footL) = (_joints[9], _joints[10], _joints[11], _joints[12], _joints[13], _joints[14]);
         if (_look.Crown) Joint(_head, V(0, 0.185f, -0.004f), Diadem);
         if (_look.Beard is { } beard) Joint(_head, Vector3.Zero, k => Whiskers(k, beard));
         if (_look.Gown is { } gown)
@@ -95,7 +97,7 @@ public partial class Humanoid
             Joint(_torso, V(0, 0.02f, 0.01f), k => k.Use(Tex.Cloth).Taper(V(0, 0, 0), V(0, -0.30f, 0), 0.11f, 0.175f, 18, gown).Taper(V(0, -0.30f, 0), V(0, -0.88f, 0), 0.175f, 0.32f, 18, gown));
         }
         if (_look.Cape is not { } cape) return;
-        _cape = Joint(_torso, V(0, 0.5f, 0.09f), k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, cape));
+        HangCape(cape);
     }
 
     /// <summary>De longues mèches, de la nuque au milieu du dos et par-dessus les épaules.</summary>
@@ -180,14 +182,19 @@ public partial class Humanoid
 
     private void PoseSkin()
     {
-        if (_bones == null) return;
+        if (_bones == null)
+        {
+            // Squelettes et gardiens ont le buste d'un seul bloc : la poitrine entraîne le bassin.
+            _torso.Quaternion = (_torso.Quaternion * _chest.Quaternion).Normalized();
+            _chest.Quaternion = Quaternion.Identity;
+            return;
+        }
         for (int i = 0; i < Bones.Length; i++)
         {
-            int bone = _bones.FindBone(Bones[i]);
             Transform3D t = _joints[i].Transform;
-            _bones.SetBonePosePosition(bone, t.Origin);
-            _bones.SetBonePoseRotation(bone, t.Basis.GetRotationQuaternion());
-            _bones.SetBonePoseScale(bone, t.Basis.Scale);
+            _bones.SetBonePosePosition(_boneIds[i], t.Origin);
+            _bones.SetBonePoseRotation(_boneIds[i], t.Basis.GetRotationQuaternion());
+            if (_joints[i] == _chest) _bones.SetBonePoseScale(_boneIds[i], t.Basis.Scale);
         }
     }
 }
