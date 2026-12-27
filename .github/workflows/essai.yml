@@ -1,0 +1,39 @@
+name: Essai Windows
+on:
+  push:
+    branches: [claude/project-thread-q6x9s7]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: essai
+          path: essai
+          run-id: 52139189429
+          github-token: ${{ github.token }}
+      - shell: bash
+        run: |
+          mkdir -p jeu srv/0.25.0; cp essai/publication/* srv/0.25.0; echo 0.25.0 > srv/latest
+          7z x -y -ojeu essai/Aetherborn-windows.zip >/dev/null
+          cp -r jeu/Aetherborn ref
+          python - <<'P'
+          p='jeu/Aetherborn/Aetherborn.pck'; b=open(p,'rb').read(); print(b.count(b'0.25.0')); open(p,'wb').write(b.replace(b'0.25.0',b'0.24.9'))
+          P
+          rm jeu/Aetherborn/data_*/System.Xml.dll; echo vieux > $(echo jeu/Aetherborn/data_*)/perime.dll
+          python tools/essai_serveur.py srv &
+          sleep 2
+          A="--headless -- --depot=http://127.0.0.1:8765/releases"
+          (cd jeu/Aetherborn && timeout 90 ./Aetherborn.exe $A) || true
+          echo "== prepare"; ls -la jeu/Aetherborn jeu/Aetherborn/maj; cat srv/log
+          (cd jeu/Aetherborn && timeout 60 ./Aetherborn.exe $A) || true
+          sleep 45
+          tasklist | grep -i aether || true
+          echo "== installe"; ls -la jeu/Aetherborn; ls -la jeu/Aetherborn/maj || true
+          diff -r -x maj jeu/Aetherborn ref && echo IDENTIQUE
+          cat "$APPDATA/Godot/app_userdata/Aetherborn/logs/"*.log | tail -60 || true
