@@ -153,7 +153,7 @@ public partial class Villager : Node3D
         if (greeting && _swing < 0) return;
         float before = _swing;
         _swing = _swing < 0 ? ((_rest -= dt) < 0 ? 0 : -1) : _swing + dt * 1.35f;
-        if (before < 0.6f && _swing >= 0.6f && dist < 22) Sfx.Play("enclume", 0.35f * (1 - dist / 22));
+        if (before < 0.6f && _swing >= 0.6f) Sfx.At("enclume", GlobalPosition, 0.45f, 1, 28);
         if (_swing < 1) return;
         _swing = -1;
         // Trois ou quatre coups, puis une pause.
