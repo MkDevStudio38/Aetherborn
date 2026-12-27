@@ -147,6 +147,7 @@ public partial class Humanoid : Node3D
             To(_shinR, V(-1.15f + p * 0.45f, 0, 0)); To(_shinL, V(-1.15f - p * 0.45f, 0, 0));
             To(_torso, V(-0.05f, p * 0.08f, p * 0.05f)); To(_head, V(0.3f, 0, 0));
         }
+        if (Rides) PoseRide();
         if (Windup > 0)
         {
             _armR.Rotation = V(Mathf.Lerp(0, 2.7f, Windup), 0, 0.2f);
@@ -160,7 +161,6 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
-        if (Rides) PoseRide();
         if (Seated)
         {
             _torso.Position = V(0, 0.60f, 0);
@@ -186,6 +186,8 @@ public partial class Humanoid : Node3D
         if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
+        // En selle, elle s'étale sur la croupe au lieu de la traverser.
+        if (Rides && _cape != null) _cape.Rotation = _cape.Rotation with { X = MathF.Min(_cape.Rotation.X, -0.62f) };
         PoseSkin();
     }
 

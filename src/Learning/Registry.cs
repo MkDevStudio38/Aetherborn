@@ -31,7 +31,7 @@ public sealed class Registry
     public Registry(WorldGen gen, QuestBook quests)
     {
         _gen = gen;
-        List<Vector2> taken = [.. quests.Side.Concat(quests.Tale).SelectMany(q => q.Goals).Where(g => g.Placed).Select(g => new Vector2(g.X, g.Z))];
+        List<Vector2> taken = [.. quests.Side.Concat(quests.Tale).Concat(quests.Horse is { } horse ? [horse] : []).SelectMany(q => q.Goals).Where(g => g.Placed).Select(g => new Vector2(g.X, g.Z))];
         VillageSite[] v = gen.Villages;
         foreach (Mentor m in Lessons.Mentors)
         {

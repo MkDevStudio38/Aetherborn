@@ -14,16 +14,16 @@ Copies utilisées : dépôts GitHub `zuujis-cc0/opengameart-sound-effect` à `-1
 | [Freesound](https://freesound.org/s/233181/) | JarredGibb | pig-1.mp3 | cochon |
 | [Freesound](https://freesound.org/s/378334/) | Kingcornz | wolf_howl-1.mp3 | loup_hurle |
 | [Freesound](https://freesound.org/s/380156/) | taure | wolf_howl-2.mp3 | loup_hurle |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_000.mp3 | pas_pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_001.mp3 | pas_pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_002.mp3 | pas_pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_003.mp3 | pas_pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_004.mp3 | pas_pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_000.mp3 | pas_herbe |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_001.mp3 | pas_herbe |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_002.mp3 | pas_herbe |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_003.mp3 | pas_herbe |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_004.mp3 | pas_herbe |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_000.mp3 | pas_pierre, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_001.mp3 | pas_pierre, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_002.mp3 | pas_pierre, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_003.mp3 | pas_pierre, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_concrete_004.mp3 | pas_pierre, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_000.mp3 | pas_herbe, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_001.mp3 | pas_herbe, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_002.mp3 | pas_herbe, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_003.mp3 | pas_herbe, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_grass_004.mp3 | pas_herbe, sabot |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_snow_000.mp3 | terre, pas_neige |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_snow_001.mp3 | terre, pas_neige |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | footstep_snow_002.mp3 | pas_neige |
@@ -40,15 +40,19 @@ Copies utilisées : dépôts GitHub `zuujis-cc0/opengameart-sound-effect` à `-1
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactMining_002.mp3 | pierre |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactMining_003.mp3 | pierre |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactMining_004.mp3 | pierre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_000.mp3 | bouclier |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_002.mp3 | bouclier |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_003.mp3 | bouclier |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_000.mp3 | bouclier, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_001.mp3 | sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_002.mp3 | bouclier, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_003.mp3 | bouclier, sabot_pierre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPlank_medium_004.mp3 | sabot_pierre |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPunch_heavy_000.mp3 | blesse |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPunch_heavy_002.mp3 | blesse |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactPunch_heavy_003.mp3 | blesse |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_000.mp3 | terre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_001.mp3 | terre |
-| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_003.mp3 | terre |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_000.mp3 | terre, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_001.mp3 | terre, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_002.mp3 | sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_003.mp3 | terre, sabot |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactSoft_medium_004.mp3 | sabot |
 | [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | impactWood_heavy_001.mp3 | garde_brisee |
 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney | cloth2.mp3 | ramasser |
 | [RPG Audio](https://kenney.nl/assets/rpg-audio) | Kenney | clothBelt.mp3 | equiper |
@@ -118,6 +122,7 @@ Copies utilisées : dépôts GitHub `zuujis-cc0/opengameart-sound-effect` à `-1
 | [Baby Animals - Sounds Pack](https://opengameart.org/content/baby-animals-sounds-pack) | Technopeasant | Baa.ogg | mouton |
 | [Baby Animals - Sounds Pack](https://opengameart.org/content/baby-animals-sounds-pack) | Technopeasant | Moo.ogg | vache |
 | [Baby Animals - Sounds Pack](https://opengameart.org/content/baby-animals-sounds-pack) | Technopeasant | Squeal.ogg | sanglier_mort |
+| [Baby Animals - Sounds Pack](https://opengameart.org/content/baby-animals-sounds-pack) | Technopeasant | Whinny.ogg | cheval |
 | [Bear Growls](https://opengameart.org/content/bear-growls) | AntumDeluge | bear_01.flac | bete_touche |
 | [Bear Growls](https://opengameart.org/content/bear-growls) | AntumDeluge | bear_02.flac | bete_attaque |
 | [Big scary troll sounds](https://opengameart.org/content/big-scary-troll-sounds) | Darsycho | scrapped-troll-sounds.ogg | gardien_attaque, gardien_mort, bete_mort |
@@ -207,6 +212,7 @@ Copies utilisées : dépôts GitHub `zuujis-cc0/opengameart-sound-effect` à `-1
 | [Silent beast growls(4)](https://opengameart.org/content/silent-beast-growls4) | pauliuw | silent_beast_growl.mp3 | bete_alerte |
 | [Silent beast growls(4)](https://opengameart.org/content/silent-beast-growls4) | pauliuw | silent_beast_growl_1.mp3 | bete_attaque |
 | [Silent beast growls(4)](https://opengameart.org/content/silent-beast-growls4) | pauliuw | silent_beast_growl_2.mp3 | bete_alerte |
+| [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) | OwlishMedia | attention-whistle.wav | siffler |
 | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | EZduzziteh | squish_01_0.mp3 | crachat |
 | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | EZduzziteh | squish_02.mp3 | araignee_touche |
 | [Squish Sounds Effects](https://opengameart.org/content/squish-sounds-effects) | EZduzziteh | squish_05.mp3 | araignee_touche |

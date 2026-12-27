@@ -94,7 +94,7 @@ public partial class PrologueKeeper : Node3D
     private void Hold(bool on)
     {
         ProcessModeEnum mode = on ? ProcessModeEnum.Disabled : ProcessModeEnum.Pausable;
-        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures, _game.Mentors }) if (n != null) n.ProcessMode = mode;
+        foreach (Node? n in new Node?[] { _game.Castle, _game.Spawner, _game.Quests, _game.Farm, _game.Treasures, _game.Mentors, _game.Stable }) if (n != null) n.ProcessMode = mode;
         _game.Keeper!.Visible = !on;
         P.Shelter = on ? Spot(Step).At : null;
     }

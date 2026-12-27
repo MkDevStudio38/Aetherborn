@@ -89,6 +89,9 @@ public partial class Playtest
 
         await Do(Q.Journal.Find(first.Id)!);
         await Conclude(first);
+        await Take(Q.Book.Horse!);
+        await Do(Q.Journal.Find(QuestBook.HorseId)!);
+        await Conclude(Q.Book.Horse!);
         // Toutes les autres, chacune auprès de celui qui la propose.
         int only = int.Parse(Arg("numero") ?? "-1"), k = 0;
         foreach (Quest q in Q.Book.Side.ToArray())
@@ -237,6 +240,7 @@ public partial class Playtest
                     // Le camp peut avoir eu raison du robot, qui ne se défend pas pendant les photos.
                     if (P.Dead) { await Frames(120); await Click("Se relever"); await Arrive(at + new Vector3(0, W.Gen.Height(at.X, at.Z + 17) - at.Y + 0.6f, 17), Vector3.Forward); }
                     if (g.Kind == GoalKind.Chief) break;
+                    if (g.Target == QuestBook.HorseGoal) { await Befriend(shot); Check(Q.Journal.Reached(a, i), g.Text); break; }
                     Vector3 thing = g.Kind == GoalKind.Free ? place.Captive!.GlobalPosition : place.Thing(i)!.GlobalPosition;
                     if (g.Depth == null) thing.Y = W.Gen.Height(thing.X, thing.Z);
                     await Reach(thing);

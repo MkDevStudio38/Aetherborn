@@ -49,6 +49,8 @@ public sealed class SaveData
     public Farm.FarmState Farm { get; set; } = new();
     /// <summary>Préambule au château du roi. Rien : la partie commence directement sur l'île, comme avant la 0.16.</summary>
     public Prologue.PrologueState? Prologue { get; set; }
+    /// <summary>Tonnerre : retrouvé ou non, et où il attend.</summary>
+    public Riding.MountState Mount { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
     /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
     public List<string> Memories { get; set; } = [];

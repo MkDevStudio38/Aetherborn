@@ -65,7 +65,7 @@ public partial class Player
     private void AskDodge()
     {
         if (!Lore.Has(Lessons.Dodge)) { _events.OnMessage("Tu ne sais pas encore esquiver : cherche qui pourrait te l'apprendre."); return; }
-        if (Dodging || _dodgeRest > 0 || Building || _climbing || _swimming || !IsOnFloor() || _casting >= 0 || Smashing) return;
+        if (Riding || Dodging || _dodgeRest > 0 || Building || _climbing || _swimming || !IsOnFloor() || _casting >= 0 || Smashing) return;
         if (Stamina < DodgeCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
         Vector2 input = Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back);
         // Sans direction, un bond en arrière : c'est de là que vient le salut le plus souvent.

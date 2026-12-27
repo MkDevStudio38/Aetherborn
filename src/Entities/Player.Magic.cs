@@ -149,7 +149,7 @@ public partial class Player
         if (_casting >= CastTime) _casting = -1;
     }
 
-    private Vector3 Palm => GlobalPosition + Vector3.Up * 1.35f - _yaw.GlobalBasis.Z * 0.65f - _yaw.GlobalBasis.X * 0.25f;
+    private Vector3 Palm => GlobalPosition + Vector3.Up * (1.35f + EyeRise) - _yaw.GlobalBasis.Z * 0.65f - _yaw.GlobalBasis.X * 0.25f;
 
     private void Release(SpellDef s)
     {
@@ -289,6 +289,7 @@ public partial class Player
     /// <summary>Déplace le héros d'un coup, tourné dans une direction.</summary>
     public void Teleport(Vector3 at, Vector3 facing)
     {
+        Dismount();
         Position = at;
         Velocity = _knock = Vector3.Zero;
         _pitch = -0.12f;
