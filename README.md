@@ -41,6 +41,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
 - Un début avec un simple bâton, et trente-deux savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- Un héros qui bouge avec naturel : il se penche dans les virages, pose ses pieds sur les pentes, varie ses coups, mange et ramasse pour de vrai.
 - La récolte, la fabrication, la faim, l'énergie, le cycle jour et nuit.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
@@ -154,6 +155,14 @@ Un gardien vaincu montre une fois le souvenir de son élément (`Memories`, affi
 « Le nom effacé » se propose après la carte et tant que la Bête est là. Ses trois morceaux se cachent dans une grotte, sur une hauteur et dans un camp.
 Quand la Bête n'a plus de vie, elle s'agenouille (`Monster.Kneeled`) et le jeu demande un choix. Sans la quête, le joueur peut encore taper le nom entendu au préambule. `CastleState.Named` retient la fin choisie : elle change les paroles, l'écran de fin et la force des nuits.
 `--essai --chateau` joue la première fin, `--chateau --nom` la seconde, et `--essai --galerie-histoire --images=dossier` photographie les souvenirs.
+
+### Fonctionnement de l'animation
+
+Aucune animation n'est enregistrée : `Humanoid` calcule chaque pose, pour le héros, les habitants, les gobelins, les squelettes et les gardiens. Le corps a quinze articulations, posées par `tools/corps.py`. Après avoir refait les corps, lancer `godot --headless --import`.
+`Humanoid.Gait.cs` contient la marche, la course, le saut et la nage : le pied posé avance exactement à la vitesse du corps, et la jambe se plie pour l'atteindre. `Humanoid.Blows.cs` contient les coups, qui touchent à `Impact` de leur durée. `Humanoid.Gestures.cs` contient les gestes du quotidien, l'escalade et la cape.
+Les poses s'appliquent dans l'ordre de `Humanoid.Animate`, chacune par-dessus les précédentes. `Blend(poids, pose)` fond une pose dans ce qui précède : ajouter une posture = une méthode `Pose…` appelée à sa place dans cet ordre.
+`Player.Body.cs` dit au corps ce que fait le héros. Les bruits de pas partent au moment où le pied se pose.
+`--essai --allure` contrôle le glissement des pieds, leur contact avec le sol et l'absence de saut entre deux images. `--essai --galerie-heros --images=dossier` décompose chaque mouvement, et `--film` les enchaîne.
 
 ### Fonctionnement du bouclier
 
