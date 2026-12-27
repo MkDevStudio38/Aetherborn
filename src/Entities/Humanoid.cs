@@ -7,6 +7,8 @@ namespace Aetherborn.Entities;
 public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, Color Hair)
 {
     public Color? Cape { get; init; }
+    /// <summary>Longueur de la cape. Celle du héros s'arrête à mi-cuisse : vu de dos, on doit voir ses bras et ses jambes bouger.</summary>
+    public float CapeLength { get; init; } = 1.08f;
     public bool Goblin { get; init; }
     public Breed Breed { get; init; }
     /// <summary>Villageois : corps à utiliser. Tunique, tablier et cheveux y sont des couches teintées à part.</summary>

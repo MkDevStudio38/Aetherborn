@@ -187,11 +187,12 @@ public partial class Humanoid
     private Vector2 _drape, _drapeSpeed;
     private float _heightBefore, _climbRate;
 
-    private void HangCape(Color color)
+    private void HangCape(Color color, float length)
     {
-        _cape = Joint(_chest, V(0, 0.5f, 0.09f) - _chest.Position, k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, color));
+        _cape = Joint(_chest, V(0, 0.5f, 0.09f) - _chest.Position, k => k.Use(Tex.Cloth).Drape(length < 1 ? 0.195f : 0.235f, length < 1 ? 0.245f : 0.37f, length, color));
         _cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/cape.gdshader") };
         _cloth.SetShaderParameter("sheet", PropMeshes.Matte.GetShaderParameter("sheet"));
+        _cloth.SetShaderParameter("size", length);
         var cloth = _cape.GetChild<MeshInstance3D>(0);
         cloth.MaterialOverride = _cloth;
         cloth.CustomAabb = new Aabb(V(-1.1f, -1.3f, -0.8f), V(2.2f, 2.4f, 2.2f));

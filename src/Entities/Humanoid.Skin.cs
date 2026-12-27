@@ -97,7 +97,7 @@ public partial class Humanoid
             Joint(_torso, V(0, 0.02f, 0.01f), k => k.Use(Tex.Cloth).Taper(V(0, 0, 0), V(0, -0.30f, 0), 0.11f, 0.175f, 18, gown).Taper(V(0, -0.30f, 0), V(0, -0.88f, 0), 0.175f, 0.32f, 18, gown));
         }
         if (_look.Cape is not { } cape) return;
-        HangCape(cape);
+        HangCape(cape, _look.CapeLength);
     }
 
     /// <summary>De longues mèches, de la nuque au milieu du dos et par-dessus les épaules.</summary>
