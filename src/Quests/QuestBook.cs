@@ -153,7 +153,7 @@ public sealed class QuestBook
         "Cette lame est celle de la première reine, forgée au premier matin de l'île. Elle revient au chevalier de mon père. Non, ne regarde pas derrière toi : c'est de toi qu'il s'agit. "
         + "Et le ruban, palefrenier, ce n'était pas pour attacher un cheval. Je t'aime. Voilà. J'ai eu dix ans pour préparer cette phrase, et tu fais exactement la tête que j'imaginais. "
         + (named
-            ? $"Écoute, avant que je l'oublie. Il a entendu ma chanson toutes les nuits, et en partant il m'en a soufflé la fin : « {Cast.LastVerse} »"
+            ? $"Écoute, avant que je l'oublie. Il a entendu ma chanson toutes les nuits, et en partant il m'en a soufflé la fin : “{Cast.LastVerse}”"
             : "Il manque toujours la fin de ma chanson. Tu m'aideras à la chercher ? Nous avons un peu de temps, maintenant.");
 
     /// <summary>« Le nom effacé » : quête facultative de la chroniqueuse, entre la carte et la Bête. Elle ouvre la seconde fin.</summary>
@@ -165,11 +165,11 @@ public sealed class QuestBook
     {
         (int v, int p) = Tellers[1];
         VillageSite near = _gen.Villages[v];
-        Vector3? cave = Treasures.TreasureSites.Den(_gen, near.Position, 90, 520, 911);
-        Vector3? peak = QuestSites.Spot(_gen, near, 120, 380, 912, true) ?? QuestSites.Spot(_gen, near, 90, 700, 913);
+        Vector3? cave = Treasures.TreasureSites.Den(_gen, near.Position, 150, 620, 911);
+        Vector3? peak = QuestSites.Spot(_gen, near, 200, 460, 912, true) ?? QuestSites.Spot(_gen, near, 90, 700, 913);
         Vector3? camp = null;
         for (int i = 0; i < 6 && camp == null; i++)
-            if (QuestSites.Spot(_gen, near, 130, 420 + i * 40, 914 + i) is { } c && c.DistanceTo(peak ?? c + Vector3.One * 999) > 70 && _story[2].Goals.All(g => new Vector2(g.X - c.X, g.Z - c.Z).Length() > 70)) camp = c;
+            if (QuestSites.Spot(_gen, near, 180, 460 + i * 40, 914 + i) is { } c && c.DistanceTo(peak ?? c + Vector3.One * 999) > 70 && _story[2].Goals.All(g => new Vector2(g.X - c.X, g.Z - c.Z).Length() > 70)) camp = c;
         if (cave is not { } deep || peak is not { } high || camp is not { } den) return null;
         string Where(Vector3 to) => $"{Gossip.Way(near.Position, to)}, à {Gossip.Far(near.Position, to)}";
         string[] part = Cast.DemonParts;
@@ -177,9 +177,9 @@ public sealed class QuestBook
         {
             Id = NameId, Kind = QuestKind.Story, Title = "Le nom effacé", Village = v, Person = p, EndVillage = v, EndPerson = p,
             Pitch = "Tu as lu ma page. Alors voilà. J'ai appris la magie chez Morcant, et il n'est pas mort en héros : la Bête, c'est lui qui l'a appelée. J'ai noué les sceaux pour les enfermer tous les deux. Ils s'usaient. J'ai voulu que tu entres avant qu'il ne sorte, et je n'ai pas osé te le dire. "
-                + "« Quatre l'enferment, un seul la garde, une voix la guide. » Tout le monde pense à la princesse. C'est de la Bête qu'il s'agit : quatre sceaux, un magicien, une fille qui chante. Il lui commande parce qu'il est seul à savoir son nom. Il l'a effacé partout, sauf en trois endroits. "
+                + "“Quatre l'enferment, un seul la garde, une voix la guide.” Tout le monde pense à la princesse. C'est de la Bête qu'il s'agit : quatre sceaux, un magicien, une fille qui chante. Il lui commande parce qu'il est seul à savoir son nom. Il l'a effacé partout, sauf en trois endroits. "
                 + $"Son grimoire, au fond d'une grotte, {Where(deep)}. La pierre d'invocation, sur les hauteurs, {Where(high)}. Et une lettre de la reine Orlane, que des gobelins gardent {Where(den)}.",
-            Thanks = $"« {part[0]} », « {part[1]} », « {part[2]} »… {Cast.Demon}. Oui. C'est ce qu'il a crié, cette nuit-là. Je balayais derrière la porte. Ne le répète pas ici, et ne le gaspille pas. Quand la Bête sera à genoux, tu auras le choix : l'abattre, ou lui rendre ce nom. Je ne te dirai pas lequel est le plus prudent. Je sais lequel est juste.",
+            Thanks = $"“{part[0]}”, “{part[1]}”, “{part[2]}”… {Cast.Demon}. Oui. C'est ce qu'il a crié, cette nuit-là. Je balayais derrière la porte. Ne le répète pas ici, et ne le gaspille pas. Quand la Bête sera à genoux, tu auras le choix : l'abattre, ou lui rendre ce nom. Je ne te dirai pas lequel est le plus prudent. Je sais lequel est juste.",
             Goals =
             [
                 new Goal { Kind = GoalKind.Find, Target = "grimoire", Placed = true, X = deep.X, Z = deep.Z, Depth = deep.Y, Text = "Trouve le grimoire de Morcant au fond d'une grotte",
