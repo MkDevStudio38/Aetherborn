@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fabrique les corps réalistes du jeu (assets/corps/*.glb et *.png) à partir des données CC0 de MakeHuman.
 
-Le modèle est mis en forme, habillé, remis bras le long du corps, puis attaché à dix os :
+Le modèle est mis en forme, habillé, remis bras le long du corps, puis attaché à quinze os :
 les articulations de src/Entities/Humanoid.cs, qui garde ainsi toutes ses animations.
 
 Usage : tools/corps.py DOSSIER_ARA3D_DATA/assets DOSSIER_DES_PHOTOS [heros|gobelin|villageois]
@@ -20,8 +20,10 @@ from PIL import Image, ImageFilter
 DATA, PHOTOS = sys.argv[1:3]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "corps")
 TYPES = dict(Uint32Array="<u4", Uint16Array="<u2", Uint8Array="u1", Float32Array="<f4", Int16Array="<i2")
-BONES = ["torso", "head", "armR", "foreR", "armL", "foreL", "legR", "shinR", "legL", "shinL"]
-PARENT = [-1, 0, 0, 2, 0, 4, -1, 6, -1, 8]
+BONES = ["torso", "chest", "head", "armR", "foreR", "handR", "armL", "foreL", "handL", "legR", "shinR", "footR", "legL", "shinL", "footL"]
+PARENT = [-1, 0, 1, 1, 3, 4, 1, 6, 7, -1, 9, 10, -1, 12, 13]
+
+ARM = ("arm", "for", "han")            # os du bras, par leurs trois premières lettres
 
 
 def pack(name):
@@ -54,14 +56,20 @@ def simple_bone(name):
     stem = name[:-2] if side else name
     if stem.startswith(("upperarm", "shoulder")):
         return "arm" + side
-    if stem.startswith(("lowerarm", "wrist", "metacarpal", "finger")):
+    if stem.startswith("lowerarm"):
         return "fore" + side
+    if stem.startswith(("wrist", "metacarpal", "finger")):
+        return "hand" + side
     if stem.startswith("upperleg"):
         return "leg" + side
-    if stem.startswith(("lowerleg", "foot", "toe")):
+    if stem.startswith("lowerleg"):
         return "shin" + side
-    if stem in ("root", "neck01") or stem.startswith(("spine", "pelvis", "clavicle", "breast")):
+    if stem.startswith(("foot", "toe")):
+        return "foot" + side
+    if stem in ("root", "spine05", "spine04") or stem.startswith("pelvis"):
         return "torso"
+    if stem == "neck01" or stem.startswith(("spine", "clavicle", "breast")):
+        return "chest"
     return "head"
 
 
@@ -192,7 +200,7 @@ class Body:
         v, w, faces, uvs, hidden, _ = self.proxy(name)
         self.hidden |= hidden
         legs = self.joint("spine05____head")[1] + 0.55
-        arms = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ("arm", "for")]
+        arms = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ARM]
         is_shirt = lambda f: v[[i for i, _ in f], 1].mean() > legs or w[[i for i, _ in f]][:, arms].sum() > 1
         self.add(v, w, faces, uvs, "trousers", lambda f: not is_shirt(f))
         self.add(v, w, faces, uvs, "shirt", is_shirt)
@@ -230,9 +238,10 @@ def export(body, name, size, cells):
     turn = np.array([-0.1, 0.1, -0.1])          # décimètres vers mètres, face à -Z
     ground = min(body.posed(v, w)[sorted({i for f in fs for i, _ in f}), 1].min() for v, w, fs, _, _ in body.parts if fs)
     place = lambda p: (p - np.array([0, ground, 0])) * turn
-    pivots = {"torso": body.at("spine05"), "head": body.at("neck02")}
+    pivots = {"torso": body.at("spine05"), "chest": body.at("spine03"), "head": body.at("neck02")}
     for s in "LR":
-        pivots.update({"arm" + s: body.at("upperarm01." + s), "fore" + s: body.at("lowerarm01." + s), "leg" + s: body.at("upperleg01." + s), "shin" + s: body.at("lowerleg01." + s)})
+        pivots.update({"arm" + s: body.at("upperarm01." + s), "fore" + s: body.at("lowerarm01." + s), "leg" + s: body.at("upperleg01." + s), "shin" + s: body.at("lowerleg01." + s),
+                       "hand" + s: body.at("wrist." + s), "foot" + s: body.at("foot." + s)})
     pivots = {k: place(p) for k, p in pivots.items()}
     group = np.zeros((len(NAMES), len(BONES)), np.float32)
     for i, n in enumerate(NAMES):
@@ -417,7 +426,7 @@ def armour(b, waist):
     clothes = b.parts
     v, w, faces, _, _ = [p for p in clothes if p[4] == "tunic"][0]
     b.parts = b.layers["plastron"] = []
-    torso = [n for n in NAMES if simple_bone(n) == "torso"]
+    torso = [n for n in NAMES if simple_bone(n) in ("torso", "chest")]
     neck = b.at("neck01")[1]
     shell(b, torso, waist + 0.75, neck + 0.5, "plates", 0.38, (v, w, faces), 1.0)
     for s in "LR":
@@ -548,7 +557,7 @@ def villager(name, shape, light, hems, hairs, skin, brows):
     # Sous la tunique, la chemise ne se voit qu'aux manches et au col.
     v, w, faces, uvs, _ = b.parts.pop()
     q = b.posed(v, w)
-    arms = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ("arm", "for")]
+    arms = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ARM]
     b.add(v, w, faces, uvs, "shirt", lambda f: w[[i for i, _ in f]][:, arms].sum() > 1.2 or q[[i for i, _ in f], 1].mean() > b.at("neck01")[1] - 1.4)
     b.wear("shoes_shoes02", "shoes")
     b.wear("eyes_low-poly", "eyes")
@@ -577,7 +586,7 @@ def villager(name, shape, light, hems, hairs, skin, brows):
     b.parts = base
     # Mains d'un corps allégé, tête complète sans l'intérieur de la bouche.
     skull = lambda w: w[:, [i for i, n in enumerate(NAMES) if simple_bone(n) == "head"]].sum(1)
-    fore = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] == "for"]
+    fore = [i for i, n in enumerate(NAMES) if simple_bone(n)[:3] in ARM[1:]]
     v, w, faces, uvs, _, _ = b.proxy(light)
     b.add(v, w, faces, uvs, "skin", lambda f: w[[i for i, _ in f]][:, fore].sum() > 2)
     big, uv = skull(FULL), BASE["uvs"].reshape(-1, 2)

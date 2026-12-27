@@ -48,11 +48,21 @@ public partial class Player
         return GetWorld3D().DirectSpaceState.IntersectShape(query, 1).Count == 0;
     }
 
+    /// <summary>La place d'un cheval et de son cavalier, ici ou à un pas : il broute volontiers contre un tronc ou sous une branche.</summary>
+    private Vector3? Roomy(Vector3 at)
+    {
+        if (Fits(at, true)) return at;
+        foreach (float far in (ReadOnlySpan<float>)[0.6f, 1.2f])
+            for (int i = 0; i < 8; i++)
+                if (GroundUnder(at + new Vector3(far, 0.8f, 0).Rotated(Vector3.Up, i * MathF.PI / 4)) is { } p && MathF.Abs(p.Y - at.Y) < 0.7f && Fits(p, true)) return p;
+        return null;
+    }
+
     /// <summary>Se met en selle sur un cheval qui se trouve là. Faux s'il n'y a pas la place.</summary>
     public bool MountUp(Vector3 at, float heading)
     {
-        if (Riding || Dead || Building || Dodging || _climbing || _swimming || !Fits(at, true)) return false;
-        GlobalPosition = at + Vector3.Up * 0.05f;
+        if (Riding || Dead || Building || Dodging || _climbing || _swimming || Roomy(at) is not { } spot) return false;
+        GlobalPosition = spot + Vector3.Up * 0.05f;
         Velocity = _knock = Vector3.Zero;
         (Heading, _gait, _stood, _raised, _blocked) = (heading, 0, 0, -1, 0);
         AddChild(_steed = new Steed { Rotation = new Vector3(0, heading, 0) });
@@ -156,6 +166,7 @@ public partial class Player
         if (IsOnWall() && IsOnFloor()) _gait = MathF.Min(_gait, MathF.Max(1.2f, gone + 1));
         if (wasAir && IsOnFloor() && !_swimming)
         {
+            _body.Land(_fallSpeed);
             if (_fallSpeed > 5) { Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 10); Sfx.Play(Mount.Ground(_world, Position), 0.9f); }
             if (_fallSpeed > RideFall) TakeDamage((_fallSpeed - RideFall) * 6.5f, Vector3.Zero);
         }
