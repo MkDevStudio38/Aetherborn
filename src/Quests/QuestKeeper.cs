@@ -73,8 +73,14 @@ public partial class QuestKeeper : Node3D
                     Sfx.Play("clic", 0.5f);
                     return true;
                 }
-        if (Ending(village, person).FirstOrDefault() is { } done) { _open(new QuestTalk(who.Title, "", [(done.Quest, done)])); return true; }
-        if (Book.Offer(village, person, Journal) is { } q) { _open(new QuestTalk(who.Title, "", [(q, null)])); return true; }
+        if (Ending(village, person).FirstOrDefault() is { } done)
+        {
+            // Le nom retrouvé après la bataille : trop tard pour la Bête, pas pour la vérité.
+            Quest told = done.Quest.Id == QuestBook.NameId && _castle.Slain ? done.Quest with { Thanks = _castle.Named ? "Tu l'as appelée par son nom avant même de me le rapporter. J'ai tout senti d'ici, la terre a ri. Garde ta récompense, et la lettre : elle sera lue sur la place." : "Le nom entier… et la Bête est déjà morte. Alors personne ne le lui aura rendu. Garde-le bien, au moins toi." } : done.Quest;
+            _open(new QuestTalk(who.Title, "", [(told, done)]));
+            return true;
+        }
+        if (Book.Offer(village, person, Journal, _castle.Slain) is { } q) { _open(new QuestTalk(who.Title, "", [(q, null)])); return true; }
         // Une fois sur deux, il rappelle ce qu'il attend ; sinon, il bavarde comme les autres.
         if (Journal.Active.FirstOrDefault(a => (a.Quest.Village, a.Quest.Person) == (village, person)) is { } mine && who.Said++ % 2 == 0)
         {
@@ -88,7 +94,7 @@ public partial class QuestKeeper : Node3D
     public bool MeetCaptive()
     {
         if (Journal.Active.FirstOrDefault(a => a.Quest.EndPerson == Quest.Captive && Journal.Ready(a)) is not { } done) return false;
-        _open(new QuestTalk("Aélis", "", [(done.Quest, done)]));
+        _open(new QuestTalk("Aélis", "", [(done.Quest with { Thanks = QuestBook.Farewell(_castle.Named) }, done)]));
         return true;
     }
 
@@ -143,6 +149,9 @@ public partial class QuestKeeper : Node3D
         if (Journal.Ready(a)) _events.OnMessage($"« {a.Quest.Title} » : retourne voir {EndName(a.Quest)}");
     }
 
+    /// <summary>Le héros a rassemblé le nom du démon.</summary>
+    public bool KnowsName => Journal.Finished(QuestBook.NameId) || Journal.Find(QuestBook.NameId) is { } a && Journal.Ready(a);
+
     // ----- Repères -----
 
     public string EndName(Quest q)
@@ -175,7 +184,7 @@ public partial class QuestKeeper : Node3D
         {
             if (Journal.Reached(a, i)) continue;
             Goal g = a.Quest.Goals[i];
-            if (g.Placed) ways.Add((new Vector3(g.X, _world.Gen.Height(g.X, g.Z), g.Z), a.Quest.Title));
+            if (g.Placed) ways.Add((new Vector3(g.X, g.Depth ?? _world.Gen.Height(g.X, g.Z), g.Z), a.Quest.Title));
             else if (g.Kind == GoalKind.Talk) { if (Person(g.Village, g.Person) is { } p) ways.Add(p); }
             else if (g.Kind == GoalKind.Seal) ways.AddRange(_world.Gen.Dungeons.Where(d => d.Element.Id() == g.Target && !_cleared(d)).Select(d => (d.Position, d.Name)));
         }
@@ -219,7 +228,7 @@ public partial class QuestKeeper : Node3D
             for (int p = QuestBook.FirstWalker; p < v.People.Count; p++)
             {
                 bool wanted = Ending(v.Site.Index, p).Any() || Journal.Active.Any(a => a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && (x.g.Village, x.g.Person) == (v.Site.Index, p) && !Journal.Reached(a, x.i)));
-                v.People[p].Mark = wanted ? "?" : Book.Offer(v.Site.Index, p, Journal) != null ? "!" : "";
+                v.People[p].Mark = wanted ? "?" : Book.Offer(v.Site.Index, p, Journal, _castle.Slain) != null ? "!" : "";
                 v.People[p].Waiting = wanted;
             }
             if (!_boards.Add(v.GetInstanceId())) continue;

@@ -54,8 +54,9 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une forge, une marmite et un alambic dans chaque village, pour vingt recettes avancées : acier, plats et potions qui renforcent quelques minutes.
 - Des villageois à qui parler : ils indiquent les donjons et les autres villages, et rentrent chez eux la nuit.
 - Des coffres à butin : isolés dans la nature, au fond des grottes, derrière les maisons des villages, et dans des camps gardés par des gobelins.
-- Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village.
-- Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. La partie continue après la fin.
+- Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village. Chaque gardien vaincu laisse voir un souvenir.
+- Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
+- Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
@@ -89,6 +90,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
 | `src/Homes` | Maison du joueur : pièces, règles, construction, meubles et clôtures |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
+| `src/Story` | Personnages de l'histoire, chanson, nom du démon et souvenirs des gardiens |
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
@@ -132,6 +134,14 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
+
+### Fonctionnement de l'histoire
+
+`src/Story/Cast.cs` garde ce qui ne change pas d'une île à l'autre : allure des personnages, chanson, nom du démon. Les textes des quatre étapes et de la quête du nom sont dans `QuestBook`, ceux du château dans `CastleKeeper`, les rumeurs dans `Gossip`.
+Un gardien vaincu montre une fois le souvenir de son élément (`Memories`, affiché par `MemoryView` dans un monde à part), puis Morcant s'en mêle.
+« Le nom effacé » se propose après la carte et tant que la Bête est là. Ses trois morceaux se cachent dans une grotte, sur une hauteur et dans un camp.
+Quand la Bête n'a plus de vie, elle s'agenouille (`Monster.Kneeled`) et le jeu demande un choix. Sans la quête, le joueur peut encore taper le nom entendu au préambule. `CastleState.Named` retient la fin choisie : elle change les paroles, l'écran de fin et la force des nuits.
+`--essai --chateau` joue la première fin, `--chateau --nom` la seconde, et `--essai --galerie-histoire --images=dossier` photographie les souvenirs.
 
 ### Fonctionnement du bouclier
 

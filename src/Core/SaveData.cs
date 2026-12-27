@@ -48,6 +48,8 @@ public sealed class SaveData
     /// <summary>Champs, mangeoires et troupeau.</summary>
     public Farm.FarmState Farm { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
+    /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
+    public List<string> Memories { get; set; } = [];
 
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>
     public Dictionary<string, int> Jobs { get; set; } = [];

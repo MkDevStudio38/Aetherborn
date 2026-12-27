@@ -20,6 +20,8 @@ public sealed record Look(Color Skin, Color Tunic, Color Trousers, Color Boots, 
     public Color? Gown { get; init; }
     /// <summary>Couleur des longs cheveux ; Hair ne teinte que ceux du crâne, déjà bruns.</summary>
     public Color Locks { get; init; }
+    /// <summary>Couleur de la barbe, s'il en porte une.</summary>
+    public Color? Beard { get; init; }
     /// <summary>Couleur des yeux et des cristaux (monstres de donjon).</summary>
     public Color Glow { get; init; }
 }
@@ -45,6 +47,11 @@ public partial class Humanoid : Node3D
     private float _climbBlend;
     /// <summary>Inclinaison de la tête, pour saluer ou se pencher sur un ouvrage.</summary>
     public float Nod;
+
+    /// <summary>Assis, les mains sur les genoux. L'origine reste au sol, sous le siège.</summary>
+    public bool Seated;
+    /// <summary>Bras droit tendu devant lui, de 0 à 1 : pour ordonner, ou pour protéger.</summary>
+    public float Reach;
 
     public Humanoid(Look look) => _look = look;
     public Humanoid() : this(new Look(Colors.White, Colors.White, Colors.White, Colors.White, Colors.White)) { }
@@ -150,6 +157,19 @@ public partial class Humanoid : Node3D
             _armR.Rotation = V(a, 0, -0.12f);
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
+        }
+        if (Seated)
+        {
+            _torso.Position = V(0, 0.60f, 0);
+            _legR.Rotation = V(1.45f, -0.12f, 0); _legL.Rotation = V(1.45f, 0.12f, 0);
+            _shinR.Rotation = _shinL.Rotation = V(-1.4f, 0, 0);
+            _armR.Rotation = V(0.55f, 0, 0.12f); _armL.Rotation = V(0.55f, 0, -0.12f);
+            _foreR.Rotation = _foreL.Rotation = V(0.85f, 0, 0);
+        }
+        if (Reach > 0)
+        {
+            _armR.Rotation = _armR.Rotation.Lerp(V(1.45f, 0, 0.05f), Reach);
+            _foreR.Rotation = _foreR.Rotation.Lerp(V(0.08f, 0, 0), Reach);
         }
         if (_shield != null) PoseGuard();
         if (Casting > 0) PoseCasting();

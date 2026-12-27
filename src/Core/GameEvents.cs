@@ -19,6 +19,8 @@ public sealed class GameEvents
     /// <summary>Entrée dans un donjon, sort appris ou lancé, point dépensé : « donjon », « autel », « sort », « competence », « village », « commerce », « quete » (acceptée), « quete_finie », « metier », « coffre », « chateau » (brume levée), « princesse », « construction » (une pièce posée), « nuit » (dormir dans son lit), « semis », « moisson », « apprivoise », « elevage », « naissance », « chasse ».</summary>
     public event Action<string>? Feat;
     public event Action<Biome>? BiomeEntered;
+    /// <summary>Le gardien d'un donjon de cet élément vient de tomber.</summary>
+    public event Action<Magic.Element>? SealBroken;
     /// <summary>Un métier gagne un niveau : son identifiant (« bucheron », « forgeron »…) et le niveau atteint.</summary>
     public event Action<string, int>? JobRaised;
 
@@ -29,6 +31,7 @@ public sealed class GameEvents
     public void OnFeat(string kind) => Feat?.Invoke(kind);
     public void OnMessage(string text) => Message?.Invoke(text);
     public void OnJobRaised(string job, int level) => JobRaised?.Invoke(job, level);
+    public void OnSealBroken(Magic.Element e) => SealBroken?.Invoke(e);
     public void OnBiomeEntered(Biome b) => BiomeEntered?.Invoke(b);
 }
 

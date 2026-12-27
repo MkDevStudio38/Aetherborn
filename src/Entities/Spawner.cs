@@ -16,13 +16,16 @@ public partial class Spawner : Node3D
     private GameEvents _events = null!;
     private HashSet<string> _met = [];
     private double _timer = 20;
+    /// <summary>Force des nuits : 1 d'ordinaire, davantage une fois les sceaux brisés, moins quand les éléments sont rentrés chez eux.</summary>
+    public Func<float> Threat { get; set; } = () => 1;
 
     public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save) => (_world, _player, _sky, _events, _met) = (world, player, sky, events, save.Met);
 
     public override void _PhysicsProcess(double delta)
     {
         if ((_timer -= delta) > 0 || _player.Dead) return;
-        _timer = _sky.IsNight ? 5 : 9;
+        float threat = _sky.IsNight ? Threat() : 1;
+        _timer = (_sky.IsNight ? 5 : 9) / threat;
         int alive = 0;
         foreach (Node n in GetChildren())
         {
@@ -34,7 +37,7 @@ public partial class Spawner : Node3D
         }
         if (World.World.Indoors(_player.GlobalPosition)) return;
         bool under = _world.DepthBelowSurface(_player.GlobalPosition) > 6;
-        int max = under ? 4 : _sky.IsNight ? 7 : 4;
+        int max = under ? 4 : _sky.IsNight ? (int)MathF.Round(7 * threat) : 4;
         if (alive >= max) return;
         for (int attempt = 0; attempt < 8; attempt++)
             if (FindSpot(under) is { } spot) { Populate(spot, under, max - alive); return; }

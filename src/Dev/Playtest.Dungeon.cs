@@ -249,6 +249,13 @@ public partial class Playtest
         Check(!P.Dead && (!IsInstanceValid(boss) || boss.Dead), $"le gardien tombe (vie du héros {P.Health:0})");
         Check(wounded, "il ne s'est pas laissé faire");
         await Frames(20);
+        for (int i = 0; i < 600 && Buttons("Suivant").Count == 0; i++) await Frames(1);
+        Check(GetTree().Paused && Buttons("Suivant").Count == 1, "le gardien laisse voir un souvenir");
+        await Frames(110);
+        await Shot("d9b_souvenir");
+        for (int i = 0; i < 3; i++) await Click("Suivant");
+        await Frames(15);
+        Check(!GetTree().Paused && P.Controllable && Shown().Contains(Story.Memories.Speaker), "puis une voix courtoise le félicite");
         Check(P.Skills.Points == 3, $"le gardien donne deux points ({P.Skills.Points})");
         await Frames(120);
         Vector3 prize = D.ToGlobal(D.Plan.Reward), toLair = (D.ToGlobal(D.Plan.On(D.Plan.Lair.Center)) - prize) with { Y = 0 };

@@ -207,9 +207,9 @@ public partial class Overlay : Control
     }
 
     /// <summary>Fin de l'histoire : ce qu'elle devient, ce que l'on a accompli, puis l'île reste ouverte.</summary>
-    public static Control EndingScreen(string tale, IReadOnlyList<(string What, string Value)> deeds, Action stay, Action leave)
+    public static Control EndingScreen(string name, string tale, IReadOnlyList<(string What, string Value)> deeds, Action stay, Action leave)
     {
-        Label title = UiKit.Label("La brume est levée", 40, UiKit.Gold, true), text = QuestView.Text(tale, 20, null, 720);
+        Label title = UiKit.Label(name, 40, UiKit.Gold, true), text = QuestView.Text(tale, 20, null, 720);
         title.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center;
         var grid = new GridContainer { Columns = deeds.Count, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         grid.AddThemeConstantOverride("h_separation", 34);
@@ -225,6 +225,34 @@ public partial class Overlay : Control
             l.HorizontalAlignment = HorizontalAlignment.Center;
             grid.AddChild(l);
         }
+    }
+
+    /// <summary>La Bête est à genoux. Le nom se crie d'un clic si le héros l'a retrouvé ; sinon, il peut toujours en tenter un.</summary>
+    public static Control FateScreen(bool known, Action strike, Action restore)
+    {
+        const float Wide = 640;
+        Label title = UiKit.Label("La Bête est à genoux", 38, UiKit.Gold, true), text = QuestView.Text("Elle ne se défend plus. Morcant lui hurle de se relever, et elle te regarde.", 20, null, Wide);
+        Label hint = QuestView.Text(known ? $"Tu connais son nom. Morcant est le seul autre à le savoir, et il vient de le comprendre." : "Elle a un nom, et Morcant l'a effacé. Si tu t'en souviens, crie-le.", 17, UiKit.Muted, Wide);
+        title.HorizontalAlignment = text.HorizontalAlignment = hint.HorizontalAlignment = HorizontalAlignment.Center;
+        var buttons = UiKit.Row(14);
+        buttons.Alignment = BoxContainer.AlignmentMode.Center;
+        buttons.AddChild(UiKit.Button("L'abattre", strike, 200));
+        if (known) buttons.AddChild(UiKit.Button($"Lui rendre son nom : {Story.Cast.Demon}", restore, 340));
+        else
+        {
+            var shout = new LineEdit { PlaceholderText = "Un nom…", MaxLength = 24, CustomMinimumSize = new Vector2(200, 0) };
+            void Try()
+            {
+                if (shout.Text.Trim() == "") return;
+                if (Story.Cast.IsDemon(shout.Text)) { restore(); return; }
+                hint.Text = $"« {shout.Text.Trim()} ! » La Bête ne bronche pas. Ce n'est pas son nom.";
+                shout.Clear();
+                Sfx.Play("grondement", 0.5f);
+            }
+            shout.TextSubmitted += _ => Try();
+            buttons.With(shout, UiKit.Button("Crier ce nom", Try, 160));
+        }
+        return UiKit.Column(24).With(title, text, buttons, hint);
     }
 
     public static Control DeathScreen(string? shelter, Action respawn, Action leave)

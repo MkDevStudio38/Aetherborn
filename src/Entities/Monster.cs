@@ -50,7 +50,7 @@ public sealed record MonsterDef(string Id, string Name, float Health, float Spee
 /// <summary>Tout ennemi : rôde, poursuit, arme son coup (on peut l'esquiver), puis frappe.</summary>
 public partial class Monster : CharacterBody3D
 {
-    private enum State { Wander, Chase, Windup, Rush, Recover, Dead }
+    private enum State { Wander, Chase, Windup, Rush, Recover, Down, Dead }
     private enum Attack { Swing, Slam, Volley, Charge, Leap }
 
     private static readonly Dictionary<MonsterKind, MonsterDef> Table = new()
@@ -109,7 +109,7 @@ public partial class Monster : CharacterBody3D
     /// <summary>Appelé quand il repère le héros.</summary>
     public event Action<Monster>? Roused;
     public bool Dead => _state == State.Dead;
-    public bool Angry => _state is not (State.Wander or State.Dead);
+    public bool Angry => _state is not (State.Wander or State.Dead or State.Down);
     public Element Element => _element;
     public Vector3 Heart => GlobalPosition + Vector3.Up * (Def.Floats ? 0 : Def.Height * 0.55f);
     /// <summary>Dehors, il ne s'éloigne pas de son camp au-delà de cette distance en rôdant. 0 : il va où il veut.</summary>
@@ -120,6 +120,11 @@ public partial class Monster : CharacterBody3D
     public bool Dazed => _daze > 0;
     /// <summary>Déséquilibré par une parade parfaite.</summary>
     public bool Reeling => _open > 0;
+    /// <summary>À bout de forces, il s'effondre au lieu de mourir : le héros décide de la suite.</summary>
+    public event Action<Monster>? Kneeled;
+    /// <summary>À genoux : il n'attaque plus et ne craint plus rien.</summary>
+    public bool Down => _state == State.Down;
+    private Vector3? _march;
     /// <summary>Appelé une fois, à sa mort.</summary>
     public event Action<Monster>? Slain;
 
@@ -230,6 +235,10 @@ public partial class Monster : CharacterBody3D
 
         switch (_state)
         {
+            case State.Down:
+                (_stun, _open) = (0, 0);
+                if (_march is { } goal && (goal - GlobalPosition) with { Y = 0 } is var way) { to = way; if (way.Length() > 1.2f) wish = way.Normalized() * 3; }
+                break;
             case State.Wander:
                 if (_timer <= 0 && !Def.Boss && !Def.Sleeps)
                 {
@@ -399,7 +408,7 @@ public partial class Monster : CharacterBody3D
         if (_swing >= 0 && (_swing += dt * (Def.Boss ? 1.5f : 2.2f)) > 1) _swing = -1;
         if (_beast != null)
         {
-            (_beast.Swing, _beast.Windup, _beast.Asleep, _beast.Dazed, _beast.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, _state == State.Wander, _daze > 0 || _open > 0, _state == State.Rush);
+            (_beast.Swing, _beast.Windup, _beast.Asleep, _beast.Dazed, _beast.Rushing) = (_swing < 0 ? -1 : (_swing - 0.35f) / 0.65f, ready, _state == State.Wander || Down && _march == null, _daze > 0 || _open > 0, _state == State.Rush);
             _beast.Move = _attack switch { Attack.Slam => BeastMove.Slam, Attack.Volley => BeastMove.Breath, Attack.Charge => BeastMove.Charge, _ => BeastMove.Claw };
             _beast.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length() / _beast.Scale.X);
             return;
@@ -493,7 +502,7 @@ public partial class Monster : CharacterBody3D
 
     public void Burn(float perSecond, float time)
     {
-        if (Dead) return;
+        if (Dead || Down) return;
         float k = Element.Fire.Against(_element);
         if (k < 1) return;
         (_burn, _burnTime) = (MathF.Max(_burn, perSecond * k), time);
@@ -549,7 +558,7 @@ public partial class Monster : CharacterBody3D
 
     public void TakeDamage(float amount, Vector3 push, Element element = Element.None)
     {
-        if (Dead) return;
+        if (Dead || Down) return;
         Alert();
         float k = element.Against(_element);
         amount *= k * (_daze > 0 || _open > 0 ? 1.5f : 1);
@@ -581,10 +590,26 @@ public partial class Monster : CharacterBody3D
             SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 3.5f);
             _events.OnMessage("Le gardien entre en rage !");
         }
-        if (Health <= 0) Die();
+        if (Health > 0) return;
+        if (Kneeled == null) { Die(); return; }
+        (_state, Health, _burnTime, _slow, _swing, _daze) = (State.Down, 1, 0, 0, -1, 0);
+        _bar.Visible = false;
+        _aura?.QueueFree();
+        _aura = null;
+        Sfx.Play("rugissement", 0.7f);
+        Kneeled(this);
     }
 
-    private void Die()
+    /// <summary>Le coup de grâce.</summary>
+    public void Finish() { if (Down) Die(); }
+
+    /// <summary>À genoux, il se relève et marche vers un point.</summary>
+    public void March(Vector3 to) { if (Down) _march = to; }
+
+    /// <summary>Il quitte ce monde debout : tout se passe comme s'il était vaincu, sans dépouille.</summary>
+    public void Depart() { if (Down) Die(false); }
+
+    private void Die(bool fallen = true)
     {
         _state = State.Dead;
         Health = 0;
@@ -616,6 +641,12 @@ public partial class Monster : CharacterBody3D
             SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 9, 1.2f);
             _mist?.QueueFree();
             (_beast.Windup, _beast.Swing, _beast.Rushing) = (0, -1, false);
+            if (!fallen)
+            {
+                t.TweenProperty(_beast, "scale", new Vector3(0.02f, 5f, 0.02f), 0.5f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+                t.TweenCallback(Callable.From(QueueFree));
+                return;
+            }
             _beast.Fall(1.1f);
             t.TweenInterval(6);
             t.TweenProperty(_beast, "scale", Vector3.One * 0.01f, 1.2f);

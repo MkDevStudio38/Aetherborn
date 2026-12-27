@@ -5,6 +5,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Castle;
 using Aetherborn.Items;
 using Aetherborn.Magic;
+using Aetherborn.Story;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -31,6 +32,7 @@ public sealed class QuestBook
     {
         _gen = gen;
         _story = gen.Villages.Length > 0 ? Story() : [];
+        Name = _story.Length > 0 ? Erased() : null;
         // Les plus faciles d'abord, dans les villages les plus proches ; l'ordre change d'une île à l'autre.
         List<(int Hard, Func<Teller, Quest?> Tell)> left = [.. Tales.Select((t, i) => (t, Key: t.Hard + Noise.Unit(i, 21, gen.Seed + 401) * 1.3f)).OrderBy(t => t.Key).Select(t => t.t)];
         foreach (VillageSite v in gen.Villages)
@@ -52,8 +54,10 @@ public sealed class QuestBook
     private (int Village, int Person)[] Tellers => _gen.Villages.Length > 1 ? [(0, FirstWalker), (1, FirstWalker)] : [(0, FirstWalker), (0, FirstWalker + 1)];
 
     /// <summary>Ce qu'un habitant a à proposer maintenant, ou rien.</summary>
-    public Quest? Offer(int village, int person, Journal journal)
+    /// <param name="over">La Bête est vaincue : son nom ne servirait plus.</param>
+    public Quest? Offer(int village, int person, Journal journal, bool over = false)
     {
+        if (!over && Name is { } name && (name.Village, name.Person) == (village, person) && journal.Finished("histoire:3") && journal.Open(name)) return name;
         for (int i = 0; i < _story.Length; i++)
         {
             Quest q = _story[i];
@@ -90,51 +94,103 @@ public sealed class QuestBook
         [
             new Quest
             {
-                Id = "histoire:1", Kind = QuestKind.Story, Title = "La princesse captive", Village = 0, Person = FirstWalker, EndVillage = v2, EndPerson = p2,
-                Pitch = "Assieds-toi, l'histoire est vraie. Il y a dix hivers, la princesse Aélis traversait l'île. Une bête est sortie de la brume et l'a emportée dans un château que plus personne n'a revu depuis. "
-                    + $"Ses gens la cherchent toujours. {sage.Name} a gardé les chroniques de ce temps-là : va l'écouter, {road}.",
-                Thanks = $"C'est donc {elder.Name} qui t'envoie. Alors le temps est venu. Le château n'a pas disparu : un voile le cache, noué par quatre sceaux. Prends cette boussole, elle sent les vieilles pierres. Nous en reparlerons tout de suite, si tu veux bien.",
+                Id = "histoire:1", Kind = QuestKind.Story, Title = "Dix ans de retard", Village = 0, Person = FirstWalker, EndVillage = v2, EndPerson = p2,
+                Pitch = "Ma soupe ! Non, ce n'est rien, ce n'est que de la soupe. Tu me rappelles un palefrenier que j'ai connu. Un incapable. Je l'aimais beaucoup. "
+                    + "Il a disparu il y a dix ans, la nuit où une bête a emporté la princesse Aélis. Morcant, le magicien en chef, est mort en la combattant. Depuis, la brume a tout pris : le château, le roi, la cour. "
+                    + $"{sage.Name} tient les chroniques de ce temps-là. Va l'écouter, {road}. Et mange quelque chose, tu as la mine de qui a dormi dix ans.",
+                Thanks = $"C'est donc {elder.Name} qui t'envoie. Tu… Pardon. Pendant un instant, j'ai cru voir quelqu'un. Il sentait le foin, lui aussi. Le château n'a pas disparu : un voile le cache, noué par quatre sceaux. Par qui ? Les chroniques ne le disent pas. "
+                    + "Enfin, pas celles que je montre. Prends cette boussole, elle sent les vieilles pierres. Nous en reparlerons tout de suite, si tu veux bien.",
                 Goals = [new Goal { Kind = GoalKind.Talk, Village = v2, Person = p2, Text = $"Parle à {sage.Name}, {(far == home ? "au village" : "à " + far.Name)}" }],
                 Gold = 15, Items = Pack(("boussole", 1), ("pain", 2)),
             },
             new Quest
             {
                 Id = "histoire:2", Kind = QuestKind.Story, Title = "Les quatre sceaux", Village = v2, Person = p2, EndVillage = v2, EndPerson = p2,
-                Pitch = "Quatre éléments, quatre sceaux. Chacun dort dans la poitrine d'un gardien de donjon. Brise un gardien de chaque élément et le voile n'aura plus rien pour le tenir. "
+                Pitch = "Quatre éléments, quatre sceaux. Chacun dort dans la poitrine d'un gardien de donjon. Brise un gardien de chaque élément, et la brume n'aura plus rien pour la tenir. "
+                    + "Ces gardiens sont vieux, et ils ont de la mémoire : quand l'un d'eux tombe, regarde bien ce qu'il te montre. "
                     + "Ne te hâte pas : choisis tes sorts, porte du fer, et commence par les donjons les plus proches. Ceux que tu as déjà vaincus comptent.",
-                Thanks = "Je l'ai senti d'ici : quatre fois la terre a soupiré. Les sceaux sont brisés. La princesse Aélis t'entend peut-être, à présent. Mais il reste à trouver le chemin, et ce chemin-là, quelqu'un l'a volé.",
+                Thanks = "Je l'ai senti d'ici : trois fois la terre a soupiré, et la quatrième, elle a grondé. Les sceaux sont brisés. Ne dors plus dehors, les nuits seront mauvaises. "
+                    + "Une voix t'a félicité, dis-tu ? Une voix courtoise ? Ah. Non, rien. Il reste à trouver le chemin du château, et ce chemin-là, quelqu'un l'a volé.",
                 Goals = [.. elements.Select(e => new Goal { Kind = GoalKind.Seal, Target = e.Id(), Text = $"Sceau {A(e)} : vaincs un gardien {A(e)}" })],
                 Gold = 100, Points = 1, Items = Pack(("fiole_ether", 3)),
             },
             new Quest
             {
                 Id = "histoire:3", Kind = QuestKind.Story, Title = "La carte volée", Village = v2, Person = p2, EndVillage = 0, EndPerson = FirstWalker,
-                Pitch = $"Une seule carte montre la route du château. Les gobelins l'ont prise dans nos coffres, et leur roi, Gorrak, s'en sert de nappe. Son repaire est {Gossip.Way(home.Position, lair)} {De(home.Name)}, à {Gossip.Far(home.Position, lair)}. "
-                    + $"Reprends la carte et porte-la à {elder.Name}, {(far == home ? "au village" : "à " + home.Name)}.",
-                Thanks = "La carte… Les mains m'en tremblent. Vois, là : les tours, le pont, et cette ombre que nul n'a osé nommer. Le voile s'amincit de jour en jour. Repose-toi, affûte ta lame, puis reviens m'écouter : la route est ouverte, et c'est toi qui la prendras.",
+                Pitch = $"Une seule carte montre la route du château. Les gobelins l'ont prise dans nos coffres l'an dernier, et leur roi, Gorrak, s'en sert de nappe. Son repaire est {Gossip.Way(home.Position, lair)} {De(home.Name)}, à {Gossip.Far(home.Position, lair)}. "
+                    + $"Reprends la carte et porte-la à {elder.Name}, {(far == home ? "au village" : "à " + home.Name)}. S'il traîne des papiers autour, laisse-les donc où ils sont.",
+                Thanks = $"La carte… Les mains m'en tremblent. Vois, là : les tours, le pont, et l'écurie. Trente ans que j'y ai passés, à crier sur des palefreniers. Surtout sur un. Tu n'as pas pris une ride, c'est vexant. Et cette page, c'est l'écriture de {sage.Name} ? "
+                    + "Va lui demander des comptes, puis reviens m'écouter : la route est ouverte, et c'est toi qui la prendras.",
                 Goals =
                 [
-                    den with { Kind = GoalKind.Chief, Target = "Gorrak, roi des gobelins", Text = "Vaincs Gorrak, le roi des gobelins" },
+                    den with { Kind = GoalKind.Chief, Target = "Gorrak, roi des gobelins", Text = "Vaincs Gorrak, le roi des gobelins", Speech = "Tu crois que je l'ai volée pour manger dessus ? Je l'ai volée pour que des idiots comme toi restent chez eux. Et aussi pour manger dessus." },
                     den with { Kind = GoalKind.Find, Target = "carte", Text = "Reprends la carte du château", Speech = "Le parchemin est taché de graisse, mais le tracé tient bon : des tours, un pont, un nom effacé." },
+                    den with { Kind = GoalKind.Find, Target = "page", Text = "Lis la page oubliée près de la carte", Speech = $"« J'ai noué les sceaux pour l'enfermer, lui. Pas elle. » C'est l'écriture de {sage.Name}." },
                 ],
                 Gold = 120, Items = Pack(("plastron_ancien", 1)),
             },
             new Quest
             {
                 Id = "histoire:4", Kind = QuestKind.Story, Title = "Le château de Mornebrume", Village = 0, Person = FirstWalker, EndVillage = 0, EndPerson = Quest.Captive,
-                Pitch = $"Mornebrume. Voilà le nom effacé. Le château se dresse {Gossip.Way(home.Position, castle.Position)}, à {Gossip.Far(home.Position, castle.Position)}. Déploie la carte devant le pont, et la brume s'ouvrira. "
-                    + "Quatre brasiers tiennent la porte du donjon, et leurs gardes ne dorment qu'à moitié. Derrière, il y a la Bête. Elle change d'élément comme d'humeur : emporte tous tes sorts. Et si elle charge, qu'elle trouve un mur plutôt que toi.",
-                Thanks = "Dix hivers à compter les pierres. J'avais fini par croire que personne ne chanterait jamais la fin de cette histoire, et te voilà. Cette lame était à ma mère, forgée au premier matin de l'île. Elle a attendu assez longtemps, elle aussi. Prends-la. Et maintenant, rentrons.",
+                Pitch = $"On l'appelle Mornebrume. De mon temps, c'était Aubeclaire, et il y avait des fleurs aux fenêtres. Il se dresse {Gossip.Way(home.Position, castle.Position)}, à {Gossip.Far(home.Position, castle.Position)}. Déploie la carte devant le pont, et la brume s'ouvrira. "
+                    + "Quatre brasiers tiennent la porte du donjon, et leurs gardes ne dorment qu'à moitié. Derrière, il y a la Bête. Elle change d'élément comme d'humeur : emporte tous tes sorts. Et si elle charge, qu'elle trouve un mur plutôt que toi. "
+                    + $"Rien ne presse : si {sage.Name} a quelque chose à avouer, écoute d'abord.",
+                Thanks = Farewell(false),
                 Goals =
                 [
                     gate with { Target = CastleState.TheVeil, Text = "Lève la brume devant le pont du château" },
                     gate with { Target = CastleState.TheBraziers, Count = 4, Text = "Éteins les brasiers de la cour" },
-                    gate with { Target = CastleState.TheBeast, Text = "Vaincs la Bête sans nom" },
+                    gate with { Target = CastleState.TheBeast, Text = "Affronte la Bête sans nom" },
                     gate with { Target = CastleState.TheCaptive, Text = "Délivre la princesse Aélis" },
                 ],
                 Gold = 300, Points = 3, Items = Pack(("lame_aube", 1)),
             },
         ];
+    }
+
+    /// <summary>Ce que dit Aélis en remettant la lame. Il dépend du sort de la Bête, connu bien après que la quête a été acceptée.</summary>
+    public static string Farewell(bool named) =>
+        "Cette lame est celle de la première reine, forgée au premier matin de l'île. Elle revient au chevalier de mon père. Non, ne regarde pas derrière toi : c'est de toi qu'il s'agit. "
+        + "Et le ruban, palefrenier, ce n'était pas pour attacher un cheval. Je t'aime. Voilà. J'ai eu dix ans pour préparer cette phrase, et tu fais exactement la tête que j'imaginais. "
+        + (named
+            ? $"Écoute, avant que je l'oublie. Il a entendu ma chanson toutes les nuits, et en partant il m'en a soufflé la fin : « {Cast.LastVerse} »"
+            : "Il manque toujours la fin de ma chanson. Tu m'aideras à la chercher ? Nous avons un peu de temps, maintenant.");
+
+    /// <summary>« Le nom effacé » : quête facultative de la chroniqueuse, entre la carte et la Bête. Elle ouvre la seconde fin.</summary>
+    public const string NameId = "histoire:nom";
+    /// <summary>La quête elle-même, ou rien si l'île n'offre pas les trois cachettes.</summary>
+    public Quest? Name { get; }
+
+    private Quest? Erased()
+    {
+        (int v, int p) = Tellers[1];
+        VillageSite near = _gen.Villages[v];
+        Vector3? cave = Treasures.TreasureSites.Den(_gen, near.Position, 90, 520, 911);
+        Vector3? peak = QuestSites.Spot(_gen, near, 120, 380, 912, true) ?? QuestSites.Spot(_gen, near, 90, 700, 913);
+        Vector3? camp = null;
+        for (int i = 0; i < 6 && camp == null; i++)
+            if (QuestSites.Spot(_gen, near, 130, 420 + i * 40, 914 + i) is { } c && c.DistanceTo(peak ?? c + Vector3.One * 999) > 70 && _story[2].Goals.All(g => new Vector2(g.X - c.X, g.Z - c.Z).Length() > 70)) camp = c;
+        if (cave is not { } deep || peak is not { } high || camp is not { } den) return null;
+        string Where(Vector3 to) => $"{Gossip.Way(near.Position, to)}, à {Gossip.Far(near.Position, to)}";
+        string[] part = Cast.DemonParts;
+        return new Quest
+        {
+            Id = NameId, Kind = QuestKind.Story, Title = "Le nom effacé", Village = v, Person = p, EndVillage = v, EndPerson = p,
+            Pitch = "Tu as lu ma page. Alors voilà. J'ai appris la magie chez Morcant, et il n'est pas mort en héros : la Bête, c'est lui qui l'a appelée. J'ai noué les sceaux pour les enfermer tous les deux. Ils s'usaient. J'ai voulu que tu entres avant qu'il ne sorte, et je n'ai pas osé te le dire. "
+                + "« Quatre l'enferment, un seul la garde, une voix la guide. » Tout le monde pense à la princesse. C'est de la Bête qu'il s'agit : quatre sceaux, un magicien, une fille qui chante. Il lui commande parce qu'il est seul à savoir son nom. Il l'a effacé partout, sauf en trois endroits. "
+                + $"Son grimoire, au fond d'une grotte, {Where(deep)}. La pierre d'invocation, sur les hauteurs, {Where(high)}. Et une lettre de la reine Orlane, que des gobelins gardent {Where(den)}.",
+            Thanks = $"« {part[0]} », « {part[1]} », « {part[2]} »… {Cast.Demon}. Oui. C'est ce qu'il a crié, cette nuit-là. Je balayais derrière la porte. Ne le répète pas ici, et ne le gaspille pas. Quand la Bête sera à genoux, tu auras le choix : l'abattre, ou lui rendre ce nom. Je ne te dirai pas lequel est le plus prudent. Je sais lequel est juste.",
+            Goals =
+            [
+                new Goal { Kind = GoalKind.Find, Target = "grimoire", Placed = true, X = deep.X, Z = deep.Z, Depth = deep.Y, Text = "Trouve le grimoire de Morcant au fond d'une grotte",
+                    Speech = $"Une page a été grattée jusqu'au cuir. L'encre a traversé : « {part[0]}… » La suite est brûlée." },
+                new Goal { Kind = GoalKind.Find, Target = "invocation", Placed = true, X = high.X, Z = high.Z, Text = "Déchiffre la pierre d'invocation sur les hauteurs",
+                    Speech = $"Quatre cercles, et au milieu une syllabe que le ciseau a oubliée : « …{part[1]}… »" },
+                new Goal { Kind = GoalKind.Find, Target = "lettre", Placed = true, X = den.X, Z = den.Z, Guards = 3, Level = 4, Text = "Reprends la lettre de la reine Orlane aux gobelins",
+                    Speech = $"« Aldéric, c'est Morcant qui a réveillé les éléments, en voulant leur pouvoir. Il invoquera pire pour le cacher. J'ai vu la fin du nom dans son livre : …{part[2]}. S'il m'arrive malheur, ce ne sera pas une fièvre. Orlane. »" },
+            ],
+            Gold = 150, Points = 2, Items = Pack(("cristal", 4), ("fiole_ether", 3)),
+        };
     }
 
     // ----- Les habitants -----

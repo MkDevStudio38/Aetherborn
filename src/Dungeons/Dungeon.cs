@@ -264,6 +264,7 @@ public partial class Dungeon : Node3D
         Award(2);
         ShowReward();
         _save();
+        _events.OnSealBroken(Site.Element);
     }
 
     private void ShowReward()

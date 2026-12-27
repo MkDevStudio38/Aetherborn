@@ -137,6 +137,9 @@ public partial class VillageKeeper : Node3D
         Slept();
     }
 
+    /// <summary>Où en est l'histoire : les conversations en dépendent.</summary>
+    public Func<Gossip.Tide> Tide { get; set; } = () => Gossip.Tide.Calm;
+
     private void Speak(Villager who, Village where)
     {
         if (who.Trade is { } kind)
@@ -161,7 +164,7 @@ public partial class VillageKeeper : Node3D
             Sfx.Play("clic", 0.5f);
             return;
         }
-        _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++));
+        _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++, Tide()));
         Sfx.Play("clic", 0.5f);
     }
 }
