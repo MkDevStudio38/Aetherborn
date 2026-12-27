@@ -39,6 +39,7 @@ public static partial class UnitTests
         Places();
         Rooms();
         Trading();
+        Schooling();
         Errands();
         Strongholds();
         Trades();
@@ -47,6 +48,7 @@ public static partial class UnitTests
         Heroes();
         Prowlers();
         Homesteads();
+        Feast();
         Tunes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
@@ -161,13 +163,16 @@ public static partial class UnitTests
         Check(bag.CountOf("bois") == 117, "déplacer une pile ne perd rien");
         var full = new Inventory();
         Check(full.Add("hache", 40) == 8, "un sac plein refuse le surplus");
-        // Une partie de la 0.4.1 arrêtée après son premier donjon retombe sur la bonne étape malgré celle ajoutée pour la boussole.
+        // Les objectifs suivent les leçons, et une ancienne partie saute ce qu'elle a déjà fait.
         var events = new GameEvents();
-        var old = new Objectives(events, 11, new Dictionary<string, int> { ["feat:donjon"] = 1, ["item:fer"] = 5, ["craft:epee_fer"] = 1, ["craft:boussole"] = 1 });
-        Check(old.Index == 15 && old.Text.Contains("autel"), "objectifs : une ancienne partie reprend à la bonne étape");
-        var fresh = new Objectives(events, 13, []);
-        events.OnItemGained("boussole", 1);
-        Check(fresh.Index == 14, "objectifs : une boussole achetée compte comme fabriquée");
+        var fresh = new Objectives(events, 0, []);
+        Check(fresh.Index == 0 && fresh.Lesson == null, "objectifs : une partie neuve commence par les cailloux");
+        foreach ((string id, int n) in new[] { ("pierre", 5), ("bois", 6), ("fibre", 4) }) events.OnItemGained(id, n);
+        Check(fresh.Lesson == "outils", "objectifs : les premières récoltes mènent à l'ermite");
+        events.OnLearned("outils");
+        Check(fresh.Index == 4 && fresh.Text.Contains("hache"), "objectifs : une leçon apprise fait avancer");
+        var led = new Objectives(events, 0, new Dictionary<string, int> { ["item:pierre"] = 5, ["item:bois"] = 6, ["item:fibre"] = 4, ["learn:outils"] = 1, ["craft:hache"] = 1, ["craft:pioche"] = 1, ["kill:goblin"] = 1, ["learn:armes"] = 1, ["craft:epee"] = 1, ["feat:village"] = 1 });
+        Check(led.Index == 10 && led.Text.Contains("marchand"), $"objectifs : ce qui est déjà fait est passé ({led.Index})");
         Check(Catalog.Recipes.All(r => Catalog.Items.ContainsKey(r.Result) && r.Cost.All(c => Catalog.Items.ContainsKey(c.Item))), "toutes les recettes utilisent des objets connus");
         Check(Enum.GetValues<PropType>().All(t => PropDefs.Of(t).Drops.All(d => Catalog.Items.ContainsKey(d.Item))), "tout ce qui se récolte donne des objets connus");
     }
@@ -403,7 +408,7 @@ public static partial class UnitTests
 
     private static void Errands()
     {
-        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0;
+        int fewest = 99, far = 0, bad = 0, lost = 0, slow = 0, nameless = 0;
         bool same = true, told = true;
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
@@ -412,9 +417,10 @@ public static partial class UnitTests
             var clock = Stopwatch.StartNew();
             var book = new QuestBook(g);
             slow = Math.Max(slow, (int)clock.ElapsedMilliseconds);
-            Quest[] all = [.. book.Tale, .. book.Side];
+            if (book.Name == null) nameless++;
+            Quest[] all = [.. book.Tale, .. book.Side, .. book.Name is { } erased ? [erased] : Array.Empty<Quest>()];
             fewest = Math.Min(fewest, book.Side.Count());
-            same &= JsonSerializer.Serialize(all) == JsonSerializer.Serialize((Quest[])[.. new QuestBook(g).Tale, .. new QuestBook(g).Side]);
+            same &= JsonSerializer.Serialize(all) == JsonSerializer.Serialize(Again(new QuestBook(g)));
             told &= book.Tale.Count == QuestBook.StorySteps && all.Select(q => q.Id).Distinct().Count() == all.Length && all.Select(q => q.Title).Distinct().Count() == all.Length;
             foreach (Quest q in all.Concat(g.Villages.SelectMany(v => Enumerable.Range(0, 4).SelectMany(d => book.Notices(v.Index, d)))))
             {
@@ -427,6 +433,8 @@ public static partial class UnitTests
             }
             GD.Print($"        graine {seed} : {book.Side.Count()} quêtes d'habitants en {clock.ElapsedMilliseconds} ms");
         }
+        static Quest[] Again(QuestBook b) => [.. b.Tale, .. b.Side, .. b.Name is { } n ? [n] : Array.Empty<Quest>()];
+        Check(nameless == 0 && string.Concat(Story.Cast.DemonParts) == Story.Cast.Demon, $"chaque île cache les trois morceaux du nom effacé ({nameless} sans)");
         Check(fewest >= 9 && told, $"chaque île a son histoire et ses quêtes, toutes différentes (minimum {fewest})");
         Check(lost == 0, $"buts et récompenses existent ({lost})");
         Check(bad == 0, $"les lieux de quête sont au sec, loin des villages et des donjons ({bad}, au plus à {far} m)");
@@ -676,6 +684,8 @@ public static partial class UnitTests
         Check(MathF.Abs(hurt - 9) < 0.01f && MathF.Abs(cost - 22) < 0.01f && !broken && Shields.Hold(oak, 20, 100, true).Cost > cost, "le bouclier amortit un coup contre de l'énergie, davantage s'il est lourd");
         Check(Shields.Hold(steel, 20, 100, false) is var firm && firm.Hurt < hurt && firm.Cost < cost, "un meilleur bouclier arrête plus et fatigue moins");
         Check(Shields.Hold(oak, 20, 11, false) is { Broken: true } weak && weak.Hurt > hurt && weak.Hurt < 20 && Shields.Hold(oak, 20, 0, false).Hurt == 20, "à bout de souffle, la garde se brise et le coup passe en partie");
+        ItemDef staff = Catalog.Items["baton_bois"];
+        Check(staff is { Slot: EquipSlot.None, Block: > 0 } && Shields.Hold(staff, 20, 100, false) is var poor && poor.Hurt > hurt && poor.Cost > cost && Catalog.Recipes.Any(r => r.Result == staff.Id && r.Job == Job.None), "le bâton pare, moins bien que tout bouclier, et se retaille avec deux bouts de bois");
         Check(Shields.Items.All(i => i.Slot == EquipSlot.Shield && i.Block is > 0 and < 100 && i.Burden > 0), "chaque bouclier a ses valeurs");
         SaveData old = JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Name":"Vieille partie","Seed":5,"Health":80,"Objective":10}""")!;
         Check(old.Ether == 100 && old.Dungeons.Count == 0 && old.Worn.Count == 0 && !new Skills(old).AnySpell, "une partie de la 0.2 se recharge");

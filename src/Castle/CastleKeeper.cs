@@ -7,6 +7,7 @@ using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Magic;
 using Aetherborn.Quests;
+using Aetherborn.Story;
 using Aetherborn.Villages;
 using Aetherborn.World;
 using Godot;
@@ -30,6 +31,8 @@ public partial class CastleKeeper : Node3D
     private Action _save = null!;
     private Action<string> _announce = null!;
     private Action<string, string> _say = null!;
+    /// <summary>Demande au héros ce qu'il fait de la Bête à genoux : l'abattre, ou lui rendre son nom.</summary>
+    private Action<Action, Action> _choose = null!;
 
     private Node3D? _raised;
     private bool _raising, _sheltered, _doorsOpen, _within;
@@ -66,9 +69,9 @@ public partial class CastleKeeper : Node3D
     /// <summary>La Bête en colère, pour sa barre de vie.</summary>
     public (Monster Who, string Name)? Foe => Beast is { Dead: false, Angry: true } b ? (b, "La Bête sans nom") : null;
 
-    public void Setup(World.World world, Player player, GameEvents events, SaveData save, QuestKeeper quests, Action write, Action<string> announce, Action<string, string> say)
+    public void Setup(World.World world, Player player, GameEvents events, SaveData save, QuestKeeper quests, Action write, Action<string> announce, Action<string, string> say, Action<Action, Action> choose)
     {
-        (_world, _player, _events, State, _quests, _save, _announce, _say) = (world, player, events, save.Castle, quests, write, announce, say);
+        (_world, _player, _events, State, _quests, _save, _announce, _say, _choose) = (world, player, events, save.Castle, quests, write, announce, say, choose);
         Site = world.Gen.Castle;
         _veil = State.Open ? 0 : 1;
         // Partie d'avant le château : si l'on dormait à cet endroit, on reprend devant le pont.
@@ -89,6 +92,7 @@ public partial class CastleKeeper : Node3D
             _raised.QueueFree();
             _raised = null;
             _captive = null;
+            _king = _morcant = null;
             _fires.Clear();
         }
     }
@@ -140,6 +144,8 @@ public partial class CastleKeeper : Node3D
         AddChild(_raised = root);
         AddVeil(root);
         AddCaptive(root);
+        AddKing(root);
+        if (!State.Slain) root.AddChild(_morcant = new Figure(Cast.Morcant, "", () => { }) { Position = CastleArt.Master, Rotation = new Vector3(0, MathF.PI, 0) });
         if (State.Slain) AddReward(root);
         SetDoors(State.Braziers.Count >= 4, true);
         SetGrate(false, true);
@@ -213,7 +219,7 @@ public partial class CastleKeeper : Node3D
             State.Braziers.Add(i);
             SpellFx.Blast(this, fire.GlobalPosition + Vector3.Up * 1.6f, e.Tint(), 4, 0.6f);
             Sfx.Play("sort_" + e.Id());
-            Sfx.Play("os", 0.8f);
+            Sfx.Play("squelette_alerte", 0.8f);
             flames.QueueFree();
             sign.QueueFree();
             _announce(State.Braziers.Count < 4 ? $"Brasier éteint, {State.Braziers.Count} sur 4" : "Le dernier brasier s'éteint");
@@ -302,8 +308,166 @@ public partial class CastleKeeper : Node3D
         AddChild(Beast);
         // Couchée face à la porte.
         Beast.Look(Site.Facing);
+        Beast.Kneeled += Kneel;
         Beast.Slain += _ => Conquer();
     }
+
+    private static readonly Color Purple = new("a06ae0");
+
+    /// <summary>La Bête s'effondre. Morcant accourt, et le temps s'arrête : au héros de choisir.</summary>
+    private async void Kneel(Monster beast)
+    {
+        _lines.Clear();
+        bool Lost() => !IsInstanceValid(beast) || beast != Beast || !beast.Down || _raised == null;
+        async Task<bool> Wait(double time) { await ToSignal(GetTree().CreateTimer(time, false), SceneTreeTimer.SignalName.Timeout); return !Lost() && !_player.Dead; }
+        if (!await Wait(1.5)) return;
+        _morcant?.QueueFree();
+        Vector3 at = Beside(beast), to = beast.GlobalPosition - at;
+        AddChild(_morcant = new Figure(Cast.Morcant, "", () => { }) { Position = at, Rotation = new Vector3(0, MathF.Atan2(-to.X, -to.Z), 0) });
+        SpellFx.Blast(this, at + Vector3.Up, Purple, 3, 0.7f);
+        Sfx.Play("rune");
+        Tell("Morcant", "Debout. J'ai dit : debout ! On n'a pas idée de se coucher devant un palefrenier.");
+        if (!await Wait(3.4)) { Vanish(); return; }
+        _choose(() => { if (!Lost()) Strike(beast); }, () => { if (!Lost()) Restore(beast); });
+    }
+
+    /// <summary>Une place dégagée à quelques pas de la Bête, de préférence à l'opposé du héros.</summary>
+    private Vector3 Beside(Monster beast)
+    {
+        Vector3 from = beast.GlobalPosition + Vector3.Up * 1.2f, away = (beast.GlobalPosition - _player.GlobalPosition) with { Y = 0 };
+        float start = MathF.Atan2(away.X, away.Z);
+        Vector3 best = beast.GlobalPosition + Vector3.Up * 0.05f;
+        float clear = 0;
+        foreach (float turn in new[] { 0.7f, -0.7f, 0, 1.3f, -1.3f, 2f, -2f })
+        {
+            Vector3 dir = new(MathF.Sin(start + turn), 0, MathF.Cos(start + turn));
+            var hit = GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(from, from + dir * 7, 1 | 2));
+            float room = hit.Count == 0 ? 7 : ((Vector3)hit["position"]).DistanceTo(from);
+            if (room > clear + 0.5f) (clear, best) = (room, beast.GlobalPosition + dir * MathF.Max(1, room - 1.5f));
+        }
+        return best with { Y = Site.Position.Y + 0.02f };
+    }
+
+    private void Vanish()
+    {
+        if (_morcant == null || !IsInstanceValid(_morcant)) return;
+        SpellFx.Blast(this, _morcant.GlobalPosition + Vector3.Up, Purple, 4, 0.8f);
+        SpellFx.Sparks(this, _morcant.GlobalPosition + Vector3.Up, Purple, 26, 4);
+        _morcant.QueueFree();
+        _morcant = null;
+    }
+
+    private void Strike(Monster beast)
+    {
+        beast.Finish();
+        Vanish();
+        Sfx.Play("rune", 0.6f);
+        Tell("Morcant", "Dix ans de travail… Enfin. On me croit mort en héros, autant ne contrarier personne. Adieu, palefrenier.");
+    }
+
+    /// <summary>« Ashkarel ! » Le démon se relève, et ce n'est plus vers le héros qu'il marche.</summary>
+    private async void Restore(Monster beast)
+    {
+        _announce($"« {Cast.Demon} ! »");
+        Sfx.Play("rugissement");
+        SpellFx.Blast(this, beast.Heart, new Color("fff0c8"), 9, 1.2f);
+        _lines.Clear();
+        Tell("Morcant", "Assis. Assis ! Ne l'écoute pas, il ne sait pas ce qu'il… Palefrenier, mon ami, discutons.");
+        Vector3 prey = _morcant?.GlobalPosition ?? beast.GlobalPosition;
+        beast.March(prey);
+        for (int i = 0; i < 14; i++)
+        {
+            await ToSignal(GetTree().CreateTimer(0.35, false), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(beast) || beast != Beast || !beast.Down) return;
+            if (i > 6 && ((beast.GlobalPosition - prey) with { Y = 0 }).Length() < 2) break;
+        }
+        State.Named = true;
+        SpellFx.Blast(this, beast.Heart, new Color("fff0c8"), 12, 1.6f);
+        Sfx.Play("secousse");
+        Vanish();
+        beast.Depart();
+        Tell(Cast.Demon, $"Dix ans que je l'écoute, la nuit. Dis-lui que je sais comment finit sa chanson : « {Cast.LastVerse} »");
+    }
+
+    // ----- Paroles -----
+
+    private readonly Queue<(string Who, string Words)> _lines = [];
+    private float _hush;
+    private bool _greeted, _mocked;
+
+    /// <summary>Fait parler quelqu'un, dès que le précédent a fini.</summary>
+    private void Tell(string who, string words) => _lines.Enqueue((who, words));
+
+    private void Converse(float dt)
+    {
+        if ((_hush -= dt) > 0 || !_lines.TryDequeue(out (string Who, string Words) next)) return;
+        _hush = 1.6f + next.Words.Length * 0.045f;
+        _say(next.Who, next.Words);
+    }
+
+    // ----- Le roi -----
+
+    private Figure? _king, _morcant;
+    /// <summary>Le roi, sur son trône : statue tant que la Bête est là.</summary>
+    public Figure? King => _king;
+    public Figure? Morcant => _morcant;
+
+    private void AddKing(Node3D root)
+    {
+        root.AddChild(_king = new Figure(Cast.Alderic, State.Slain ? "parler au roi" : "regarder la statue du roi", Audience)
+        {
+            Seated = true, Stone = State.Slain ? 0 : 1, Position = CastleArt.Throne + new Vector3(0, 0.02f, 0), Rotation = new Vector3(0, CastleArt.ThroneYaw + MathF.PI, 0),
+        });
+    }
+
+    private async void Awaken()
+    {
+        await ToSignal(GetTree().CreateTimer(6, false), SceneTreeTimer.SignalName.Timeout);
+        if (_king is not { } king || !IsInstanceValid(king)) return;
+        Sfx.Play("os");
+        SpellFx.Sparks(this, king.GlobalPosition + Vector3.Up * 1.1f, new Color("c9ccd4"), 40, 3);
+        Tween t = king.CreateTween();
+        t.TweenProperty(king, "Stone", 0f, 1.8f);
+        t.Parallel().TweenProperty(king, "Reach", 0f, 2.2f);
+        king.Talk.Prompt = "parler au roi";
+        Tell("Le roi Aldéric", "Je t'avais dit de revenir demain. Tu es en retard.");
+    }
+
+    private int _court;
+
+    private void Audience()
+    {
+        if (!State.Slain) { _events.OnMessage("Le roi Aldéric, changé en pierre. Son bras tendu montre encore la porte par où quelqu'un s'est enfui."); return; }
+        Sfx.Play("clic", 0.5f);
+        // Il finit d'abord ce qu'il avait à dire.
+        if (_lines.Count > 0) { _hush = 0; return; }
+        if (!State.Knighted)
+        {
+            State.Knighted = true;
+            _say("Le roi Aldéric", "À genoux. Non, l'autre genou. Là. Relève-toi, chevalier. Et va te laver, tu sens encore l'écurie.");
+            _announce("Te voilà chevalier");
+            Sfx.Play("niveau");
+            _save();
+            return;
+        }
+        string[] lines = State.Named ? Relieved : Bitter;
+        _say("Le roi Aldéric", lines[_court++ % lines.Length]);
+    }
+
+    private static readonly string[] Relieved =
+    [
+        "Orlane avait tout écrit, et je n'avais rien vu. On lira sa lettre sur toutes les places de l'île, à voix haute.",
+        "J'avais promis une épée. C'est ma fille qui la garde. Elle tient beaucoup à cette lame, et au chevalier aussi, je crois.",
+        "Un démon qui apprend une chanson. En dix ans, moi, je n'ai appris qu'à ne pas me gratter le nez.",
+        "Il paraît que les nuits sont redevenues calmes. Je vais pouvoir dormir. Allongé, cette fois.",
+    ];
+    private static readonly string[] Bitter =
+    [
+        "Morcant court toujours. J'ai lu la lettre d'Orlane, moi. Mais l'île le croit mort en héros, et qui écouterait un roi resté assis dix ans ?",
+        "J'avais promis une épée. C'est ma fille qui la garde. Elle tient beaucoup à cette lame, et au chevalier aussi, je crois.",
+        "Cette Bête avait un nom. Morcant l'a crié devant moi, et je ne le retrouve plus. C'est idiot, cela m'empêche de dormir.",
+        "Dix ans de pierre, et la première chose que je sens, c'est l'écurie. J'en aurais pleuré.",
+    ];
 
     private void Conquer()
     {
@@ -311,7 +475,8 @@ public partial class CastleKeeper : Node3D
         _drop = 0;
         SetGrate(false, false);
         ShowVeil();
-        _announce("La Bête est vaincue");
+        _announce(State.Named ? "La Bête est libre" : "La Bête est vaincue");
+        Awaken();
         AddReward(_raised!);
         _captive?.Talk.QueueFree();
         AddCage();
@@ -374,9 +539,22 @@ public partial class CastleKeeper : Node3D
 
     private static readonly string[] Grateful =
     [
-        "Dix hivers de brume, et le ciel était toujours là, au-dessus. Laisse-moi le regarder encore un peu.",
+        "Dix ans de brume, et le ciel était toujours là, au-dessus. Laisse-moi le regarder encore un peu.",
         "Tu entendais ma voix, dehors ? Je chantais pour ne pas oublier les mots.",
         "Va sans crainte. L'île est à toi autant qu'à moi, maintenant.",
+    ];
+    /// <summary>Ce qu'Aélis ajoute, selon la fin.</summary>
+    private static readonly string[] Healed =
+    [
+        $"« {Cast.Song} {Cast.LastVerse} » C'est donc cela, la fin. Elle était si simple que personne n'a osé la chanter.",
+        "On a lu la lettre de ma mère sur la place. Personne n'a parlé pendant un long moment. Puis quelqu'un a apporté du vin.",
+        "Les nuits sont plus douces, tu as remarqué ? Il a tout rendu en partant, le feu, l'eau, la terre et le vent.",
+    ];
+    private static readonly string[] Unhealed =
+    [
+        $"« {Cast.Song} » Et puis rien. Je bute toujours au même endroit.",
+        "Ici, on m'a montré la statue de Morcant. On m'a demandé si je voulais y poser des fleurs. J'ai dit que j'avais les mains prises.",
+        "Les nuits restent mauvaises. Quelque chose rôde encore, et je ne crois pas que ce soit une bête.",
     ];
     private static readonly string[] Settled =
     [
@@ -391,7 +569,7 @@ public partial class CastleKeeper : Node3D
     private void Meet()
     {
         if (_quests.MeetCaptive()) return;
-        string[] lines = State.Home ? Settled : Grateful;
+        string[] lines = State.Home ? [.. State.Named ? Healed : Unhealed, .. Settled] : Grateful;
         _say("Aélis", lines[_line++ % lines.Length]);
         Sfx.Play("clic", 0.5f);
     }
@@ -429,6 +607,12 @@ public partial class CastleKeeper : Node3D
         _dead.Clear();
         if (Beast != null && IsInstanceValid(Beast) && !Beast.Dead) Beast.QueueFree();
         Beast = null;
+        _lines.Clear();
+        (_greeted, _mocked) = (false, false);
+        // Morcant regagne sa place auprès de la cage.
+        if (State.Slain || _raised == null) return;
+        if (_morcant != null && IsInstanceValid(_morcant)) _morcant.QueueFree();
+        _raised.AddChild(_morcant = new Figure(Cast.Morcant, "", () => { }) { Position = CastleArt.Master, Rotation = new Vector3(0, MathF.PI, 0) });
     }
 
     public override void _Process(double delta)
@@ -445,13 +629,19 @@ public partial class CastleKeeper : Node3D
         }
         if (State.Home) Host(hero);
         _guest?.Live(dt, hero);
+        Converse(dt);
         if (_raised == null) { Shelter(false); return; }
         float far = under ? 999 : Site.Far(hero.X, hero.Z);
         Shelter(far < Near);
         _within = far < CastleSite.MoatTo + 2 && State.Open;
         if (_light != null) _light.Visible = Lights && far < 40;
         if (State.Open && _veil > 0) { _veil = MathF.Max(0, _veil - dt / 4.5f); ShowVeil(); }
-        if (far < 70) _captive?.Live(dt, hero);
+        if (far < 70)
+        {
+            _captive?.Live(dt, hero);
+            _king?.Live(dt, hero);
+            _morcant?.Live(dt, Beast is { Down: true } b ? b.GlobalPosition : hero);
+        }
         if (!State.Slain && far < 95 && (_song -= dt) < 0)
         {
             // « Une voix la guide » : on l'entend de l'autre côté de la brume.
@@ -468,7 +658,7 @@ public partial class CastleKeeper : Node3D
         if (far > Lost || _player.Dead)
         {
             // Le héros est tombé ou s'est enfui : tout se rendort. Les brasiers éteints le restent.
-            if (_dead.Count > 0 || Beast is { Angry: true })
+            if (_dead.Count > 0 || Beast is { Angry: true } or { Down: true })
             {
                 if ((_drop += dt) > 1.5f) { Scatter(); _drop = 0; }
             }
@@ -477,6 +667,16 @@ public partial class CastleKeeper : Node3D
         if (State.Slain) return;
         if (Beast == null && _doorsOpen && far < 60 && !_player.Dead && hero.DistanceTo(Site.ToWorld(CastleArt.Lair.X, CastleArt.Lair.Z)) > 13) Rouse();
         bool fight = Beast is { Angry: true, Dead: false } && !_player.Dead;
+        if (!_greeted && _doorsOpen && !_player.Dead && Site.ToLocal(hero) is var here && MathF.Abs(here.X) < 5 && here.Y < CastleArt.DoorZ + 6)
+        {
+            _greeted = true;
+            Tell("Aélis", "Palefrenier ! Dix ans ! Tu avais dit que tu allais chercher de l'aide !");
+        }
+        if (fight && !_mocked)
+        {
+            _mocked = true;
+            Tell("Morcant", "Ah, notre briseur de sceaux. Je ne te remercierai jamais assez. La Bête va te raccompagner.");
+        }
         if (fight && !_shut && far < 21.5f) { SetGrate(true, false); _announce("La Bête s'éveille"); }
         else if (!fight && _shut) SetGrate(false, false);
     }

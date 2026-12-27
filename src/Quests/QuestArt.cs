@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Aetherborn.Magic;
 using Aetherborn.Villages;
 using Godot;
 
@@ -65,6 +66,42 @@ public static class QuestArt
         return k;
     }
 
+    /// <summary>Où se dresse la tente d'un maître, par rapport à son feu.</summary>
+    public static readonly Vector2 Hut = new(-1.6f, -3.4f);
+
+    /// <summary>Campement paisible d'un maître : une tente, un feu, un rondin et quelques affaires.</summary>
+    public static VillageKit Retreat(Func<Vector2, float> ground, int which)
+    {
+        var k = new VillageKit();
+        Color wood = new("6a5540"), dark = new("4a3a2e"), stone = new("7d786f");
+        Color hide = (which % 5) switch { 0 => new Color("8a8a6a"), 1 => new Color("8a6a4a"), 2 => new Color("6a4a42"), 3 => new Color("5a6488"), _ => new Color("6c8088") };
+        void Put(Vector2 at, float yaw, float sink = 0) => k.Place = VillageArt.At(at, yaw) * new Transform3D(Basis.Identity, V(0, ground(at) - sink, 0));
+        Put(Hut, 0.35f, 0.12f);
+        Tent(k, 1.15f, hide, wood, dark);
+        Put(Vector2.Zero, 0);
+        for (int i = 0; i < 9; i++)
+        {
+            float a = i * MathF.Tau / 9;
+            k.Use(Fabric.Stone).Ball(V(MathF.Cos(a) * 0.55f, 0.05f, MathF.Sin(a) * 0.55f), V(0.18f, 0.14f, 0.16f), stone.Lightened(i % 3 * 0.06f), 4, 7);
+        }
+        k.Use(Fabric.Beam);
+        for (int i = 0; i < 4; i++) { float a = i * MathF.PI / 4; k.Round(V(MathF.Cos(a) * -0.36f, 0.06f, MathF.Sin(a) * -0.36f), V(MathF.Cos(a) * 0.36f, 0.16f, MathF.Sin(a) * 0.36f), 0.06f, 0.05f, 7, new Color("2e241d")); }
+        Put(new Vector2(-1.9f, 0.9f), -1.0f);
+        k.Use(Fabric.Beam).Round(V(-0.8f, 0.2f, 0), V(0.8f, 0.2f, 0), 0.22f, 0.2f, 10, wood);
+        // Une caisse, un tas de bois, et un mât à fanion de la couleur du maître.
+        Put(new Vector2(0.7f, -3.3f), 0.5f, 0.05f);
+        k.Use(Fabric.Planks).Box(Vector3.Zero, V(0.6f, 0.5f, 0.5f), new Color("8a6c48"), 0.75f).Use(Fabric.Beam).Box(V(0, 0.47f, 0), V(0.66f, 0.06f, 0.56f), wood, 1, true);
+        Put(new Vector2(2.6f, -1.7f), 1.1f);
+        k.Use(Fabric.Beam);
+        for (int i = 0; i < 5; i++) k.Round(V(-0.5f, 0.11f + i / 3 * 0.19f, (i % 3 - 1 + i / 3 * 0.5f) * 0.22f), V(0.5f, 0.11f + i / 3 * 0.19f, (i % 3 - 1 + i / 3 * 0.5f) * 0.22f), 0.1f, 0.1f, 8, wood.Lightened(i % 2 * 0.08f));
+        var mast = new Vector2(-3.4f, -2.2f);
+        Put(mast, 0.4f);
+        k.Use(Fabric.Beam).Post(V(0, -0.4f, 0), V(0, 3.4f, 0), 0.09f, 0.09f, wood);
+        Both(k.Use(Fabric.Cloth), V(0.05f, 2.6f, 0), V(0.9f, 2.95f, 0.05f), V(0.9f, 3.0f, 0.05f), V(0.05f, 3.35f, 0), hide.Lightened(0.15f));
+        k.Place = Transform3D.Identity;
+        return k;
+    }
+
     private static void Both(VillageKit k, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color)
     {
         k.Pan(a, b, c, d, color, 0.85f);
@@ -125,6 +162,29 @@ public static class QuestArt
                 k.Use(Fabric.Stone).Round(V(0, -0.5f, 0), V(0.05f, 2.1f, 0.02f), 0.5f, 0.3f, 7, new Color("86837c"), true, 0.75f);
                 for (int i = 0; i < 6; i++) k.Use(Fabric.Plaster, 1.6f).Box(V((i % 2 - 0.5f) * 0.12f, 0.75f + i * 0.17f, 0.47f - i * 0.024f), V(0.16f - i % 3 * 0.04f, 0.035f, 0.05f), new Color("7fe0d0"));
                 for (int i = 0; i < 5; i++) { float a = i * 1.35f + 0.4f; k.Use(Fabric.Stone).Ball(V(MathF.Cos(a) * 0.75f, 0.04f, MathF.Sin(a) * 0.75f), V(0.2f, 0.16f, 0.17f), new Color("77746c")); }
+                break;
+            case "grimoire":
+                // Un lutrin de pierre, le livre ouvert dessus et quelques bougies mortes.
+                k.Use(Fabric.Stone, 0.05f).Round(V(0, -0.3f, 0), V(0, 0.62f, 0), 0.3f, 0.2f, 8, new Color("6d6a70"), true).Box(V(0, 0.6f, 0), V(0.72f, 0.08f, 0.52f), new Color("7c7980"));
+                k.Use(Fabric.Cloth, 0.1f).Box(V(0, 0.68f, 0), V(0.62f, 0.035f, 0.42f), new Color("4a1f3a"));
+                foreach (float x in new[] { -0.15f, 0.15f }) { k.Use(Fabric.Plaster, 0.25f).Box(V(x, 0.71f, 0), V(0.28f, 0.03f, 0.38f), paper); for (int i = 0; i < 5; i++) k.Box(V(x, 0.74f, -0.13f + i * 0.06f), V(0.2f, 0.003f, 0.014f), new Color("5a2a4a")); }
+                foreach (float x in new[] { -0.42f, 0.4f }) k.Use(Fabric.Plaster, 0.1f).Round(V(x, -0.05f, 0.35f), V(x, 0.16f + x * 0.1f, 0.35f), 0.05f, 0.045f, 8, new Color("d8ceb0"));
+                break;
+            case "invocation":
+                // Une dalle gravée de quatre cercles, dressée contre le ciel.
+                k.Use(Fabric.Stone).Round(V(0, -0.4f, 0), V(0, 0.16f, 0), 1.5f, 1.35f, 14, new Color("77746c"), true).Box(V(0, 0, -0.5f), V(1.5f, 2.0f, 0.36f), new Color("6a6572"), 0.7f);
+                for (int c = 0; c < 4; c++)
+                {
+                    Color tint = Elements.All[c].Tint();
+                    Vector3 mid = V((c % 2 - 0.5f) * 0.7f, 1.35f - c / 2 * 0.7f, -0.3f);
+                    for (int i = 0; i < 12; i++) { float a = i * MathF.Tau / 12; k.Use(Fabric.Plaster, 0.45f).Box(mid + V(MathF.Cos(a) * 0.23f, MathF.Sin(a) * 0.23f, 0), V(0.06f, 0.06f, 0.03f), tint.Darkened(0.15f)); }
+                }
+                k.Use(Fabric.Plaster, 0.7f).Box(V(0, 0.92f, -0.3f), V(0.16f, 0.16f, 0.04f), new Color("d9a8ff"));
+                break;
+            case "lettre":
+                k.Use(Fabric.Planks).Box(V(0, 0, 0), V(0.8f, 0.5f, 0.55f), wood.Darkened(0.1f), 0.75f).Use(Fabric.Cloth).Box(V(0, 0.5f, 0), V(0.7f, 0.02f, 0.48f), new Color("35618a"), 0.9f);
+                Sheet(V(0, 0.525f, 0), 0.25f, 0.3f, 0.36f);
+                k.Use(Fabric.Plaster, 0.3f).Ball(V(0.1f, 0.545f, 0.12f), V(0.045f, 0.016f, 0.045f), new Color("a8242c"), 4, 10);
                 break;
             case "herbe":
                 for (int i = 0; i < 7; i++)

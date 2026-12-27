@@ -51,7 +51,7 @@ public partial class Leaf : Node3D
         if (_touch != null) _touch.Prompt = Prompt;
         _shape.SetDeferred(CollisionShape3D.PropertyName.Disabled, Open);
         CreateTween().TweenProperty(this, "rotation:y", Open ? _swing : 0f, 0.35f).SetTrans(Tween.TransitionType.Sine);
-        if (loud > 0.02f) Sfx.Play("bois", loud);
+        if (loud > 0.02f) Sfx.Play("porte_bois", loud);
     }
 }
 

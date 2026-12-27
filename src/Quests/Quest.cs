@@ -38,6 +38,8 @@ public sealed record Goal
     public bool Placed { get; init; }
     public float X { get; init; }
     public float Z { get; init; }
+    /// <summary>Hauteur du lieu quand il est sous terre, au fond d'une grotte.</summary>
+    public float? Depth { get; init; }
     /// <summary>Gobelins qui tiennent le lieu : au moins un en fait un camp.</summary>
     public int Guards { get; init; }
     public int Level { get; init; } = 1;

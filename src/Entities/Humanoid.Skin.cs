@@ -33,6 +33,34 @@ public partial class Humanoid
         return Skins[key] = m;
     }
 
+    private float _stone;
+    private readonly System.Collections.Generic.Dictionary<MeshInstance3D, ShaderMaterial> _cast = [];
+    private readonly System.Collections.Generic.Dictionary<MeshInstance3D, Material?> _flesh = [];
+
+    /// <summary>De 0, chair et étoffe, à 1, statue. Le personnage garde alors la pose qu'il avait.</summary>
+    public float Stone
+    {
+        get => _stone;
+        set
+        {
+            _stone = value;
+            if (!IsNodeReady()) return;
+            foreach (Node n in FindChildren("*", nameof(MeshInstance3D), true, false))
+            {
+                var piece = (MeshInstance3D)n;
+                if (!_flesh.ContainsKey(piece))
+                {
+                    if (value <= 0) continue;
+                    _flesh[piece] = piece.MaterialOverride;
+                    // Le corps garde sa planche ; l'étoffe et l'or, qui n'en ont pas, deviennent un bloc uni.
+                    _cast[piece] = piece.MaterialOverride is ShaderMaterial skin ? (ShaderMaterial)skin.Duplicate() : new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/corps.gdshader") };
+                }
+                _cast[piece].SetShaderParameter("stone", value);
+                piece.MaterialOverride = value > 0 && (value >= 0.5f || _flesh[piece] != null) ? _cast[piece] : _flesh[piece];
+            }
+        }
+    }
+
     private void BuildPerson(string name)
     {
         var scene = GD.Load<PackedScene>($"res://assets/corps/{name}.glb").Instantiate<Node3D>();
@@ -58,11 +86,13 @@ public partial class Humanoid
         (_torso, _head, _armR, _foreR, _armL, _foreL, _legR, _shinR, _legL, _shinL) =
             (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
         _hips = _torso.Position.Y;
+        (_seatR, _seatL) = (_legR.Position, _legL.Position);
         if (_look.Crown) Joint(_head, V(0, 0.185f, -0.004f), Diadem);
+        if (_look.Beard is { } beard) Joint(_head, Vector3.Zero, k => Whiskers(k, beard));
         if (_look.Gown is { } gown)
         {
             Joint(_head, Vector3.Zero, k => LongHair(k, _look.Locks));
-            Joint(_torso, V(0, 0.02f, 0.01f), k => k.Use(Tex.Cloth).Taper(V(0, 0, 0), V(0, -0.30f, 0), 0.11f, 0.155f, 18, gown).Taper(V(0, -0.30f, 0), V(0, -0.88f, 0), 0.155f, 0.31f, 18, gown));
+            Joint(_torso, V(0, 0.02f, 0.01f), k => k.Use(Tex.Cloth).Taper(V(0, 0, 0), V(0, -0.30f, 0), 0.11f, 0.175f, 18, gown).Taper(V(0, -0.30f, 0), V(0, -0.88f, 0), 0.175f, 0.32f, 18, gown));
         }
         if (_look.Cape is not { } cape) return;
         _cape = Joint(_torso, V(0, 0.5f, 0.09f), k => k.Use(Tex.Cloth).Drape(0.235f, 0.37f, 1.08f, cape));
@@ -82,6 +112,20 @@ public partial class Humanoid
             Vector3 nape = V(side * 0.112f, -0.09f, back * 0.105f + 0.022f), tip = V(side * 0.125f, -0.09f - length, back * 0.075f + 0.065f);
             k.Taper(top, ear, 0.016f, 0.024f, 6, tint).Taper(ear, nape, 0.024f, 0.027f, 6, tint).Taper(nape, tip, 0.027f, 0.006f, 6, tint);
         }
+    }
+
+    /// <summary>Une barbe courte, d'une oreille à l'autre, plus longue au menton.</summary>
+    private static void Whiskers(MeshKit k, Color hair)
+    {
+        k.Use(Tex.Plain);
+        for (int i = 0; i < 15; i++)
+        {
+            float u = i / 7f - 1, a = u * 1.45f;
+            Vector3 root = V(Mathf.Sin(a) * 0.066f, 0.022f + 0.045f * u * u, -Mathf.Cos(a) * 0.092f - 0.008f);
+            float length = 0.095f * (1 - 0.7f * u * u) + (i * 7 % 3) * 0.008f;
+            k.Taper(root, root + V(-Mathf.Sin(a) * 0.012f, -length, -0.012f), 0.017f, 0.005f, 6, hair.Darkened(0.06f * (i * 5 % 3)));
+        }
+        foreach (float s in new[] { -1f, 1f }) k.Taper(V(s * 0.004f, 0.048f, -0.117f), V(s * 0.042f, 0.030f, -0.100f), 0.009f, 0.004f, 6, hair);
     }
 
     private static void Diadem(MeshKit k)

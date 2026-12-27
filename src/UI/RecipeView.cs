@@ -55,9 +55,9 @@ public partial class RecipeView : HBoxContainer
 
     public void Refresh()
     {
-        bool known = _player.Jobs.Knows(_recipe), here = _recipe.Bench == Bench.None || _recipe.Bench == _at();
+        bool known = _player.Knows(_recipe), here = _recipe.Bench == Bench.None || _recipe.Bench == _at();
         _make.Disabled = !known || !here || !_player.Bag.CanCraft(_recipe);
-        _need.Text = !known ? $"{Jobs.Of(_recipe.Job).Name} niveau {_recipe.Level}" : !here ? $"Se fabrique {Jobs.AtBench(_recipe.Bench)}" : "";
+        _need.Text = !known ? _player.Lacks(_recipe) : !here ? $"Se fabrique {Jobs.AtBench(_recipe.Bench)}" : "";
         _need.Visible = _need.Text != "";
         _what.Modulate = known ? Colors.White : new Color(1, 1, 1, 0.6f);
         foreach ((Label l, string item, int count) in _parts)

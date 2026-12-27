@@ -30,6 +30,18 @@ public partial class Playtest
         await Click(MouseButton.Right);
         await Physics(30);
         Check(P.Ether < ether && !P.Guarding, "sans bouclier, le clic droit lance le sort");
+        await Physics(40);
+        Check(P.Craft(Catalog.Recipes.First(r => r.Result == "baton_bois")), "taille un bâton");
+        Grab("baton_bois");
+        await Aim(north);
+        ether = P.Ether;
+        Input.ActionPress(Controls.Use);
+        await Physics(30);
+        Check(P.Guarding && P.Ether >= ether, "bâton en main, le clic droit pare au lieu de lancer le sort");
+        Heal();
+        Check(P.TakeDamage(20, -north) == Parry.Held && P.Health < P.MaxHealth - 10 && P.Health > P.MaxHealth - 14, $"le bâton n'arrête qu'une partie du coup (vie {P.Health:0})");
+        await Shot("b0_baton");
+        await Down();
         Check(P.Craft(Catalog.Recipes.First(r => r.Result == "bouclier_bois")), "fabrique un bouclier de bois");
         Grab("bouclier_bois");
         await Click(MouseButton.Right);
@@ -168,13 +180,14 @@ public partial class Playtest
         var stage = new List<Humanoid>();
         string[] ids = ["bouclier_bois", "bouclier_fer", "bouclier_acier", "bouclier_ancien"];
         P.Visible = false;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 9; i++)
         {
             var worn = new Equipment();
             worn.Load(new Dictionary<string, string> { ["a"] = ids[i % 4], ["b"] = i % 4 == 0 ? "bottes_fer" : "plastron_fer" });
-            var h = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") }) { Position = at + Vector3.Up * 60 + new Vector3((i % 4 - 1.5f) * 1.5f, i < 4 ? 0 : -2.4f, 0), Guard = i < 4 ? 1 : 0 };
+            var h = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") }) { Position = at + Vector3.Up * 60 + new Vector3(i == 8 ? -3.75f : (i % 4 - 1.5f) * 1.5f, i is < 4 or 8 ? 0 : -2.4f, 0), Guard = i is < 4 or 8 ? 1 : 0, Staff = i == 8 };
             AddChild(h);
-            h.Hold("epee_fer");
+            h.Hold(i == 8 ? "baton_bois" : "epee_fer");
+            if (i == 8) worn.Load([]);
             if (i == 5) h.HoldTorch(true);
             h.Wear(worn);
             for (int k = 0; k < 30; k++) h.Animate(1 / 60f, 0, true, false);

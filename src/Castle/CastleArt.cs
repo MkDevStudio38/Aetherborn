@@ -23,6 +23,12 @@ public static class CastleArt
 
     public static readonly Vector3 Lair = V(0, 0, -13.4f), Cage = V(0, 0, -17.1f);
     public static readonly Vector3 Reward = V(6.0f, 0, -17.6f);
+    /// <summary>Le trône, tourné vers la porte par où le héros s'est enfui.</summary>
+    public static readonly Vector3 Throne = V(-3.1f, 0, -18.0f);
+    public static readonly float ThroneYaw = MathF.Atan2(DoorTurn.X - Throne.X, DoorTurn.Y - Throne.Z);
+    private static Vector2 DoorTurn => new(0, -9);
+    /// <summary>Morcant attend à côté de la cage.</summary>
+    public static readonly Vector3 Master = V(2.7f, 0, -17.8f);
     /// <summary>Quatre brasiers, dans l'ordre des éléments.</summary>
     public static readonly Vector3[] Braziers = [V(-13.5f, 0, 9.5f), V(13.5f, 0, 9.5f), V(-15.5f, 0, -4.5f), V(15.5f, 0, -4.5f)];
     /// <summary>Piliers brisés de la cour : la Bête s'y assomme si elle charge à l'aveugle.</summary>
@@ -55,6 +61,24 @@ public static class CastleArt
         var c = new VillageKit();
         Yard(c);
         return (k, c);
+    }
+
+    /// <summary>Le château d'avant la brume, tours intactes, sans son mobilier. <paramref name="paint"/> lui rend ses couleurs.</summary>
+    public static VillageKit Shell(Func<Color, Color> paint)
+    {
+        var k = new VillageKit { Paint = paint };
+        for (int i = 0; i < 8; i++) Curtain(k, i);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = (i + 0.5f) * MathF.Tau / 8;
+            k.Place = Turned(a, V(MathF.Sin(a) * Corner, 0, MathF.Cos(a) * Corner));
+            Tower(k, 2.9f, i is 0 or 7 ? 12.5f : i % 2 == 0 ? 11 : 14.5f, true);
+        }
+        k.Place = Transform3D.Identity;
+        Gatehouse(k);
+        Bridge(k);
+        Keep(k);
+        return k;
     }
 
     private static void Merlons(VillageKit k, Vector3 from, Vector3 to, float deep, Color color)
@@ -220,6 +244,11 @@ public static class CastleArt
         // Socle de la cage, et sa couronne de pierre.
         k.Use(Fabric.Stone, 0.06f, 0.55f).Round(Cage + V(0, -0.1f, 0), Cage + V(0, 0.16f, 0), CageRadius + 0.45f, CageRadius + 0.35f, 20, Pale, true);
         k.Use(Fabric.Iron, 0.02f, 0.6f).Round(Cage + V(0, 3.0f, 0), Cage + V(0, 3.16f, 0), CageRadius + 0.1f, CageRadius + 0.1f, 16, Iron, true).Post(Cage + V(0, 3.1f, 0), Cage + V(0, HallTop + 0.1f, 0), 0.09f, 0.09f, Iron);
+        k.Place = Turned(ThroneYaw, Throne);
+        k.Use(Fabric.Stone, 0.05f, 0.55f).Box(V(0, 0, 0.2f), V(2.0f, 0.10f, 2.0f), Dark).Use(Fabric.Beam, 0.05f, 0.55f).Box(V(0, 0.10f, 0), V(0.86f, 0.38f, 0.72f), Wood).Box(V(0, 0.10f, -0.42f), V(0.98f, 2.0f, 0.14f), Wood)
+         .Use(Fabric.Plaster, 0.05f, 0.6f).Box(V(0, 0.48f, 0), V(0.7f, 0.06f, 0.62f), Drape).Box(V(0, 0.6f, -0.34f), V(0.68f, 1.25f, 0.04f), Drape).Use(Fabric.Beam, 0.05f, 0.55f);
+        foreach (float s in new[] { -1f, 1f }) k.Box(V(s * 0.46f, 0.48f, -0.02f), V(0.12f, 0.34f, 0.74f), Wood).Use(Fabric.Iron, 0.1f, 0.7f).Ball(V(s * 0.44f, 2.16f, -0.42f), V(0.1f, 0.12f, 0.1f), new Color("c8a24a")).Use(Fabric.Beam, 0.05f, 0.55f);
+        k.Place = Transform3D.Identity;
         // Ossements et lambeaux au fond de l'antre.
         for (int i = 0; i < 9; i++)
         {
@@ -344,6 +373,7 @@ public static class CastleArt
         foreach (Vector3 p in Pillars) Column(p, 0.85f, 3);
         foreach (Vector3 p in Braziers) Column(p, 0.85f, 1.5f);
         foreach (Vector3 p in HallPillars) Column(p, 0.6f, 6);
+        Column(Throne, 0.75f, 2);
         Column(V(-9.8f, 0, 18.4f), 0.9f, 1); Column(V(10.4f, 0, 18.2f), 0.9f, 1); Column(V(18.8f, 0, 3.2f), 0.9f, 1);
         return body;
     }

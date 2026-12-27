@@ -66,6 +66,7 @@ public static class Gossip
     private static readonly string[] Rumours =
     [
         "On raconte qu'une princesse est retenue dans un château, et que la bête qui la garde ne dort jamais.",
+        "Morcant, ça, c'était un magicien. Mort en héros, face à la Bête. On ne sait pas trop qui était là pour le voir.",
         "Les gobelins n'osent pas entrer au village. Passé la clôture, méfie-toi, surtout la nuit.",
         "Le feu craint l'eau, l'air craint la terre. Choisis bien ton sort face à un gardien.",
         "Le forgeron paie mieux le fer que le marchand. Va voir celui qui connaît ta marchandise.",
@@ -73,8 +74,35 @@ public static class Gossip
         "Pas un sou en poche ? Propose un troc. Ici, un sac de bois vaut bien une miche de pain.",
         "Les cristaux d'éther poussent tout au fond des grottes. Il faut une pioche de fer pour les briser.",
         "Grand-père disait que les donjons donnent leur savoir à qui touche leur autel.",
+        "La reine Orlane chantait si bien que les orages se taisaient. Une fièvre l'a emportée, deux ans avant la Bête. Une fièvre, oui.",
+        "Un étranger est arrivé, à ce qu'on dit, et il sent le cheval. Oh. Pardon.",
         "Belle journée pour marcher ! Enfin, tant qu'on reste près du puits.",
     ];
+
+    /// <summary>Où en est l'histoire, vue du village.</summary>
+    public enum Tide { Calm, Restless, Fallen, Restored }
+
+    private static string[] News(Tide tide) => tide switch
+    {
+        Tide.Restless =>
+        [
+            "La terre a grondé, l'autre jour. Depuis, les nuits sont pleines de choses. Rentre avant le soir.",
+            "Mon chien refuse de sortir après le coucher du soleil. C'est la première fois qu'il a raison.",
+        ],
+        Tide.Fallen =>
+        [
+            "La Bête est morte ! On va ajouter ton nom sous la statue de Morcant. En plus petit, il ne reste pas beaucoup de place.",
+            "Le roi est vivant, à ce qu'on dit. Il marmonne des choses sur le pauvre Morcant. Dix ans assis, cela n'arrange personne.",
+            "La Bête est morte, et les nuits sont toujours aussi noires. J'espérais mieux, je te l'avoue.",
+        ],
+        Tide.Restored =>
+        [
+            "On a lu la lettre de la reine sur la place. Mon voisin a démonté la statue de Morcant. Il en fait un poulailler.",
+            "J'ai dormi la fenêtre ouverte. Dix ans que cela ne m'était pas arrivé.",
+            "Les enfants chantent tous la même chanson, maintenant. Avec la fin. Du matin au soir. Avec la fin.",
+        ],
+        _ => [],
+    };
 
     public static string Greeting(Merchant m, int roll) => (m, roll % 3) switch
     {
@@ -120,7 +148,7 @@ public static class Gossip
     }
 
     /// <summary>Réplique numéro <paramref name="turn"/> d'un habitant. Une sur deux aide à trouver quelque chose.</summary>
-    public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn)
+    public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn, Tide tide = Tide.Calm)
     {
         int k = turn + (int)(who.Roll(40) * 12);
         if (k % 2 == 0)
@@ -131,6 +159,9 @@ public static class Gossip
             if (pick < left.Length) return $"{left[pick].Name} ? C'est {Way(home.Position, left[pick].Position)}, à {Far(home.Position, left[pick].Position)} d'ici. Niveau {left[pick].Level}, à ce qu'on dit.";
             if (next != null) return $"J'ai de la famille à {next.Name}, {Way(home.Position, next.Position)}. Compte {Far(home.Position, next.Position)} de marche.";
         }
+        // Les nouvelles fraîches passent avant les vieilles rumeurs.
+        string[] news = News(tide);
+        if (news.Length > 0 && k / 2 % 2 == 0) return news[k / 4 % news.Length];
         return Rumours[k / 2 % Rumours.Length];
     }
 }

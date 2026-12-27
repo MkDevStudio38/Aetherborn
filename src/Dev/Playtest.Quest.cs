@@ -105,6 +105,14 @@ public partial class Playtest
             await Do(Q.Journal.Find(q.Id)!);
             await Conclude(q);
         }
+        if (only < 0)
+        {
+            Check(!Q.KnowsName, "le nom du démon reste inconnu");
+            await Take(Q.Book.Name!);
+            await Do(Q.Journal.Find(QuestBook.NameId)!);
+            Check(Q.KnowsName, "les trois morceaux donnent le nom");
+            await Conclude(Q.Book.Name!);
+        }
         if (only < 0) Check(Q.Journal.Finished($"histoire:{QuestBook.StorySteps - 1}") && Q.Book.Side.All(q => Q.Journal.Finished(q.Id)), $"toutes les quêtes sont accomplies ({Q.Journal.FinishedCount})");
         await Press(Key.J);
         await Shot("q99_journal");
@@ -229,8 +237,8 @@ public partial class Playtest
                     // Le camp peut avoir eu raison du robot, qui ne se défend pas pendant les photos.
                     if (P.Dead) { await Frames(120); await Click("Se relever"); await Arrive(at + new Vector3(0, W.Gen.Height(at.X, at.Z + 17) - at.Y + 0.6f, 17), Vector3.Forward); }
                     if (g.Kind == GoalKind.Chief) break;
-                    Vector3 thing = g.Kind == GoalKind.Free ? place.Captive!.GlobalPosition : place.ToGlobal(g.Guards > 0 ? new Vector3(1.9f, 0, -4.0f) : Vector3.Zero);
-                    thing.Y = W.Gen.Height(thing.X, thing.Z);
+                    Vector3 thing = g.Kind == GoalKind.Free ? place.Captive!.GlobalPosition : place.Thing(i)!.GlobalPosition;
+                    if (g.Depth == null) thing.Y = W.Gen.Height(thing.X, thing.Z);
                     await Reach(thing);
                     await Shot(shot);
                     string prompt = P.Near?.Prompt ?? "rien";
@@ -292,7 +300,13 @@ public partial class Playtest
     private async Task Reach(Vector3 thing)
     {
         var side = new Vector3(0.9f, 0, 1.3f);
-        P.Teleport(thing + side with { Y = W.Gen.Height(thing.X + side.X, thing.Z + side.Z) - thing.Y + 0.2f }, -side);
+        if (thing.Y < W.Gen.Height(thing.X, thing.Z) - 4)
+        {
+            // Au fond d'une grotte : du côté où l'on tient debout.
+            side = new[] { Vector3.Right, Vector3.Left, Vector3.Forward, Vector3.Back }.MinBy(d => W.DensityAt(thing + d * 1.3f + Vector3.Up * 0.9f)) * 1.3f;
+            P.Teleport(thing + side + Vector3.Up * 0.5f, -side);
+        }
+        else P.Teleport(thing + side with { Y = W.Gen.Height(thing.X + side.X, thing.Z + side.Z) - thing.Y + 0.2f }, -side);
         for (int i = 0; i < 3; i++) { P.LookAtPoint(thing + Vector3.Up * 0.7f); await Physics(8); await Frames(3); }
     }
 }

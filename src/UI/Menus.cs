@@ -110,17 +110,18 @@ public partial class MainMenu : Control
     {
         var name = new LineEdit { Text = "Nouvelle aventure", MaxLength = 40, CustomMinimumSize = new Vector2(420, 44), SelectAllOnFocus = true };
         var seed = new LineEdit { PlaceholderText = "au hasard", MaxLength = 40, CustomMinimumSize = new Vector2(420, 44) };
+        var prelude = new CheckButton { ButtonPressed = true, Text = "Commencer par le préambule, au château du roi", TooltipText = "Un quart d'heure environ pour prendre le jeu en main et découvrir l'histoire. Décoche pour arriver directement sur l'île." };
         void Create()
         {
             string s = seed.Text.Trim();
-            _play(new SaveData { Name = name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", Seed = s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff) });
+            _play(SaveData.Fresh(name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff), prelude.ButtonPressed));
         }
         name.TextSubmitted += _ => Create();
         seed.TextSubmitted += _ => Create();
         var col = UiKit.Column(10).With(UiKit.Label("Créer une partie", 26, UiKit.Gold, true),
             UiKit.Label("Nom de la partie"), name,
             UiKit.Label("Graine du monde (facultatif)"), seed,
-            UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted),
+            UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted), prelude,
             UiKit.Row().With(UiKit.Button("Partir à l'aventure", Create, 230), UiKit.Button("Retour", ShowHome, 120)));
         Show(new PanelContainer().With(col));
         name.GrabFocus();
@@ -189,14 +190,16 @@ public partial class Overlay : Control
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add("Clic droit", "Maintenir pour parer au bouclier ; manger, si l'objet en main se mange");
+        Add("Clic droit", "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
         Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
+        Add($"{K(Controls.Dodge)}, {K(Controls.Smash)}", "Esquiver, porter un coup puissant (à apprendre)");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
         Add(K(Controls.Skills), "Compétences et sorts");
         Add(K(Controls.Quests), "Journal des quêtes");
         Add(K(Controls.Jobs), "Métiers");
+        Add(K(Controls.Lore), "Savoirs : ce qui s'apprend, et auprès de qui");
         Add(K(Controls.Recipes), "Toutes les recettes");
         Add(K(Controls.Build), "Construire sa maison");
         Add(K(Controls.Torch), "Allumer la torche");
@@ -207,9 +210,9 @@ public partial class Overlay : Control
     }
 
     /// <summary>Fin de l'histoire : ce qu'elle devient, ce que l'on a accompli, puis l'île reste ouverte.</summary>
-    public static Control EndingScreen(string tale, IReadOnlyList<(string What, string Value)> deeds, Action stay, Action leave)
+    public static Control EndingScreen(string name, string tale, IReadOnlyList<(string What, string Value)> deeds, Action stay, Action leave)
     {
-        Label title = UiKit.Label("La brume est levée", 40, UiKit.Gold, true), text = QuestView.Text(tale, 20, null, 720);
+        Label title = UiKit.Label(name, 40, UiKit.Gold, true), text = QuestView.Text(tale, 20, null, 720);
         title.HorizontalAlignment = text.HorizontalAlignment = HorizontalAlignment.Center;
         var grid = new GridContainer { Columns = deeds.Count, SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         grid.AddThemeConstantOverride("h_separation", 34);
@@ -225,6 +228,34 @@ public partial class Overlay : Control
             l.HorizontalAlignment = HorizontalAlignment.Center;
             grid.AddChild(l);
         }
+    }
+
+    /// <summary>La Bête est à genoux. Le nom se crie d'un clic si le héros l'a retrouvé ; sinon, il peut toujours en tenter un.</summary>
+    public static Control FateScreen(bool known, Action strike, Action restore)
+    {
+        const float Wide = 640;
+        Label title = UiKit.Label("La Bête est à genoux", 38, UiKit.Gold, true), text = QuestView.Text("Elle ne se défend plus. Morcant lui hurle de se relever, et elle te regarde.", 20, null, Wide);
+        Label hint = QuestView.Text(known ? $"Tu connais son nom. Morcant est le seul autre à le savoir, et il vient de le comprendre." : "Elle a un nom, et Morcant l'a effacé. Si tu t'en souviens, crie-le.", 17, UiKit.Muted, Wide);
+        title.HorizontalAlignment = text.HorizontalAlignment = hint.HorizontalAlignment = HorizontalAlignment.Center;
+        var buttons = UiKit.Row(14);
+        buttons.Alignment = BoxContainer.AlignmentMode.Center;
+        buttons.AddChild(UiKit.Button("L'abattre", strike, 200));
+        if (known) buttons.AddChild(UiKit.Button($"Lui rendre son nom : {Story.Cast.Demon}", restore, 340));
+        else
+        {
+            var shout = new LineEdit { PlaceholderText = "Un nom…", MaxLength = 24, CustomMinimumSize = new Vector2(200, 0) };
+            void Try()
+            {
+                if (shout.Text.Trim() == "") return;
+                if (Story.Cast.IsDemon(shout.Text)) { restore(); return; }
+                hint.Text = $"« {shout.Text.Trim()} ! » La Bête ne bronche pas. Ce n'est pas son nom.";
+                shout.Clear();
+                Sfx.Play("grondement", 0.5f);
+            }
+            shout.TextSubmitted += _ => Try();
+            buttons.With(shout, UiKit.Button("Crier ce nom", Try, 160));
+        }
+        return UiKit.Column(24).With(title, text, buttons, hint);
     }
 
     public static Control DeathScreen(string? shelter, Action respawn, Action leave)

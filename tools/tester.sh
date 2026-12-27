@@ -12,11 +12,15 @@ godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --foyers
 godot --headless --fixed-fps 60 -- --essai --metiers
 godot --headless --fixed-fps 60 -- --essai --bouclier
+godot --headless --fixed-fps 60 -- --essai --savoirs
 godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --coffres
 godot --headless --fixed-fps 60 -- --essai --quetes
 godot --headless --fixed-fps 60 -- --essai --chateau
+godot --headless --fixed-fps 60 -- --essai --chateau --nom
+godot --headless --fixed-fps 60 -- --essai --preambule
 godot --headless --fixed-fps 60 -- --essai --ferme
 godot --headless --fixed-fps 60 -- --essai --maison
 godot --headless --fixed-fps 60 -- --essai --nature
+godot --headless -- --essai --bruits
 godot --headless -- --essai --musique          # en temps réel : le son ne s'accélère pas

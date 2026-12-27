@@ -118,7 +118,11 @@ public sealed class CastleState
     public bool Open { get; set; }
     public List<int> Braziers { get; set; } = [];
     public bool Slain { get; set; }
+    /// <summary>La Bête n'a pas été abattue : le héros lui a rendu son nom. Toujours avec <see cref="Slain"/>.</summary>
+    public bool Named { get; set; }
     public bool Freed { get; set; }
+    /// <summary>Le roi a adoubé le héros.</summary>
+    public bool Knighted { get; set; }
     /// <summary>Coffre de la Bête vidé.</summary>
     public bool Looted { get; set; }
     /// <summary>Aélis a quitté le château pour le premier village.</summary>

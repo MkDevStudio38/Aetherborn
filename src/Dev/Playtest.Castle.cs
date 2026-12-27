@@ -98,9 +98,37 @@ public partial class Playtest
             if (i < 3) Check(K.Beast.Element != was, $"à {(3 - i) * 25} % de vie, elle passe {was} -> {K.Beast.Element}");
             if (i == 1) await Shot("h9_combat");
         }
+        bool named = OS.GetCmdlineUserArgs().Contains("--nom");
+        Check(K.Beast is { Down: true, Dead: false } && !K.State.Slain && K.King is { Stone: 1 }, "à bout de forces, la Bête s'effondre sans mourir");
+        P.Teleport(K.Beast!.GlobalPosition + site.Facing * 4.5f + Vector3.Up * 0.2f, -site.Facing);
+        for (int i = 0; i < 900 && Buttons("L'abattre").Count == 0; i++) { if (i == 150) { P.LookAtPoint(K.Beast.Heart); await Frames(3); await Shot("h9b_genoux"); } await Frames(1); }
+        await Frames(50);
+        await Shot("h9c_choix");
+        Check(GetTree().Paused && Buttons("L'abattre").Count == 1 && !Shown().Any(t => t.Contains(Story.Cast.Demon)), "le choix s'affiche, sans livrer le nom");
+        if (named)
+        {
+            // Le joueur attentif l'a entendu au préambule : il peut le crier sans l'avoir cherché.
+            LineEdit shout = GetTree().Root.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().First(l => l.IsVisibleInTree());
+            shout.Text = "Gertrude";
+            await Click("Crier ce nom");
+            Check(GetTree().Paused && Shown().Any(t => t.Contains("ne bronche pas")), "un autre nom ne fait rien");
+            shout.Text = " ashkarel ! ";
+            await Click("Crier ce nom");
+            for (int i = 0; i < 900 && !K.State.Slain; i++) { if (IsInstanceValid(K.Beast)) P.LookAtPoint(K.Beast!.Heart); if (i == 100) await Shot("h9d_nom"); await Frames(1); }
+        }
+        else await Click("L'abattre");
+        await Frames(5);
+        Check(K.State.Named == named && K.Morcant == null, named ? "le démon retrouve son nom et emporte Morcant" : "Morcant disparaît");
         Check(K.State.Slain && Q.Journal.Reached(mine, 2), "la Bête est vaincue");
         await Shot("h10_vaincue");
-        await Frames(150);
+        for (int i = 0; i < 1200 && K.King is not { Stone: 0 }; i++) await Frames(1);
+        Check(K.King is { Stone: 0 }, "le roi se réveille");
+        P.Teleport(site.ToWorld(-2.6f, -16.0f, 0.2f), -site.Facing);
+        for (int k = 0; k < 3; k++) { P.LookAtPoint(K.King!.GlobalPosition + Vector3.Up * 1.2f); await Physics(8); await Frames(2); }
+        await Shot("h10b_roi");
+        Check(P.Near?.Prompt == "parler au roi", $"on peut lui parler ({P.Near?.Prompt})");
+        for (int i = 0; i < 6 && !K.State.Knighted; i++) { await Press(Key.E); await Frames(10); }
+        Check(K.State.Knighted, "il adoube le héros");
         P.Teleport(site.ToWorld(0.3f, -14.6f, 0.2f), -site.Facing);
         for (int k = 0; k < 3; k++) { P.LookAtPoint(site.ToWorld(0, -17.1f, 1.3f)); await Physics(8); await Frames(2); }
         await Shot("h11_cage");
@@ -116,7 +144,7 @@ public partial class Playtest
         for (int i = 0; i < 400 && Buttons("Continuer l'aventure").Count == 0; i++) await Frames(1);
         await Frames(90);
         await Shot("h14_fin");
-        Check(Shown().Contains("La brume est levée"), "l'écran de fin s'affiche");
+        Check(Shown().Contains(named ? "Le premier matin" : "La brume est levée"), "l'écran de fin s'affiche");
         await Click("Continuer l'aventure");
         await Frames(5);
         Check(P.Controllable && !GetTree().Paused, "la partie continue");
@@ -130,9 +158,13 @@ public partial class Playtest
         Check(K.State.Home && K.Guest != null, "Aélis s'installe au premier village");
         if (K.Guest is { } her)
         {
-            Vector3 to = (home.Position - her.GlobalPosition).Normalized() * 1.9f;
-            P.Teleport(her.GlobalPosition + to + Vector3.Up * 0.2f, -to);
-            for (int k = 0; k < 4; k++) { P.LookAtPoint(her.GlobalPosition + Vector3.Up * 1.3f); await Physics(12); await Frames(4); }
+            // Un passant peut se trouver entre eux : on l'aborde alors par un autre côté.
+            for (int side = 0; side < 6 && P.Near != her.Talk; side++)
+            {
+                Vector3 to = ((home.Position - her.GlobalPosition) with { Y = 0 }).Normalized().Rotated(Vector3.Up, side * 1.05f) * 1.9f;
+                P.Teleport(her.GlobalPosition + to + Vector3.Up * 0.2f, -to);
+                for (int k = 0; k < 4; k++) { P.LookAtPoint(her.GlobalPosition + Vector3.Up * 1.3f); await Physics(12); await Frames(4); }
+            }
             await Press(Key.E);
             await Frames(15);
             await Shot("h15_village");
@@ -141,7 +173,7 @@ public partial class Playtest
         Game.Save();
         await Load(SaveStore.List().First(s => s.Name == "Château"));
         await AtCastle();
-        Check(K.State is { Slain: true, Freed: true, Home: true, Looted: true } && K.DoorsOpen && K.Beast == null && K.Captive == null, "la partie rechargée s'en souvient");
+        Check(K.State.Named == named && K.State is { Slain: true, Freed: true, Home: true, Looted: true } && K.DoorsOpen && K.Beast == null && K.Captive == null, "la partie rechargée s'en souvient");
         foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Château")) SaveStore.Delete(s.Id);
     }
 
@@ -183,7 +215,7 @@ public partial class Playtest
             int t = 0, crashes = 0, healed = 0;
             bool dazed = false;
             void Set(string key, bool on) { if (on) Input.ActionPress(key); else Input.ActionRelease(key); }
-            for (; t < 60 * 240 && !P.Dead && K.Beast is { Dead: false } b; t++)
+            for (; t < 60 * 240 && !P.Dead && K.Beast is { Dead: false, Down: false } b; t++)
             {
                 Vector3 to = b.Heart;
                 P.LookAtPoint(to);
@@ -207,7 +239,7 @@ public partial class Playtest
                 lowest = MathF.Min(lowest, P.Health);
             }
             foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Right, Controls.Attack, Controls.Cast, Controls.Jump, Controls.Use }) Input.ActionRelease(key);
-            bool win = !P.Dead && K.State.Slain;
+            bool win = !P.Dead && (K.State.Slain || K.Beast is { Down: true });
             if (win) won++;
             GD.Print($"        {(win ? "victoire" : P.Dead ? "défaite" : "temps écoulé")} en {t / 60} s, vie la plus basse {lowest:0} sur {P.MaxHealth:0}, {crashes} charges dans un mur, {healed} bandages{(win ? "" : $", reste {K.Beast?.Health:0} à la Bête, en {(K.Beast is { } left ? site.ToLocal(left.GlobalPosition) : default)}")}");
             if (P.Dead)

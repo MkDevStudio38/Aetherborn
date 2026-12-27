@@ -38,6 +38,8 @@ public partial class VillageKeeper : Node3D
     public int Quality { get; set; }
     /// <summary>Consulté avant de bavarder avec un promeneur ; vrai si la conversation est prise en charge (quêtes).</summary>
     public Func<Villager, Village, bool>? Errand { get; set; }
+    /// <summary>Consulté quand on parle à l'aubergiste ; vrai s'il a encore quelque chose à enseigner.</summary>
+    public Func<Villager, Village, bool>? Teach { get; set; }
     public IEnumerable<Village> Raised => _shown.Values.OfType<Village>();
     /// <summary>Le héros veut se servir d'un poste de travail.</summary>
     public Action<Crafts.Bench> Work { get; set; } = _ => { };
@@ -137,6 +139,9 @@ public partial class VillageKeeper : Node3D
         Slept();
     }
 
+    /// <summary>Où en est l'histoire : les conversations en dépendent.</summary>
+    public Func<Gossip.Tide> Tide { get; set; } = () => Gossip.Tide.Calm;
+
     private void Speak(Villager who, Village where)
     {
         if (who.Trade is { } kind)
@@ -147,6 +152,7 @@ public partial class VillageKeeper : Node3D
             return;
         }
         if (!who.Host && Errand?.Invoke(who, where) == true) return;
+        if (who.Host && where.Hosts.IndexOf(who) == 0 && Teach?.Invoke(who, where) == true) return;
         if (who.Inside)
         {
             bool inn = where.Site.Plan.Buildings[Village.Tavern] == who.Home!.Of;
@@ -161,7 +167,7 @@ public partial class VillageKeeper : Node3D
             Sfx.Play("clic", 0.5f);
             return;
         }
-        _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++));
+        _say(who.Title, Gossip.Line(who.Who, where.Site, _world.Gen, _cleared, who.Said++, Tide()));
         Sfx.Play("clic", 0.5f);
     }
 }
