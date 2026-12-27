@@ -10,7 +10,7 @@ namespace Aetherborn.Updates;
 public enum UpdateState { Off, Checking, Current, Available, Preparing, Downloading, Ready, Failed, Locked, Offline }
 
 /// <summary>
-/// Cherche une version plus récente au lancement, la prépare en arrière-plan, puis l'installe au redémarrage.
+/// Cherche une version plus récente au lancement puis toutes les dix minutes, la prépare en arrière-plan, puis l'installe au redémarrage.
 /// Tout le travail se fait sur un fil peu prioritaire, pour ne pas gêner la partie en cours.
 /// </summary>
 public sealed class Updater : IDisposable
@@ -23,6 +23,7 @@ public sealed class Updater : IDisposable
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ManualResetEventSlim _go = new();
+    private readonly AutoResetEvent _again = new(false);
     private Thread? _worker;
     private volatile UpdateState _state;
     private long _done, _total;
@@ -92,7 +93,24 @@ public sealed class Updater : IDisposable
     /// <summary>Le joueur demande le téléchargement.</summary>
     public void Fetch() => _go.Set();
 
+    /// <summary>Le joueur ne veut pas attendre la prochaine recherche.</summary>
+    public void Search() => _again.Set();
+
+    /// <summary>Une version peut paraître pendant que le jeu tourne : tant que rien n'est trouvé, on cherche de temps en temps.</summary>
     private void Work()
+    {
+        TimeSpan pause = TimeSpan.FromSeconds(int.Parse(Arg("rythme") ?? "600"));
+        while (true)
+        {
+            Seek();
+            if (_state is not (UpdateState.Off or UpdateState.Current or UpdateState.Offline)) return;
+            int woken = WaitHandle.WaitAny([_stop.Token.WaitHandle, _again], pause);
+            if (woken == 0) return;
+            if (woken == 1) _state = UpdateState.Checking;      // sinon, la recherche reste discrète
+        }
+    }
+
+    private void Seek()
     {
         try
         {

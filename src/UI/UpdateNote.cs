@@ -34,6 +34,7 @@ public partial class UpdateNote : VBoxContainer
         Install = install;
     }
 
+    private const string Look = "Chercher une mise à jour";
     private Action Install { get; } = () => { };
 
     public override void _Process(double delta)
@@ -46,14 +47,14 @@ public partial class UpdateNote : VBoxContainer
         (string text, string notes, string act, Action? press) = state switch
         {
             UpdateState.Checking => ($"{here}, recherche d'une mise à jour…", "", "", null),
-            UpdateState.Current => Updater.JustInstalled ? ($"{here} installée", _updater.Next?.Notes ?? "", "", null) : ($"{here}, à jour", "", "", null),
+            UpdateState.Current => Updater.JustInstalled ? ($"{here} installée", _updater.Next?.Notes ?? "", Look, _updater.Search) : ($"{here}, à jour", "", Look, _updater.Search),
             UpdateState.Available => ($"{here}. La version {next} est disponible.", _updater.Next!.Notes, "Télécharger la mise à jour", _updater.Fetch),
             UpdateState.Preparing => ($"Préparation de la version {next}…", "", "", null),
             UpdateState.Downloading => (_text.Text, "", "", null),
             UpdateState.Ready => ($"La version {next} est prête. Sinon, elle s'installera au prochain lancement.", _updater.Next!.Notes, "Installer et relancer le jeu", Install),
             UpdateState.Failed => ($"La version {next} n'a pas pu s'installer. Ton jeu et tes parties sont intacts.", "", "Ouvrir la page de téléchargement", Browse),
             UpdateState.Locked => ($"La version {next} est disponible, mais le dossier du jeu est protégé. Déplace-le, par exemple dans tes documents.", "", "Ouvrir la page de téléchargement", Browse),
-            UpdateState.Offline => ($"{here}. Impossible de chercher une mise à jour pour le moment.", "", "", null),
+            UpdateState.Offline => ($"{here}. Impossible de chercher une mise à jour pour le moment.", "", Look, _updater.Search),
             _ => (here, "", "", (Action?)null),
         };
         (_text.Text, _notes.Text, _act.Text, _press) = (text, notes, act, press);

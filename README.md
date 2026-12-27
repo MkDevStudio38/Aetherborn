@@ -8,7 +8,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 1. Décompresse l'archive de ton système.
 2. Lance `Aetherborn.exe` (Windows) ou `Aetherborn.x86_64` (Linux).
 
-Le jeu se met ensuite à jour tout seul. Au lancement, il cherche une version plus récente, télécharge en arrière-plan les seuls morceaux qui ont changé, puis s'installe quand on relance le jeu.
+Le jeu se met ensuite à jour tout seul. Au lancement, puis toutes les dix minutes, il cherche une version plus récente, télécharge en arrière-plan les seuls morceaux qui ont changé, puis s'installe quand on relance le jeu.
 Une option coupe le téléchargement automatique. Les parties sont enregistrées ailleurs que dans le dossier du jeu : une mise à jour n'y touche pas.
 
 | Touche (clavier AZERTY) | Action |
@@ -137,7 +137,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 `src/Updates/Chunks.cs` découpe chaque fichier selon son contenu, en morceaux d'environ 40 Ko. Une version publiée comprend la liste des morceaux et un paquet qui les contient tous, comprimés.
 Le jeu lit `version.json`, compare la liste avec ses propres fichiers et ne demande que les morceaux absents. Il reconstitue la nouvelle version dans un dossier `maj`, à côté de lui, puis vérifie l'empreinte de chaque fichier.
 Un programme ne peut pas se remplacer lui-même sous Windows : au lancement suivant, la nouvelle version démarre sans affichage depuis `maj`, attend que l'ancienne se ferme, échange les fichiers (`Workshop.cs`) et relance le jeu. En cas d'erreur, l'ancienne version est remise en place, et le jeu propose le téléchargement à la main.
-`-- --depot=http://127.0.0.1:8765/releases` fait lire les versions ailleurs, pour un essai.
+`-- --depot=http://127.0.0.1:8765/releases` fait lire les versions ailleurs, pour un essai, et `--rythme=5` les cherche toutes les cinq secondes.
 
 ### Fonctionnement des donjons
 
