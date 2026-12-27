@@ -13,7 +13,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
 | Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner, sinon lancer le sort choisi |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ; sans bouclier, lancer le sort choisi |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
@@ -35,13 +35,17 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
-- Un premier monstre, le gobelin, et une suite d'objectifs pour débuter.
+- Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
+- Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
+- Une suite d'objectifs pour débuter.
 - Huit donjons par île, avec squelettes, feux follets et un gardien. Une colonne de lumière les signale de loin.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
+- Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
+- Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
 - Sept métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste, fermier.
 - Des champs : une houe pour labourer, quatre cultures (blé, carottes, choux, citrouilles) et un arrosoir qui double la pousse.
@@ -58,6 +62,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
+- Quatorze musiques originales selon la région, l'heure et le moment : promenade, village, donjon, combat, château. Leur volume se règle à part.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -88,7 +93,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
 | `src/Magic` | Éléments, sorts et leurs effets |
-| `src/Items` | Objets, recettes, sac, équipement |
+| `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
 | `src/Core` | Déroulement de la partie, sauvegardes, options, sons |
@@ -104,10 +109,15 @@ La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les run
 ### Fonctionnement des villages
 
 Les emplacements, les plans, les noms et les arrivages se déduisent de la graine de l'île. Le terrain est aplani sous chaque village, et aucune grotte n'y débouche.
-Les monstres n'entrent pas au village et l'on ne peut pas y creuser. Les maisons des villageois ne se visitent pas.
+Les monstres n'entrent pas au village et l'on ne peut pas y creuser.
 Toutes les règles du commerce sont dans `src/Villages/Market.cs` : une ligne par marchandise, une par troc. Chaque étal se regarnit tous les jours de jeu, et la bourse des marchands est limitée.
 Les tests vérifient qu'acheter, fabriquer ou troquer puis revendre ne rapporte jamais d'or.
 `--essai --village` joue une visite complète, `--essai --galerie-village --images=dossier` photographie les villages, et `--essai --mesure-village` mesure leur coût.
+
+Toutes les maisons se visitent. `Room` décrit l'intérieur d'un bâtiment (fenêtres, meubles, trajet de l'habitant), `RoomArt` en tire un modèle et `Dwelling` gère la porte.
+Un intérieur n'est construit qu'à moins de 13 m de sa porte, et ne s'affiche que porte ouverte ou héros dedans. La lampe de la place éclaire alors la pièce : aucune lumière ne s'ajoute.
+Le soir, chaque promeneur rentre chez lui par sa porte. L'aubergiste et l'ancien ne sortent jamais. Une partie enregistrée dans une maison reprend devant sa porte.
+`--essai --foyers` visite les six bâtiments, `--essai --galerie-foyers --numero=2 --images=dossier` les photographie, et `--essai --mesure-foyers` mesure leur coût.
 
 ### Fonctionnement des coffres
 
@@ -122,6 +132,21 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
+
+### Fonctionnement du bouclier
+
+`src/Items/Shields.cs` contient les boucliers et la règle de la garde : un coup de face est amorti contre de l'énergie. À bout d'énergie, la garde se brise.
+Levé moins d'un quart de seconde avant le coup, il l'annule, déséquilibre l'attaquant et renvoie les traits à leur tireur. Les coups au sol et les charges s'amortissent, sans parade parfaite.
+`Player.TakeDamage` lit la direction du coup dans son élan : une nouvelle attaque se pare d'elle-même si son élan va de l'attaquant vers le héros.
+`--essai --bouclier` vérifie tout, et photographie les modèles avec `--images=dossier`. `--garde=1` avec `--melee`, ou `--garde=bouclier_fer` avec `--fauve`, fait combattre le robot au bouclier.
+
+### Fonctionnement des monstres de la nature
+
+`src/Entities/Wilds.cs` dit qui rôde dans chaque région, de jour, de nuit et sous terre. `Spawner` les fait apparaître hors de vue, seuls ou en meute, plus coriaces loin du départ.
+`Monster` contient leur table (vie, vitesse, butin) et leurs attaques : bond, charge, crachat, coup au sol, venin. `Prowler` anime le corps des bêtes avec le shader des animaux de la ferme.
+Ajouter une bête = une sculpture dans `tools/monstres.py`, une allure dans `Prowler.Forms`, une ligne dans la table de `Monster` et une entrée dans `Wilds`.
+Le venin ronge la vie sans jamais tuer. Un conseil s'affiche à la première rencontre de chaque bête.
+`--essai --nature` éprouve les attaques et livre des duels, `--essai --galerie-monstres --images=dossier` photographie, et `--essai --mesure-nature` mesure le coût.
 
 ### Fonctionnement du château
 
@@ -159,6 +184,13 @@ Poser une fondation déblaie la terre qui dépasserait du plancher. On ne bâtit
 Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient à travers ses murs. Une seule flamme, la plus proche, éclaire vraiment.
 `--essai --maison` bâtit, meuble et habite une maison, `--essai --galerie-maison --images=dossier` photographie trois exemples, et `--essai --mesure-maison` en mesure le coût.
 
+### Fonctionnement de la musique
+
+`Conductor` choisit le morceau, sans rien savoir du son, et `Music` le joue avec des fondus. `Game.Listen` leur décrit le moment.
+En promenade, un morceau va à son terme, puis l'île se tait une minute environ. Un combat l'interrompt, et l'air reprend ensuite où il en était.
+Les morceaux sont écrits note par note dans `tools/musique.py`, et joués par FluidSynth. En ajouter un = une fonction dans ce script et une ligne dans `Conductor`.
+`--essai --musique` parcourt une partie, en temps réel, et `--son=fichier.wav` enregistre ce que l'on y entend.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -171,6 +203,7 @@ Les quêtes pourront s'y brancher. `JobRaised` signale chaque niveau de métier.
 ## Licences
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
+Les musiques sont originales. Leurs instruments viennent de la banque de sons MuseScore_General, sous licence MIT (`assets/musique/LICENCE-instruments.txt`).
 
 ## Textures et personnages
 
@@ -184,7 +217,9 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |
 | `tools/squelette.py PHOTOS` | Squelette |
 | `tools/bete.py` | Bête du château, sans photo |
+| `tools/monstres.py` | Bêtes hostiles de l'île, sans photo |
 | `tools/animaux.py` | Animaux et leur pelage, sans photo |
+| `tools/musique.py` | Toutes les musiques (demande FluidSynth, ffmpeg et la banque MuseScore_General) |
 
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.

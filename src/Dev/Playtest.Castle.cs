@@ -173,7 +173,7 @@ public partial class Playtest
             await Load(new SaveData
             {
                 Name = "Fauve", Seed = seed, Clock = 0.42, Inventory = [new(0, Arg("arme") ?? "lame_air", 1), new(1, "bandage", 5)], Spells = [.. Elements.All.Select(e => e.Id())], Spell = "feu", Skills = new() { ["vigueur"] = 2, ["lame"] = 2, ["reserve"] = 1 },
-                Worn = new() { ["Head"] = "heaume_ancien", ["Chest"] = "plastron_ancien", ["Feet"] = "bottes_vent" }, Castle = new() { Open = true, Braziers = [0, 1, 2, 3] },
+                Worn = new() { ["Head"] = "heaume_ancien", ["Chest"] = "plastron_ancien", ["Feet"] = "bottes_vent", ["Shield"] = Arg("garde") ?? "" }, Castle = new() { Open = true, Braziers = [0, 1, 2, 3] },
             });
             Castle.CastleSite site = await AtCastle();
             P.Teleport(site.ToWorld(0, 6, 0.3f), -site.Facing);
@@ -194,7 +194,11 @@ public partial class Playtest
                 Beast body = b.GetChildren().OfType<Beast>().First();
                 bool warned = body.Windup > 0.35f || body.Rushing;
                 bool flee = !dazed && warned && body.Move is BeastMove.Claw or BeastMove.Slam && warned, dodge = !dazed && warned && body.Move is BeastMove.Charge or BeastMove.Breath && warned;
-                Set(Controls.Forward, d > 2.6f && !flee && !dodge); Set(Controls.Back, flee && d < 8); Set(Controls.Right, dodge); Set(Controls.Attack, d < 3.6f && !flee && t % 12 < 6);
+                // Au bouclier (--garde=bouclier_fer), il pare les griffes et le souffle au lieu de s'écarter.
+                bool hold = Arg("garde") != null && !dazed && (warned || body.Swing is >= 0 and < 0.4f) && body.Move is (BeastMove.Claw or BeastMove.Breath);
+                if (hold) flee = dodge = false;
+                Set(Controls.Use, hold);
+                Set(Controls.Forward, d > 2.6f && !flee && !dodge && !hold); Set(Controls.Back, flee && d < 8); Set(Controls.Right, dodge); Set(Controls.Attack, d < 3.6f && !flee && !hold && t % 12 < 6);
                 Set(Controls.Jump, flee && body.Move == BeastMove.Slam && body.Windup > 0.82f);
                 if (t % 240 == 0 && Elements.All.First(e => e.Against(b.Element) > 1) is var weak) P.SelectSpell(weak);
                 Set(Controls.Cast, d > 4 && t % 40 < 5);
@@ -202,7 +206,7 @@ public partial class Playtest
                 await Physics(1);
                 lowest = MathF.Min(lowest, P.Health);
             }
-            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Right, Controls.Attack, Controls.Cast, Controls.Jump }) Input.ActionRelease(key);
+            foreach (string key in new[] { Controls.Forward, Controls.Back, Controls.Right, Controls.Attack, Controls.Cast, Controls.Jump, Controls.Use }) Input.ActionRelease(key);
             bool win = !P.Dead && K.State.Slain;
             if (win) won++;
             GD.Print($"        {(win ? "victoire" : P.Dead ? "défaite" : "temps écoulé")} en {t / 60} s, vie la plus basse {lowest:0} sur {P.MaxHealth:0}, {crashes} charges dans un mur, {healed} bandages{(win ? "" : $", reste {K.Beast?.Health:0} à la Bête, en {(K.Beast is { } left ? site.ToLocal(left.GlobalPosition) : default)}")}");

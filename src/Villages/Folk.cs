@@ -36,6 +36,16 @@ public sealed record Person(string Name, bool Woman, int Seed)
         return new Person(free[(int)(Noise.Unit(salt, 33, site.Seed) * free.Length)], woman, site.Seed + salt * 131);
     }
 
+    /// <summary>L'aubergiste et l'ancien : des prénoms que ni les habitants ni l'autre ne portent.</summary>
+    public static Person Keeper(VillageSite site, int count) => Stranger(site, count, 90);
+    public static Person Elder(VillageSite site, int count)
+    {
+        string taken = Keeper(site, count).Name;
+        int salt = 91;
+        while (Stranger(site, count, salt).Name == taken) salt++;
+        return Stranger(site, count, salt);
+    }
+
     public float Roll(int k) => Noise.Unit(k, 9, Seed);
 }
 
@@ -78,6 +88,36 @@ public static class Gossip
         (_, 1) => "Les champignons du matin sont les meilleurs. Je les achète aussi.",
         _ => "L'éther pique un peu la langue. C'est normal.",
     };
+
+    private static readonly string[] Inns =
+    [
+        "Six pièces la nuit, le lit est derrière le paravent. Les draps sont propres, enfin, presque.",
+        "Assieds-toi, le feu est à tout le monde. C'est la bière qui se paie.",
+        "On dort mieux ici que sous un sapin, et les gobelins ne frappent pas à ma porte.",
+        "Le ragoût ? Il mijote dehors. Sers-toi de la marmite, tant que tu la rinces.",
+    ];
+
+    private static readonly string[] Elders =
+    [
+        "J'ai connu l'île avant la brume. Du haut de la colline, on voyait les toits du château.",
+        "Mes jambes ne vont plus jusqu'au puits. Alors c'est le monde qui vient jusqu'à moi.",
+        "De mon temps, on fermait les portes à clé. Et puis on a perdu les clés.",
+        "Regarde derrière les maisons, un jour. Les gens y oublient de ces choses…",
+    ];
+
+    private static readonly string[] Hearths =
+    [
+        "Entre, la porte n'est jamais fermée. Essuie tes bottes, c'est tout ce qu'on demande.",
+        "Il fait meilleur ici que dehors, à cette heure. Approche-toi.",
+        "J'allais me coucher, mais on a toujours une minute pour un voyageur.",
+    ];
+
+    /// <summary>Ce que l'on dit chez soi, à qui pousse la porte.</summary>
+    public static string AtHome(Person who, bool host, bool inn, int turn)
+    {
+        string[] lines = !host ? Hearths : inn ? Inns : Elders;
+        return lines[(turn + (host ? 0 : (int)(who.Roll(41) * 3))) % lines.Length];
+    }
 
     /// <summary>Réplique numéro <paramref name="turn"/> d'un habitant. Une sur deux aide à trouver quelque chose.</summary>
     public static string Line(Person who, VillageSite home, WorldGen gen, Func<DungeonSite, bool> cleared, int turn)

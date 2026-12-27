@@ -68,6 +68,10 @@ public partial class Sfx : Node
         Add("coffre", 0.6f, t => Sin(210 + 90 * t + 14 * Sin(31, t), t) * 0.14f * MathF.Exp(-t * 4) + (t > 0.26f ? Sin(1180, t) * 0.15f * MathF.Exp(-(t - 0.26f) * 12) : 0));
         Add("porte", 1.6f, t => (rumble += (Noise() - rumble) * 0.07f) * 2.8f * MathF.Sin(MathF.PI * t / 1.6f));
         Add("equiper", 0.2f, t => (Sin(840, t) * 0.14f + Sin(1330, t) * 0.12f + Noise() * 0.14f) * MathF.Exp(-t * 22));
+        // Bouclier : un choc mat ; une parade parfaite qui tinte ; une garde qui cède.
+        Add("bouclier", 0.24f, t => (Sin(210 - t * 260, t) * 0.5f + Sin(640, t) * 0.18f + Noise() * 0.3f) * MathF.Exp(-t * 24));
+        Add("parade", 0.7f, t => (Sin(1480, t) * 0.2f + Sin(2217, t) * 0.14f + Sin(3710, t) * 0.07f) * MathF.Exp(-t * 6.5f) + Noise() * 0.35f * MathF.Exp(-t * 80));
+        Add("garde_brisee", 0.5f, t => (Sin(150 - t * 160, t) * 0.6f + Noise() * 0.4f) * MathF.Exp(-t * 11) + Sin(410 - t * 300, t) * 0.18f * MathF.Exp(-t * 8));
         Add("pieces", 0.4f, t => (Sin(2350, t) + Sin(3140, t) * 0.6f) * 0.13f * (MathF.Exp(-t * 26) + (t > 0.09f ? MathF.Exp(-(t - 0.09f) * 22) : 0)));
         Add("enclume", 0.55f, t => (Sin(1720, t) * 0.2f + Sin(2890, t) * 0.12f + Sin(4210, t) * 0.07f) * MathF.Exp(-t * 9) + Noise() * 0.3f * MathF.Exp(-t * 90));
         // Bêtes de la ferme : une voix rauque qui glisse, filtrée comme par une gorge.
@@ -77,6 +81,13 @@ public partial class Sfx : Node
         Add("mouton", 0.8f, t => Cry(330 - 50 * t, 0.3f, 0.03f) * (0.55f + 0.45f * Sin(9.5f, t)) * 0.38f * MathF.Min(1, t * 20) * MathF.Min(1, (0.8f - t) * 5));
         Add("cochon", 0.5f, t => (Cry(88 + 30 * Sin(6, t), 0.22f, 0.35f) * 0.4f + Noise() * 0.16f) * MathF.Max(0, MathF.Sin(MathF.Tau * t / 0.25f)) * MathF.Min(1, (0.5f - t) * 8));
         Add("poule", 0.75f, t => Cry(t < 0.5f ? 460 - 500 * (t % 0.17f) : 520 + 420 * (t - 0.5f), 0.4f, 0.04f) * 0.32f * (t < 0.5f ? MathF.Exp(-(t % 0.17f) * 26) : MathF.Min(1, (0.75f - t) * 8)));
+        // Bêtes hostiles.
+        Add("loup", 0.75f, t => Cry(92 + 34 * MathF.Sin(MathF.PI * t / 0.75f) + 14 * Sin(23, t), 0.16f, 0.22f) * 0.75f * MathF.Min(1, t * 14) * MathF.Min(1, (0.75f - t) * 5) * (0.7f + 0.3f * Sin(31, t)));
+        Add("jappement", 0.28f, t => Cry(620 - 900 * t, 0.35f, 0.03f) * 0.4f * MathF.Min(1, t * 40) * MathF.Exp(-t * 9));
+        Add("sanglier", 0.7f, t => (Cry(70 + 60 * MathF.Max(0, t - 0.35f), 0.2f, 0.4f) * 0.6f + Noise() * 0.12f) * (0.55f + 0.45f * MathF.Sign(Sin(8.5f, t))) * MathF.Min(1, (0.7f - t) * 6));
+        float husk = 0;
+        Add("chitine", 0.45f, t => (Noise() - (husk += (Noise() - husk) * 0.5f)) * 0.34f * MathF.Exp(-(t % 0.045f) * 75) * MathF.Min(1, (0.45f - t) * 6) + Noise() * 0.05f * MathF.Min(1, t * 6) * MathF.Min(1, (0.45f - t) * 6));
+        Add("crapaud", 0.6f, t => Cry(74 + 18 * t, 0.12f, 0.02f) * 1.1f * (0.4f + 0.6f * MathF.Max(0, Sin(24, t))) * MathF.Min(1, t * 12) * MathF.Min(1, (0.6f - t) * 6));
         Add("lait", 0.9f, t => Noise() * 0.24f * MathF.Exp(-(t % 0.3f) * 13) * MathF.Min(1, t % 0.3f * 40));
         Add("tonte", 0.7f, t => (Noise() * 0.26f + Sin(2600, t) * 0.07f) * MathF.Exp(-(t % 0.175f) * 32));
         float drip = 0;
@@ -104,7 +115,7 @@ public partial class Sfx : Node
         AudioStreamPlayer v = s._voices[s._next = (s._next + 1) % s._voices.Length];
         v.Stream = wav;
         v.VolumeDb = Mathf.LinearToDb(MathF.Max(volume, 0.001f));
-        v.PitchScale = 0.92f + GD.Randf() * 0.16f;
+        v.PitchScale = name == "voix" ? 1 : 0.92f + GD.Randf() * 0.16f;          // une chanson reste juste
         v.Play();
     }
 }

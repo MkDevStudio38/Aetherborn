@@ -31,6 +31,7 @@ public partial class Game : Node
     public Farm.FarmKeeper? Farm { get; private set; }
     public bool Playing { get; private set; }
 
+    public Music Music { get; private set; } = null!;
     public AutoScaler Scaler { get; } = new();
     private CanvasLayer _ui = null!;
     private Theme _theme = null!;
@@ -52,6 +53,8 @@ public partial class Game : Node
     private MainMenu? _menu;
     private double _autoSave, _menuTime;
     private float _menuAngle;
+    /// <summary>L'histoire vient de s'achever : la musique de fin va à son terme, même si la partie reprend.</summary>
+    private bool _finale;
 
     public override async void _Ready()
     {
@@ -61,6 +64,7 @@ public partial class Game : Node
         Settings = Settings.Load();
         Settings.Apply(GetViewport());
         AddChild(new Sfx());
+        AddChild(Music = new Music(Listen));
         FrameClock.Install(this);
         AddChild(_ui = new CanvasLayer());
         _theme = UiKit.BuildTheme();
@@ -103,7 +107,7 @@ public partial class Game : Node
 
     private void Clear()
     {
-        Playing = false;
+        Playing = _finale = false;
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
@@ -150,7 +154,7 @@ public partial class Game : Node
         Player.Setup(World, events, Settings, save);
         AddChild(Player);
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
-        Spawner.Setup(World, Player, Sky, events);
+        Spawner.Setup(World, Player, Sky, events, save);
         AddChild(Spawner);
         Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(Keeper);
@@ -199,6 +203,7 @@ public partial class Game : Node
         AddUi(_chest = new ChestPanel());
         _chest.Setup(Player);
         Villages!.Work = OpenBench;
+        Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
         ShowLoading();
@@ -417,6 +422,7 @@ public partial class Game : Node
         GetTree().Paused = true;
         SetMenuOpen(true);
         Sfx.Play("voix", 0.7f);
+        _finale = true;
         VillageSite home = World!.Gen.Villages[0];
         var played = TimeSpan.FromSeconds(save.PlaySeconds);
         int slain = 0, cleared = 0;
@@ -429,6 +435,25 @@ public partial class Game : Node
             Resume, Leave));
         Control screen = _overlay;
         screen.CreateTween().TweenProperty(screen, "modulate:a", 1f, 1.2f).From(0f);
+    }
+
+    /// <summary>Ce que la musique doit savoir du moment.</summary>
+    private Scene Listen()
+    {
+        if (_menu != null) return new Scene(Mood.Menu);
+        if (_finale && Music.Finished("fin")) _finale = false;
+        if (!Playing || Player is not { Dead: false } hero) return new Scene(Mood.Silence);
+        Vector3 at = hero.GlobalPosition;
+        bool fight = false;
+        foreach (Monster m in Monster.Alive(GetTree())) if (m.Angry && m.GlobalPosition.DistanceSquaredTo(at) < 24 * 24) { fight = true; break; }
+        Mood mood = Castle!.Foe != null ? Mood.Beast
+            : fight ? Mood.Fight
+            : _finale ? Mood.Ending
+            : Keeper!.Inside != null ? Mood.Deep
+            : Castle.Haunting ? Castle.State.Open ? Mood.Castle : Mood.Silence          // devant la brume, on n'entend qu'elle
+            : Sky!.Underground > 0.7f ? Mood.Deep
+            : Villages!.Current != null && !Sky.IsNight ? Mood.Village : Mood.Open;
+        return new Scene(mood, hero.CurrentBiome, Sky!.IsNight);
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -488,7 +513,7 @@ public partial class Game : Node
         bool running = Playing && !GetTree().Paused;
         Vector3 eye = Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
-        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true);
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true || Villages.Roofed);
         if (_loading != null)
         {
             float ready = World.Readiness(Player.GlobalPosition);

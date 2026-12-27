@@ -15,16 +15,16 @@ public partial class Leaf : Node3D
     private readonly CollisionShape3D _shape = null!;
     private readonly float _swing;
     private readonly string _what = "";
-    private Interactable _touch = null!;
+    private Interactable? _touch;
     public bool Open { get; private set; }
-    public Interactable Touch => _touch;
+    public Interactable Touch => _touch!;
 
     public Leaf() { }
     /// <param name="wide">Largeur, négative si la charnière est à droite.</param>
     /// <param name="swing">Angle une fois ouvert.</param>
     public Leaf(VillageKit model, string what, float wide, float high, float swing, uint layer, bool open)
     {
-        (_what, _swing, Open) = (what, swing, open);
+        (_what, _swing, Open, Toggled) = (what, swing, open, Toggle);
         AddChild(new MeshInstance3D { Mesh = model.Build(VillageArt.Material), VisibilityRangeEnd = 120 });
         Solid = new StaticBody3D { CollisionLayer = layer, CollisionMask = 0 };
         Solid.AddChild(_shape = new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(MathF.Abs(wide), high, 0.1f) }, Position = new Vector3(wide / 2, high / 2, 0), Disabled = open });
@@ -35,16 +35,23 @@ public partial class Leaf : Node3D
     public StaticBody3D Solid { get; } = null!;
 
     /// <summary>Point où la main agit : il reste en place quand le battant tourne.</summary>
-    public Interactable Handle(Vector3 at) => _touch = new Interactable(Prompt, Toggle) { Position = at, Reach = 1.9f };
+    public Interactable Handle(Vector3 at) => _touch = new Interactable(Prompt, () => Toggled()) { Position = at, Reach = 1.9f };
     private string Prompt => (Open ? "fermer " : "ouvrir ") + _what;
 
-    public void Toggle()
+    /// <summary>Ce que fait la main sur la porte. Par défaut, l'ouvrir ou la fermer.</summary>
+    public Action Toggled { get; set; } = null!;
+
+    public void Toggle() => Set(!Open);
+
+    /// <param name="loud">Force du grincement, 0 si on ne l'entend pas.</param>
+    public void Set(bool open, float loud = 0.45f)
     {
-        Open = !Open;
-        _touch.Prompt = Prompt;
+        if (Open == open) return;
+        Open = open;
+        if (_touch != null) _touch.Prompt = Prompt;
         _shape.SetDeferred(CollisionShape3D.PropertyName.Disabled, Open);
         CreateTween().TweenProperty(this, "rotation:y", Open ? _swing : 0f, 0.35f).SetTrans(Tween.TransitionType.Sine);
-        Sfx.Play("bois", 0.45f);
+        if (loud > 0.02f) Sfx.Play("bois", loud);
     }
 }
 

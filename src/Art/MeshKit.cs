@@ -92,6 +92,38 @@ public sealed class MeshKit
         return this;
     }
 
+    /// <summary>Plaque bombée, face vers +Z : boucliers. Le contour tourne dans le sens inverse des aiguilles autour du centre.</summary>
+    public MeshKit Plate(Vector2[] outline, Vector3 center, float dome, float thick, Color color)
+    {
+        const int Rings = 4;
+        float reach = 0.001f;
+        Vector2 middle = Vector2.Zero;
+        foreach (Vector2 p in outline) { reach = MathF.Max(reach, MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y))); middle += p / outline.Length; }
+        Vert At(int i, int ring, bool front)
+        {
+            Vector2 rim = outline[i % outline.Length], p = middle + (rim - middle) * (ring / (float)Rings);
+            float r = p.Length() / reach;
+            var n = new Vector3(p.X, p.Y, 0) / reach * (2 * dome / reach) + Vector3.Back;
+            return new(center + new Vector3(p.X, p.Y, dome * MathF.Max(0, 1 - r * r) - (front ? 0 : thick)), front ? n.Normalized() : -n.Normalized(), front ? color : color.Darkened(0.4f), new(0.5f + p.X / reach / 2, 0.5f - p.Y / reach / 2));
+        }
+        for (int i = 0; i < outline.Length; i++)
+        {
+            foreach (bool front in new[] { true, false })
+                for (int ring = 0; ring < Rings; ring++)
+                {
+                    Tri(At(i, ring, front), At(i, ring + 1, front), At(i + 1, ring + 1, front));
+                    if (ring > 0) Tri(At(i, ring, front), At(i + 1, ring + 1, front), At(i + 1, ring, front));
+                }
+            Vector2 side = (outline[(i + 1) % outline.Length] - outline[i]).Orthogonal();
+            var o = new Vector3(-side.X, -side.Y, 0).Normalized();
+            if (o.Dot(new Vector3(outline[i].X - middle.X, outline[i].Y - middle.Y, 0)) < 0) o = -o;
+            Vert a = At(i, Rings, true) with { N = o }, b = At(i + 1, Rings, true) with { N = o }, c = At(i, Rings, false) with { N = o, C = color }, d = At(i + 1, Rings, false) with { N = o, C = color };
+            Tri(a, b, c);
+            Tri(b, d, c);
+        }
+        return this;
+    }
+
     private static readonly int[] IcoFaces = [0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1];
 
     /// <summary>Boule lisse, bosselée au hasard. <paramref name="level"/> : finesse (0 à 3). <paramref name="cuts"/> : plans de cassure, pour les rochers.</summary>

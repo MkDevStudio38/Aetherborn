@@ -5,8 +5,8 @@ using Aetherborn.Core;
 
 namespace Aetherborn.Crafts;
 
-/// <summary>Renfort passager donné par un plat ou une potion.</summary>
-public enum Boon { None, Force, Stone, Wind, Spring, Vigour, Healing }
+/// <summary>Renfort passager donné par un plat ou une potion. Seul le venin est un mal.</summary>
+public enum Boon { None, Force, Stone, Wind, Spring, Vigour, Healing, Venom }
 
 /// <summary>Renforts en cours, avec leur temps restant en secondes de jeu.</summary>
 public sealed class Boons
@@ -14,11 +14,11 @@ public sealed class Boons
     private readonly Dictionary<Boon, float> _left = [];
     public IEnumerable<(Boon Boon, float Left)> Active => _left.OrderBy(k => k.Key).Select(k => (k.Key, k.Value));
 
-    public static string Name(Boon b) => b switch { Boon.Force => "Force", Boon.Stone => "Peau de pierre", Boon.Wind => "Vent arrière", Boon.Spring => "Source d'éther", Boon.Vigour => "Vigueur", Boon.Healing => "Guérison", _ => "" };
+    public static string Name(Boon b) => b switch { Boon.Force => "Force", Boon.Stone => "Peau de pierre", Boon.Wind => "Vent arrière", Boon.Spring => "Source d'éther", Boon.Vigour => "Vigueur", Boon.Healing => "Guérison", Boon.Venom => "Venin", _ => "" };
     public static string Effect(Boon b) => b switch
     {
         Boon.Force => "+25 % de dégâts avec les armes", Boon.Stone => "+15 % d'armure", Boon.Wind => "+20 % de vitesse",
-        Boon.Spring => "l'éther revient deux fois plus vite", Boon.Vigour => "+30 vie", Boon.Healing => "rend 2 vie par seconde", _ => "",
+        Boon.Spring => "l'éther revient deux fois plus vite", Boon.Vigour => "+30 vie", Boon.Healing => "rend 2 vie par seconde", Boon.Venom => "ronge la vie", _ => "",
     };
 
     public Boons(SaveData save)
@@ -39,6 +39,7 @@ public sealed class Boons
     }
 
     public void Clear() => _left.Clear();
+    public void End(Boon b) => _left.Remove(b);
 
     public void Pass(float dt)
     {

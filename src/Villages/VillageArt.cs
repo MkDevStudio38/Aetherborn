@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Aetherborn.Homes;
 using Aetherborn.World;
 using Godot;
 using Noise = Aetherborn.World.Noise;
@@ -25,7 +27,7 @@ public sealed record Style(Fabric Wall, Color[] WallTints, Color Stone, Color Ti
 /// <summary>Bâtiments et mobilier des villages, construits par code.</summary>
 public static class VillageArt
 {
-    private const float Base = 0.42f, Deep = 0.9f;
+    private const float Base = Room.Base, Deep = 0.9f;
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
 
     private static ShaderMaterial? _material;
@@ -67,22 +69,26 @@ public static class VillageArt
 
     // ----- Maisons -----
 
-    private static float WallHeight(Building b) => b.Kind switch { BuildingKind.Tavern => 5.0f, BuildingKind.Barn => 3.0f, _ => 2.75f };
+    private static float WallHeight(Building b) => Room.WallHeight(b.Kind);
+    /// <summary>Pignon sur la place, ou long pan : le toit tourne d'un quart de tour.</summary>
+    public static bool GableFront(Building b) => b.Kind == BuildingKind.Barn || b.Kind != BuildingKind.Tavern && Noise.Unit(2, 3, b.Seed) < 0.45f;
+    public static float Pitch(Building b, Style s) => b.Kind == BuildingKind.Barn ? 0.72f : s.Roof == Fabric.Thatch ? 0.95f : 0.85f;
+    public static (Fabric Wall, Color Tint) Skin(Building b, Style s) => b.Kind == BuildingKind.Barn && !s.Terraced ? (Fabric.Planks, new Color("7a5a40")) : (s.Wall, s.WallTints[(int)(Noise.Unit(1, 3, b.Seed) * 2.99f)]);
 
     private static void House(VillageKit k, VillageKit small, Building b, Style s)
     {
         float R(int i) => Noise.Unit(i, 3, b.Seed);
         float h = WallHeight(b), w = b.Width, d = b.Depth;
         bool barn = b.Kind == BuildingKind.Barn, tavern = b.Kind == BuildingKind.Tavern;
-        Fabric wall = barn && !s.Terraced ? Fabric.Planks : s.Wall;
-        Color tint = barn && !s.Terraced ? new Color("7a5a40") : s.WallTints[(int)(R(1) * 2.99f)];
-        // Pignon sur la place, ou long pan : le toit tourne d'un quart de tour.
-        bool gableFront = barn || (!tavern && R(2) < 0.45f);
+        (Fabric wall, Color tint) = Skin(b, s);
+        bool gableFront = GableFront(b);
+        Room room = b.Room;
+        float door = room.Door;
 
         // Soubassement de pierre, enfoncé dans le sol.
         k.Use(Fabric.Stone).Box(V(0, -Deep, 0), V(w + 0.16f, Deep + Base, d + 0.16f), s.Stone, 0.7f);
-        Walls(k.Use(wall), w, d, Base, h, tint);
-        if (s.Framed && !barn) Frame(k, w, d, h, s.Timber, tavern, R);
+        Walls(k.Use(wall), w, d, Base, h, tint, (door - room.DoorWide / 2, door + room.DoorWide / 2, Base + room.DoorHigh));
+        if (s.Framed && !barn) Frame(k, w, d, h, s.Timber, tavern, R, door, room.DoorWide);
         else if (!s.Terraced) foreach (float x in new[] { -1f, 1f }) foreach (float z in new[] { -1f, 1f }) k.Use(Fabric.Beam).Post(V(x * w / 2, Base, z * d / 2), V(x * w / 2, h, z * d / 2), 0.24f, 0.24f, s.Timber);
 
         if (s.Terraced) Terrace(k, w, d, h, tint, s);
@@ -91,44 +97,48 @@ public static class VillageArt
             Transform3D keep = k.Place;
             if (gableFront) k.Place = keep * new Transform3D(new Basis(Vector3.Up, MathF.PI / 2), Vector3.Zero);
             (float along, float across) = gableFront ? (d, w) : (w, d);
-            Roof(k, along, across, h, s, wall, tint, barn ? 0.72f : s.Roof == Fabric.Thatch ? 0.95f : 0.85f, s.Framed && !barn);
+            Roof(k, along, across, h, s, wall, tint, Pitch(b, s), s.Framed && !barn);
             k.Place = keep;
         }
         if (!barn) Chimney(k, b, s, h);
 
         // Façade.
-        float door = barn ? 0 : (R(4) - 0.5f) * (w - 3.4f) * 0.6f;
-        Door(k, V(door, 0, d / 2), barn ? 1.9f : 1.05f, barn ? 2.2f : 2.05f, s, barn);
+        Doorway(k, V(door, 0, d / 2), room.DoorWide, room.DoorHigh, s, barn);
         if (barn)
         {
             if (!s.Terraced) k.Use(Fabric.Planks, 0, 0.5f).Box(V(0, h + 0.15f, d / 2 + 0.02f), V(1.1f, 1.0f, 0.08f), s.Timber.Darkened(0.2f));
             return;
         }
-        for (int floor = 0; floor < (tavern ? 2 : 1); floor++)
-        {
-            float y = floor == 0 ? 1.15f : 3.3f;
-            foreach (float x in tavern ? new[] { -3.3f, -1.6f, 0f, 1.7f, 3.3f } : [-w / 2 + 1.05f, w / 2 - 1.05f])
-                if (floor == 1 || MathF.Abs(x - door) > 1.15f) Window(k, small, V(x, y, d / 2), 0, s, R(20 + (int)(x * 3)) < 0.6f);
-            foreach (float side in new[] { -1f, 1f }) Window(k, small, V(side * w / 2, y, (R(30 + floor) - 0.5f) * 1.4f), side * MathF.PI / 2, s, R(31 + floor) < 0.4f);
-        }
-        if (R(5) < 0.7f) Window(k, small, V((R(6) - 0.5f) * 2, 1.15f, -d / 2), MathF.PI, s, false);
+        foreach (Pane p in room.Panes) Window(k, small, p.At, p.Yaw, s, p.Flowers);
         if (tavern) TavernSign(small, V(door + 1.25f, 2.75f, d / 2), s);
         else if (s.Terraced) Awning(small, V(door, 2.3f, d / 2 + 0.03f), 2f, 1.2f, s.Awning, 0.35f);
     }
 
-    /// <summary>Quatre murs en trois bandes : salis en bas, à l'ombre du toit en haut.</summary>
-    private static void Walls(VillageKit k, float w, float d, float low, float high, Color tint)
+    /// <summary>Quatre murs en trois bandes : salis en bas, à l'ombre du toit en haut. Celui de devant est percé pour la porte.</summary>
+    private static void Walls(VillageKit k, float w, float d, float low, float high, Color tint, (float From, float To, float Top) door)
     {
         float x = w / 2, z = d / 2;
         (Vector3, Vector3)[] sides = [(V(-x, 0, z), V(x, 0, z)), (V(x, 0, z), V(x, 0, -z)), (V(x, 0, -z), V(-x, 0, -z)), (V(-x, 0, -z), V(-x, 0, z))];
         float[] rows = [low, low + 0.5f, high - 0.7f, high], shade = [0.66f, 1, 1, 0.6f];
-        foreach ((Vector3 a, Vector3 b) in sides)
+        for (int side = 0; side < 4; side++)
+        {
+            (Vector3 a, Vector3 b) = sides[side];
+            void Band(Vector3 from, Vector3 to, float y0, float y1, float s0, float s1) =>
+                k.Pan(from + Vector3.Up * y0, to + Vector3.Up * y0, to + Vector3.Up * y1, from + Vector3.Up * y1, tint, s0, s1, new Vector2(a.X * 0.2f + a.DistanceTo(from) / k.Tile, -y0 / 3.2f));
             for (int i = 0; i < 3; i++)
-                k.Pan(a + Vector3.Up * rows[i], b + Vector3.Up * rows[i], b + Vector3.Up * rows[i + 1], a + Vector3.Up * rows[i + 1], tint, shade[i], shade[i + 1], new Vector2(a.X * 0.2f, -rows[i] / 3.2f));
+            {
+                if (side > 0) { Band(a, b, rows[i], rows[i + 1], shade[i], shade[i + 1]); continue; }
+                Vector3 l = V(door.From, 0, z), r = V(door.To, 0, z);
+                Band(a, l, rows[i], rows[i + 1], shade[i], shade[i + 1]);
+                Band(r, b, rows[i], rows[i + 1], shade[i], shade[i + 1]);
+                float y = MathF.Max(rows[i], door.Top);
+                if (y < rows[i + 1]) Band(l, r, y, rows[i + 1], Mathf.Lerp(shade[i], shade[i + 1], (y - rows[i]) / (rows[i + 1] - rows[i])), shade[i + 1]);
+            }
+        }
     }
 
     /// <summary>Colombages : poteaux, sablières, écharpes, un peu en avant du crépi.</summary>
-    private static void Frame(VillageKit k, float w, float d, float h, Color timber, bool tall, Func<int, float> R)
+    private static void Frame(VillageKit k, float w, float d, float h, Color timber, bool tall, Func<int, float> R, float door, float wide)
     {
         k.Use(Fabric.Beam);
         const float T = 0.17f;
@@ -145,14 +155,16 @@ public static class VillageArt
                 k.Place = keep;
             }
             foreach (float e in new[] { -1f, 1f }) Bar(e * (half - T / 2), Base, e * (half - T / 2), h, T * 1.25f);
-            Bar(-half, Base + T / 2, half, Base + T / 2, T); Bar(-half, h - T / 2, half, h - T / 2, T);
+            if (side > 0) Bar(-half, Base + T / 2, half, Base + T / 2, T);
+            else { Bar(-half, Base + T / 2, door - wide / 2, Base + T / 2, T); Bar(door + wide / 2, Base + T / 2, half, Base + T / 2, T); }
+            Bar(-half, h - T / 2, half, h - T / 2, T);
             if (tall) { Bar(-half, 2.72f, half, 2.72f, T * 1.3f); }
             for (int f = 0; f < (tall ? 2 : 1); f++)
             {
                 float y0 = f == 0 ? Base + T : 2.8f, y1 = f == 0 && tall ? 2.6f : h - T;
                 // Une écharpe à chaque bout ; les fenêtres restent dégagées.
                 foreach (float e in new[] { -1f, 1f }) Bar(e * (half - T), y1, e * (half - T), y0, T * 0.4f);
-                foreach (float e in new[] { -1f, 1f }) Bar(e * (half - 1.85f), y0, e * (half - 1.85f), y1, T * 0.85f);
+                foreach (float e in new[] { -1f, 1f }) if (side > 0 || f > 0 || MathF.Abs(e * (half - 1.85f) - door) > wide / 2 + 0.24f) Bar(e * (half - 1.85f), y0, e * (half - 1.85f), y1, T * 0.85f);
                 if (half > 2.4f && side != 0) foreach (float e in new[] { -1f, 1f }) Bar(e * (half - 1.9f), y0, e * 0.25f * half, y1, T * 0.75f);
             }
         }
@@ -195,8 +207,8 @@ public static class VillageArt
                 float slope = e0.DistanceTo(m0) / 1.9f;
                 k.Pan(e0 + lift, e1 + lift, m1 + lift, m0 + lift, s.RoofTint, 0.86f, 1, shift).Pan(m0 + lift, m1 + lift, r1 + lift, r0 + lift, s.RoofTint, 1, 1.06f, shift + new Vector2(0, -slope));
                 k.Pan(e0, e1, e1 + lift, e0 + lift, s.RoofTint, 0.5f, 0.75f, shift);
-                // Dessous du débord.
-                k.Use(Fabric.Planks, 0, 0.55f).Pan(e1, e0, e0.Lerp(r0, 0.35f), e1.Lerp(r1, 0.35f), s.Timber, 0.8f, 0.5f);
+                // Dessous du toit, jusqu'au faîte : on le voit aussi sous l'avancée des pignons.
+                k.Use(Fabric.Planks, 0, 0.55f).Pan(e1, e0, r0, r1, s.Timber, 0.8f, 0.5f);
                 if (!s.Snowy) continue;
                 Vector3 snow = lift + V(0, 0.10f, 0), s0 = e0.Lerp(r0, 0.05f + 0.10f * Noise.Unit(i, (int)side + 2, 77)), s1 = e1.Lerp(r1, 0.05f + 0.10f * Noise.Unit(i + 1, (int)side + 2, 77));
                 var white = new Color("dde6ee");
@@ -230,8 +242,7 @@ public static class VillageArt
 
     private static Vector3 ChimneyFoot(Building b)
     {
-        float side = Noise.Unit(8, 3, b.Seed) < 0.5f ? -1 : 1;
-        return b.Kind == BuildingKind.Forge ? V(-b.Width / 2 + 1.1f, 0, -b.Depth / 2 + 0.75f) : V(side * (b.Width / 2 - 1.0f), 0, -b.Depth * 0.16f);
+        return b.Kind == BuildingKind.Forge ? V(-b.Width / 2 + 1.1f, 0, -b.Depth / 2 + 0.75f) : V(b.Room.Side * (b.Room.X - 0.45f), 0, -b.Depth * 0.16f);
     }
 
     private static float ChimneyTop(Building b, Style s) => WallHeight(b) + (s.Terraced ? 1.5f : b.Depth / 2 * 0.95f + 0.95f);
@@ -247,20 +258,50 @@ public static class VillageArt
         k.Use(Fabric.Iron, 0, 0.2f).Box(at + V(0, top - 0.05f, 0), V(0.42f, 0.16f, 0.42f), new Color("1a1614"));
     }
 
-    private static void Door(VillageKit k, Vector3 at, float w, float h, Style s, bool twin)
+    /// <summary>Encadrement et marches. Le battant est à part, puisqu'il tourne.</summary>
+    private static void Doorway(VillageKit k, Vector3 at, float w, float h, Style s, bool twin)
     {
-        float y = twin ? 0.06f : Base;
-        if (!twin) k.Use(Fabric.Stone).Box(at + V(0, -0.4f, 0.32f), V(w + 0.7f, 0.4f + Base * 0.5f, 0.62f), s.Stone.Lightened(0.06f), 0.8f).Box(at + V(0, -0.4f, 0.14f), V(w + 0.5f, 0.4f + Base, 0.3f), s.Stone.Lightened(0.06f), 0.8f);
-        Color leaf = twin ? s.Timber.Lightened(0.08f) : s.Shutter.Lerp(s.Timber, 0.55f);
-        k.Use(Fabric.Planks).Box(at + V(0, y, 0.02f), V(w, h - 0.05f, 0.1f), leaf, 0.75f);
+        k.Use(Fabric.Stone).Box(at + V(0, -0.4f, 0.32f), V(w + 0.7f, 0.4f + Base * 0.5f, 0.62f), s.Stone.Lightened(0.06f), 0.8f).Box(at + V(0, -0.4f, 0.14f), V(w + 0.5f, 0.4f + Base, 0.3f), s.Stone.Lightened(0.06f), 0.8f);
         k.Use(Fabric.Beam);
-        foreach (float e in new[] { -1f, 1f }) k.Post(at + V(e * (w / 2 + 0.08f), y, 0.05f), at + V(e * (w / 2 + 0.08f), y + h, 0.05f), 0.17f, 0.2f, s.Timber);
-        k.Post(at + V(-w / 2 - 0.22f, y + h + 0.05f, 0.05f), at + V(w / 2 + 0.22f, y + h + 0.05f, 0.05f), 0.22f, 0.2f, s.Timber);
-        if (twin) k.Post(at + V(0, y, 0.09f), at + V(0, y + h, 0.09f), 0.08f, 0.05f, s.Timber);
+        foreach (float e in new[] { -1f, 1f }) k.Post(at + V(e * (w / 2 + 0.08f), Base, 0.05f), at + V(e * (w / 2 + 0.08f), Base + h, 0.05f), 0.17f, 0.2f, s.Timber);
+        k.Post(at + V(-w / 2 - 0.22f, Base + h + 0.05f, 0.05f), at + V(w / 2 + 0.22f, Base + h + 0.05f, 0.05f), 0.22f, 0.2f, s.Timber);
+    }
+
+    /// <summary>Un battant, charnière à l'origine. <paramref name="w"/> est négatif si la porte s'étend vers la gauche.</summary>
+    public static void DoorLeaf(VillageKit k, float w, float h, Style s, bool barn)
+    {
+        float wide = MathF.Abs(w), e = MathF.Sign(w);
+        Color leaf = barn ? s.Timber.Lightened(0.08f) : s.Shutter.Lerp(s.Timber, 0.55f);
+        k.Use(Fabric.Planks).Box(V(w / 2, 0.01f, 0), V(wide - 0.02f, h - 0.03f, 0.09f), leaf, 0.75f, true, true);
         k.Use(Fabric.Iron);
         var iron = new Color("3a3835");
-        foreach (float hy in new[] { 0.35f, h - 0.5f }) k.Box(at + V(twin ? 0 : -w * 0.12f, y + hy, 0.08f), V(w * (twin ? 0.94f : 0.7f), 0.07f, 0.03f), iron);
-        k.Round(at + V(w * 0.32f, y + h * 0.46f, 0.08f), at + V(w * 0.32f, y + h * 0.46f, 0.14f), 0.05f, 0.04f, 7, new Color("8a7038"));
+        foreach (float z in new[] { -0.055f, 0.055f })
+        {
+            foreach (float y in new[] { 0.35f, h - 0.5f }) k.Box(V(w * 0.4f, y, z), V(wide * 0.74f, 0.07f, 0.03f), iron);
+            k.Ball(V(w - e * 0.14f, h * 0.48f, z * 1.7f), Vector3.One * 0.045f, new Color("8a7038"), 4, 8);
+        }
+    }
+
+    /// <summary>Les battants d'un bâtiment : le repère de leur charnière, dans celui du bâtiment, et leur largeur signée.</summary>
+    public static IEnumerable<(Transform3D At, float Wide)> Leaves(Room r)
+    {
+        // La porte s'ouvre du côté du mur le plus proche : elle ne barre pas la pièce.
+        float half = r.DoorWide / 2, z = r.Of.Depth / 2 + 0.02f;
+        foreach (float e in r.Of.Kind == BuildingKind.Barn ? new[] { -1f, 1f } : [r.Door > 0 ? 1f : -1f])
+            yield return (new Transform3D(Basis.Identity, V(r.Door + e * half, Base, z)), -e * (r.Of.Kind == BuildingKind.Barn ? half : r.DoorWide));
+    }
+
+    /// <summary>Toutes les portes fermées en un seul modèle, pour les voir de loin à moindre coût.</summary>
+    public static VillageKit ClosedDoors(VillagePlan plan, Biome biome)
+    {
+        var k = new VillageKit();
+        Style s = Style.Of(biome);
+        foreach (Building b in plan.Buildings)
+        {
+            if (b.Kind == BuildingKind.Forge) continue;
+            foreach ((Transform3D at, float wide) in Leaves(b.Room)) { k.Place = At(b.At, b.Yaw) * at; DoorLeaf(k, wide, b.Room.DoorHigh, s, b.Kind == BuildingKind.Barn); }
+        }
+        return k;
     }
 
     private static void Window(VillageKit k, VillageKit small, Vector3 at, float yaw, Style s, bool flowers)
@@ -542,10 +583,40 @@ public static class VillageArt
 
     // ----- Collisions -----
 
-    /// <summary>Volumes solides, dans le repère du village. Les murs arrêtent aussi la caméra.</summary>
-    public static StaticBody3D Solids(VillagePlan plan, bool walls)
+    /// <summary>Un bâtiment creux : plancher, murs, linteau, marches et toit.</summary>
+    private static IEnumerable<(Vector3 Center, Shape3D Shape)> Hollow(Building b, Style s)
     {
-        var body = new StaticBody3D { CollisionLayer = walls ? 1u | 2u : 2u, CollisionMask = 0 };
+        const float T = 0.24f;
+        Room r = b.Room;
+        float x = b.Width / 2, z = b.Depth / 2, h = r.High, from = r.Door - r.DoorWide / 2, to = r.Door + r.DoorWide / 2, top = Base + r.DoorHigh;
+        static BoxShape3D Box(float a, float b, float c) => new() { Size = V(a, b, c) };
+        yield return (V(0, (Base - 0.6f) / 2, 0), Box(b.Width + 0.16f, Base + 0.6f, b.Depth + 0.16f));
+        foreach (float e in new[] { -1f, 1f }) yield return (V(e * (x + 0.08f - T / 2), h / 2, 0), Box(T, h, b.Depth + 0.16f));
+        float front = z + 0.08f - T / 2;
+        yield return (V(0, h / 2, -front), Box(b.Width, h, T));
+        yield return (V((from - x) / 2, h / 2, front), Box(from + x, h, T));
+        yield return (V((to + x) / 2, h / 2, front), Box(x - to, h, T));
+        yield return (V(r.Door, (top + h) / 2, front), Box(r.DoorWide, h - top, T));
+        // Une rampe sur les marches : on entre sans sauter.
+        float half = r.DoorWide / 2 + 0.3f;
+        yield return (V(r.Door, 0, z), new ConvexPolygonShape3D { Points = [.. new[] { -half, half }.SelectMany(p => new[] { V(p, Base, 0), V(p, Base, 0.2f), V(p, -0.02f, 0.9f), V(p, -0.5f, 0.9f), V(p, -0.5f, 0) })] });
+        float roof = r.Ceiling ?? h - 0.12f;
+        if (r.Ceiling != null || s.Terraced) { yield return (V(0, (roof + h + 1.4f) / 2, 0), Box(b.Width + 0.16f, h + 1.4f - roof, b.Depth + 0.16f)); yield break; }
+        // Charpente apparente : deux pans et deux pignons, dans le sens du faîtage.
+        bool turned = GableFront(b);
+        float across = turned ? x : z, along = turned ? z : x, rise = across * Pitch(b, s);
+        Vector3 P(float a, float y, float c) => turned ? V(c, y, a) : V(a, y, c);
+        foreach (float e in new[] { -1f, 1f })
+        {
+            yield return (Vector3.Zero, new ConvexPolygonShape3D { Points = [.. new[] { -along, along }.SelectMany(a => new[] { P(a, h - 0.1f, e * across), P(a, h + rise - 0.1f, 0), P(a, h + 0.4f, e * across), P(a, h + rise + 0.4f, 0) })] });
+            yield return (Vector3.Zero, new ConvexPolygonShape3D { Points = [.. new[] { along + 0.08f, along - Room.Wall }.SelectMany(a => new[] { P(e * a, h, across), P(e * a, h, -across), P(e * a, h + rise, 0) })] });
+        }
+    }
+
+    /// <summary>Volumes solides, dans le repère du village. Les murs arrêtent aussi la caméra.</summary>
+    public static StaticBody3D Solids(VillagePlan plan, bool walls, Biome biome)
+    {
+        var body = new StaticBody3D { CollisionLayer = walls ? 1u | 2u | Homes.House.WallLayer : 2u, CollisionMask = 0 };
         void Add(Transform3D at, Vector3 center, Shape3D shape) => body.AddChild(new CollisionShape3D { Shape = shape, Transform = at * new Transform3D(Basis.Identity, center) });
         if (walls)
         {
@@ -553,7 +624,7 @@ public static class VillageArt
             {
                 Transform3D at = At(b.At, b.Yaw);
                 float h = WallHeight(b) + 1.4f, x = b.Width / 2, z = b.Depth / 2;
-                if (b.Kind != BuildingKind.Forge) { Add(at, V(0, h / 2 - 0.5f, 0), new BoxShape3D { Size = V(b.Width + 0.16f, h + 1, b.Depth + 0.16f) }); continue; }
+                if (b.Kind != BuildingKind.Forge) { foreach ((Vector3 c, Shape3D shape) in Hollow(b, Style.Of(biome))) Add(at, c, shape); continue; }
                 Add(at, V(0, h / 2, -z + 0.16f), new BoxShape3D { Size = V(b.Width, h, 0.4f) });
                 Add(at, V(-x + 0.16f, h / 2, -0.3f), new BoxShape3D { Size = V(0.4f, h, b.Depth - 0.8f) });
                 Add(at, ChimneyFoot(b) + V(0, 0.9f, 0.1f), new BoxShape3D { Size = V(1.7f, 1.9f, 1.25f) });

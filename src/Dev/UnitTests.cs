@@ -37,6 +37,7 @@ public static partial class UnitTests
         Saves();
         Dungeons();
         Places();
+        Rooms();
         Trading();
         Errands();
         Strongholds();
@@ -44,7 +45,9 @@ public static partial class UnitTests
         Husbandry();
         Chests();
         Heroes();
+        Prowlers();
         Homesteads();
+        Tunes();
         Fluidity();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
@@ -578,7 +581,7 @@ public static partial class UnitTests
         Check(lost.Length == 0, "le livre dit où trouver chaque ingrédient " + string.Join(", ", lost));
         Check(new[] { Job.Smith, Job.Cook, Job.Alchemist }.All(j => Catalog.Recipes.Any(r => r.Job == j && r.Level == 0)), "chaque métier de fabrication s'apprend avec une recette de départ");
         // Les recettes de niveau N se paient avec ce qui existe avant : rien ne s'attend soi-même.
-        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), "tissu", "pain", "resine", "gemme", "herbe_lune", "graine_ble", "graine_carotte", "graine_chou", "graine_citrouille", "ble", "carotte", "chou", "citrouille", "oeuf", "lait", "laine", "viande"];
+        string[] raw = [.. Enum.GetValues<PropType>().SelectMany(t => PropDefs.Of(t).Drops).Select(d => d.Item), .. Enum.GetValues<Entities.MonsterKind>().SelectMany(k => Entities.Monster.DefOf(k).Loot).Select(l => l.Item), "tissu", "pain", "resine", "gemme", "herbe_lune", "graine_ble", "graine_carotte", "graine_chou", "graine_citrouille", "ble", "carotte", "chou", "citrouille", "oeuf", "lait", "laine", "viande"];
         var made = new HashSet<string>(raw);
         for (int l = 0; l <= Jobs.MaxLevel; l++) for (int again = 0; again < 3; again++) foreach (Recipe r in Catalog.Recipes.Where(r => r.Level <= l && r.Cost.All(c => made.Contains(c.Item)))) made.Add(r.Result);
         Check(Catalog.Recipes.All(r => made.Contains(r.Result)), "toutes les recettes sont atteignables");
@@ -616,6 +619,32 @@ public static partial class UnitTests
         Check(Works.Items.All(i => i.Consumable || i.Slot != EquipSlot.None || i.Tool != ToolKind.None || Catalog.Recipes.Any(r => r.Cost.Any(c => c.Item == i.Id))), "chaque objet des métiers sert à quelque chose");
     }
 
+    private static void Prowlers()
+    {
+        Biome[] lands = [.. Enum.GetValues<Biome>().Where(b => b != Biome.Ocean)];
+        Entities.Encounter[] Here(Biome b, bool night, float far = 999) => Entities.Wilds.Of(b, night, false, far);
+        Check(lands.All(b => Here(b, false).Length > 1 && Here(b, true).Length > 1), "chaque région a ses monstres, de jour comme de nuit");
+        Check(lands.All(b => Here(b, false).Any(e => e.Kind == Entities.MonsterKind.Goblin)), "les gobelins se trouvent partout : leurs quêtes restent possibles");
+        Check(lands.All(b => !Here(b, false).Any(e => Entities.Wilds.Nocturnal(e.Kind))), "les morts-vivants ne sortent que la nuit");
+        Check(lands.All(b => new[] { false, true }.All(n => Here(b, n, 50) is { Length: > 0 } near && near.All(e => e.Max == 1 && e.Kind is not (Entities.MonsterKind.Golem or Entities.MonsterKind.WhiteWolf or Entities.MonsterKind.Spider)))), "près du départ, des bêtes seules et abordables");
+        Entities.Encounter[] forest = Here(Biome.Forest, true);
+        Check(Entities.Wilds.Pick(forest, 0) == forest[0] && Entities.Wilds.Pick(forest, 0.9999f) == forest[^1] && Enumerable.Range(0, 100).Select(i => Entities.Wilds.Pick(forest, i / 100f).Kind).Distinct().Count() == forest.Length, "toutes les rencontres d'une région sortent au tirage");
+        Check(Entities.Wilds.Level(0) == 1 && Entities.Wilds.Level(400) == 2 && Entities.Wilds.Level(5000) == 3, "les monstres sont plus coriaces loin du départ, avec une limite");
+        Check(lands.All(b => new[] { false, true }.Any(n => Here(b, n).Any(e => e.Kind == Entities.Wilds.Dread(b) || (e.Kind == Entities.MonsterKind.WhiteWolf && Entities.Wilds.Dread(b) == Entities.MonsterKind.Wolf)))), "un village ne fait chasser que des bêtes de sa région");
+        Check(Enum.GetValues<Entities.MonsterKind>().All(k => Entities.Monster.DefOf(k).Loot.All(l => Catalog.Items.ContainsKey(l.Item))), "tout butin de monstre existe dans le catalogue");
+        var gen = new WorldGen(20260);
+        string[] ids = [.. Enum.GetValues<Entities.MonsterKind>().Select(k => Entities.Monster.DefOf(k).Id)];
+        Goal[] hunts = [.. gen.Villages.SelectMany(v => Enumerable.Range(0, 4).SelectMany(d => new QuestBook(gen).Notices(v.Index, d))).SelectMany(q => q.Goals).Where(g => g.Kind == GoalKind.Slay)];
+        Check(hunts.All(g => ids.Contains(g.Target) && g.Count > 0) && hunts.Select(g => g.Target).Distinct().Count() > 1, "les primes de chasse varient et visent des monstres connus : " + string.Join(", ", hunts.Select(g => g.Target).Distinct()));
+        var save = new SaveData();
+        save.Met.Add("loup");
+        Check(JsonSerializer.Deserialize<SaveData>(JsonSerializer.Serialize(save))!.Met.Contains("loup") && JsonSerializer.Deserialize<SaveData>("{\"Seed\":3}")!.Met.Count == 0, "les rencontres se sauvegardent, et une partie d'avant se recharge");
+        var boons = new Boons(new SaveData());
+        boons.Grant(Boon.Venom, 0.1f);
+        boons.End(Boon.Venom);
+        Check(!boons.Has(Boon.Venom) && Catalog.Items["antidote"] is { Cures: true, Consumable: true }, "l'antidote met fin au venin");
+    }
+
     private static void Heroes()
     {
         Check(Element.Fire.Against(Element.Water) == 1.5f && Element.Air.Against(Element.Earth) == 1.5f && Element.Fire.Against(Element.Fire) == 0.5f && Element.None.Against(Element.Fire) == 1, "les éléments opposés se blessent davantage");
@@ -642,6 +671,12 @@ public static partial class UnitTests
         var reload = new Equipment();
         reload.Load(worn.Save());
         Check(reload[EquipSlot.Head]?.Id == "heaume_ancien", "l'équipement porté se sauvegarde");
+        ItemDef oak = Catalog.Items["bouclier_bois"], steel = Catalog.Items["bouclier_acier"];
+        (float hurt, float cost, bool broken) = Shields.Hold(oak, 20, 100, false);
+        Check(MathF.Abs(hurt - 9) < 0.01f && MathF.Abs(cost - 22) < 0.01f && !broken && Shields.Hold(oak, 20, 100, true).Cost > cost, "le bouclier amortit un coup contre de l'énergie, davantage s'il est lourd");
+        Check(Shields.Hold(steel, 20, 100, false) is var firm && firm.Hurt < hurt && firm.Cost < cost, "un meilleur bouclier arrête plus et fatigue moins");
+        Check(Shields.Hold(oak, 20, 11, false) is { Broken: true } weak && weak.Hurt > hurt && weak.Hurt < 20 && Shields.Hold(oak, 20, 0, false).Hurt == 20, "à bout de souffle, la garde se brise et le coup passe en partie");
+        Check(Shields.Items.All(i => i.Slot == EquipSlot.Shield && i.Block is > 0 and < 100 && i.Burden > 0), "chaque bouclier a ses valeurs");
         SaveData old = JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Name":"Vieille partie","Seed":5,"Health":80,"Objective":10}""")!;
         Check(old.Ether == 100 && old.Dungeons.Count == 0 && old.Worn.Count == 0 && !new Skills(old).AnySpell, "une partie de la 0.2 se recharge");
     }

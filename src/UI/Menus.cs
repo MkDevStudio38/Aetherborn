@@ -22,7 +22,8 @@ public partial class OptionsView : VBoxContainer
         AddChild(Toggle("Ajuster la finesse pour rester fluide", s.AutoScale, v => { s.AutoScale = v; changed(); }));
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
         AddChild(Slider("Sensibilité de la souris", 0.2, 3, 0.1, s.Sensitivity, v => $"{v:0.0}", v => { s.Sensitivity = (float)v; changed(); }));
-        AddChild(Slider("Volume", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
+        AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
+        AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
         AddChild(Toggle("Inverser l'axe vertical", s.InvertY, v => { s.InvertY = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);
@@ -188,7 +189,8 @@ public partial class Overlay : Control
         Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
         Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
         Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add($"Clic droit, {K(Controls.Cast)}", "Lancer le sort choisi (clic droit : manger, si l'objet en main se mange)");
+        Add("Clic droit", "Maintenir pour parer au bouclier ; manger, si l'objet en main se mange");
+        Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
         Add(K(Controls.NextSpell), "Changer de sort");
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
