@@ -39,6 +39,7 @@ public partial class Game : Node
     public bool Playing { get; private set; }
 
     public Music Music { get; private set; } = null!;
+    public Updates.Updater Updater { get; } = new();
     public AutoScaler Scaler { get; } = new();
     private CanvasLayer _ui = null!;
     private Theme _theme = null!;
@@ -66,6 +67,7 @@ public partial class Game : Node
 
     public override async void _Ready()
     {
+        if (Updates.Updater.Handover()) { GetTree().Quit(); return; }
         ProcessMode = ProcessModeEnum.Always;
         GetTree().AutoAcceptQuit = false;
         Controls.Register();
@@ -103,7 +105,8 @@ public partial class Game : Node
         AddUi(_menuVeil = new ColorRect { Color = UiKit.Ink, MouseFilter = Control.MouseFilterEnum.Ignore });
         _menuVeil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddUi(_menu);
-        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit());
+        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit(), Updater, () => { if (Updater.InstallNow()) GetTree().Quit(); });
+        Updater.Start(Settings.AutoUpdate);
     }
 
     /// <summary>Un thème ne traverse pas un CanvasLayer : chaque écran le reçoit ici.</summary>
@@ -635,6 +638,8 @@ public partial class Game : Node
         _save!.PlaySeconds += delta;
         if ((_autoSave -= delta) <= 0 && !Player.Dead) { _autoSave = AutoSaveEvery; Save(); }
     }
+
+    public override void _ExitTree() => Updater.Dispose();
 
     public override void _Notification(int what)
     {

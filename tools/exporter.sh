@@ -15,3 +15,7 @@ ls build/windows/Aetherborn/data_*/Aetherborn.dll build/linux/Aetherborn/data_*/
 (cd build/windows && zip -qr ../Aetherborn-windows.zip Aetherborn)
 tar -C build/linux -czf build/Aetherborn-linux.tar.gz Aetherborn
 ls -lh build/*.zip build/*.tar.gz
+# Fichiers des mises à jour automatiques, dans build/publication.
+dotnet build -v quiet
+godot --headless -- --publier=build
+test -s build/publication/version.json

@@ -1,0 +1,59 @@
+# Publie une nouvelle version du jeu dès que son numéro change sur main. Le jeu installé la trouve à son prochain lancement.
+name: Publier la version
+on:
+  push:
+    branches: [main, claude/project-thread-q6x9s7]   # ESSAI
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publication
+env:
+  GODOT: 4.7.2-stable
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  publier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire le numéro de version
+        id: version
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
+          echo "numero=$version" >> "$GITHUB_OUTPUT"
+          if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "La version $version est déjà publiée."; else echo "neuve=oui" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-dotnet@v4
+        if: steps.version.outputs.neuve
+        with:
+          dotnet-version: 10.0.x
+      - name: Installer Godot et ses modèles d'exportation
+        if: steps.version.outputs.neuve
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -sSfL --retry 3 -o /tmp/godot.zip "$base/Godot_v${GODOT}_mono_linux_x86_64.zip"
+          curl -sSfL --retry 3 -o /tmp/modeles.tpz "$base/Godot_v${GODOT}_mono_export_templates.tpz"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo ln -s /tmp/godot/*/Godot_v*.x86_64 /usr/local/bin/godot
+          modeles=~/.local/share/godot/export_templates/${GODOT/-/.}.mono
+          mkdir -p "$modeles"
+          unzip -qj /tmp/modeles.tpz 'templates/version.txt' 'templates/linux_*.x86_64' 'templates/windows_*_x86_64*' -d "$modeles"
+          rm /tmp/modeles.tpz
+      - name: Vérifier les règles du jeu
+        if: steps.version.outputs.neuve
+        run: |
+          dotnet build -v quiet
+          godot --headless --import >/dev/null
+          godot --headless -- --tests
+      - name: Exporter
+        if: steps.version.outputs.neuve
+        run: tools/exporter.sh
+      - name: Publier
+        if: steps.version.outputs.neuve && github.ref == 'refs/heads/main'
+        run: |
+          version=${{ steps.version.outputs.numero }}
+          awk -v titre="## $version" '$0 == titre { garde = 1; next } /^## / { garde = 0 } garde' NOUVEAUTES.md > /tmp/notes.md
+          gh release delete "v$version" --yes 2>/dev/null || true      # brouillon laissé par un essai interrompu
+          # Un brouillon d'abord : la version n'apparaît qu'une fois tous ses fichiers envoyés.
+          gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Aetherborn $version" --notes-file /tmp/notes.md \
+            build/Aetherborn-windows.zip build/Aetherborn-linux.tar.gz build/publication/*
+          gh release edit "v$version" --draft=false --latest
