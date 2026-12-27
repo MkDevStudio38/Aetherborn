@@ -108,7 +108,7 @@ public partial class Player
         // Un rebord empêche de descendre : on lâche pour s'y poser ou le contourner.
         _blocked = up < -0.1f && GetRealVelocity().Length() < 0.3f ? _blocked + dt : 0;
         if (_blocked > 0.2f) { _climbing = false; _offWall = 0.5f; _blocked = 0; Velocity = -_toWall * 1.5f; }
-        if (moving && (_stepTimer -= dt * speed) <= 0) { _stepTimer = 1.5f; Sfx.Play("terre", 0.14f); }
+        if (moving && (_stepTimer -= dt * speed) <= 0) { _stepTimer = 1.5f; Sfx.Play("pas_pierre", 0.16f); }
         Vector3 face = _swing >= 0 ? -_yaw.Basis.Z : _toWall;
         _body.Rotation = new Vector3(0, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * 14)), 0);
         return true;

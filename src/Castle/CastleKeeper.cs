@@ -219,7 +219,7 @@ public partial class CastleKeeper : Node3D
             State.Braziers.Add(i);
             SpellFx.Blast(this, fire.GlobalPosition + Vector3.Up * 1.6f, e.Tint(), 4, 0.6f);
             Sfx.Play("sort_" + e.Id());
-            Sfx.Play("os", 0.8f);
+            Sfx.Play("squelette_alerte", 0.8f);
             flames.QueueFree();
             sign.QueueFree();
             _announce(State.Braziers.Count < 4 ? $"Brasier éteint, {State.Braziers.Count} sur 4" : "Le dernier brasier s'éteint");

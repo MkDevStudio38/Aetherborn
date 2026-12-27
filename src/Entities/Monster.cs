@@ -39,9 +39,10 @@ public sealed record MonsterDef(string Id, string Name, float Health, float Spee
     public bool Sleeps { get; init; }
     /// <summary>Secondes de venin infligées par ses coups.</summary>
     public float Venom { get; init; }
-    /// <summary>Bruitages quand il attaque et quand il meurt.</summary>
+    /// <summary>Début du nom de ses bruitages dans assets/sons : _alerte, _attaque, _touche et _mort.</summary>
     public string Voice { get; init; } = "";
-    public string Cry { get; init; } = "";
+    /// <summary>Moins de 1 : voix plus grave.</summary>
+    public float Pitch { get; init; } = 1;
     public Color? Blood { get; init; }
     public (int Min, int Max) Gold { get; init; } = (2, 6);
     public (string Item, float Chance)[] Loot { get; init; } = [];
@@ -55,20 +56,20 @@ public partial class Monster : CharacterBody3D
 
     private static readonly Dictionary<MonsterKind, MonsterDef> Table = new()
     {
-        [MonsterKind.Goblin] = new("gobelin", "Gobelin", 42, 4.0f, 9, 1.7f, 0.55f, 0.7f) { Loot = [("tissu", 0.75f)] },
-        [MonsterKind.Skeleton] = new("squelette", "Squelette", 56, 3.5f, 12, 1.9f, 0.62f, 0.8f) { Height = 1.7f, Gold = (3, 7), Loot = [("fer", 0.25f), ("tissu", 0.2f)] },
-        [MonsterKind.Wisp] = new("feu_follet", "Feu follet", 30, 2.8f, 9, 11, 0.7f, 1.3f) { Height = 0.8f, Floats = true, Sight = 13, Gold = (2, 5), Loot = [("cristal", 0.45f)] },
-        [MonsterKind.Chief] = new("chef_gobelin", "Chef gobelin", 135, 3.8f, 14, 2.2f, 0.72f, 0.75f) { Radius = 0.42f, Height = 1.8f, Sight = 17, Gold = (14, 24), Loot = [("tissu", 1f), ("fer", 0.6f)] },
-        [MonsterKind.Guardian] = new("gardien", "Gardien", 340, 2.9f, 17, 3.3f, 0.85f, 0.9f) { Radius = 0.8f, Height = 3.1f, Boss = true, Sight = 12.5f, Gold = (25, 40), Loot = [("cristal", 1f)] },
-        [MonsterKind.Beast] = new("bete", "Bête", 1100, 4.3f, 24, 3.7f, 0.8f, 0.8f) { Radius = 1.0f, Height = 2.4f, Boss = true, Sight = 17, Slam = 6, Gold = (90, 130), Loot = [("cristal", 1f)] },
+        [MonsterKind.Goblin] = new("gobelin", "Gobelin", 42, 4.0f, 9, 1.7f, 0.55f, 0.7f) { Voice = "gobelin", Loot = [("tissu", 0.75f)] },
+        [MonsterKind.Skeleton] = new("squelette", "Squelette", 56, 3.5f, 12, 1.9f, 0.62f, 0.8f) { Height = 1.7f, Gold = (3, 7), Voice = "squelette", Loot = [("fer", 0.25f), ("tissu", 0.2f)] },
+        [MonsterKind.Wisp] = new("feu_follet", "Feu follet", 30, 2.8f, 9, 11, 0.7f, 1.3f) { Height = 0.8f, Floats = true, Sight = 13, Gold = (2, 5), Voice = "follet", Loot = [("cristal", 0.45f)] },
+        [MonsterKind.Chief] = new("chef_gobelin", "Chef gobelin", 135, 3.8f, 14, 2.2f, 0.72f, 0.75f) { Radius = 0.42f, Height = 1.8f, Sight = 17, Gold = (14, 24), Voice = "chef", Loot = [("tissu", 1f), ("fer", 0.6f)] },
+        [MonsterKind.Guardian] = new("gardien", "Gardien", 340, 2.9f, 17, 3.3f, 0.85f, 0.9f) { Radius = 0.8f, Height = 3.1f, Boss = true, Sight = 12.5f, Gold = (25, 40), Voice = "gardien", Loot = [("cristal", 1f)] },
+        [MonsterKind.Beast] = new("bete", "Bête", 1100, 4.3f, 24, 3.7f, 0.8f, 0.8f) { Radius = 1.0f, Height = 2.4f, Boss = true, Sight = 17, Slam = 6, Gold = (90, 130), Voice = "bete", Loot = [("cristal", 1f)] },
         // Bêtes de l'île : voir Wilds pour les lieux et les heures.
-        [MonsterKind.Wolf] = new("loup", "Loup", 34, 5.2f, 8, 1.8f, 0.45f, 0.8f) { Radius = 0.36f, Height = 1.0f, Sight = 17, Gold = (0, 2), Loot = [("peau", 0.8f), ("viande", 0.4f)], FearsFire = true, Pack = true, Leaps = true, Voice = "loup", Cry = "jappement", Blood = new Color("9c3030") },
-        [MonsterKind.WhiteWolf] = new("loup_blanc", "Loup blanc", 50, 5.3f, 11, 1.9f, 0.45f, 0.8f) { Radius = 0.4f, Height = 1.15f, Sight = 18, Nature = Element.Water, Gold = (1, 3), Loot = [("peau", 1f), ("viande", 0.4f)], FearsFire = true, Pack = true, Leaps = true, Voice = "loup", Cry = "jappement", Blood = new Color("9c3030") },
-        [MonsterKind.Boar] = new("sanglier", "Sanglier", 62, 4.2f, 12, 1.8f, 0.6f, 0.9f) { Radius = 0.42f, Height = 1.0f, Sight = 8, Charges = true, Gold = (0, 2), Loot = [("viande", 1f), ("peau", 0.7f)], Voice = "sanglier", Cry = "sanglier", Blood = new Color("9c3030") },
-        [MonsterKind.Spider] = new("araignee", "Araignée géante", 46, 4.4f, 9, 1.9f, 0.55f, 0.9f) { Radius = 0.5f, Height = 0.95f, Sight = 14, Leaps = true, Venom = 6, Gold = (1, 4), Loot = [("venin", 0.6f), ("fibre", 0.8f)], Voice = "chitine", Cry = "chitine", Blood = new Color("7d9a3a") },
-        [MonsterKind.Scorpion] = new("scorpion", "Scorpion géant", 72, 3.3f, 13, 2.2f, 0.75f, 1.0f) { Radius = 0.5f, Height = 0.9f, Sight = 13, Venom = 8, Gold = (2, 5), Loot = [("venin", 0.8f)], Voice = "chitine", Cry = "chitine", Blood = new Color("8a9a4a") },
-        [MonsterKind.Toad] = new("crapaud", "Crapaud géant", 58, 3.2f, 9, 1.8f, 0.6f, 1.0f) { Radius = 0.5f, Height = 0.8f, Sight = 14, Nature = Element.Earth, Spits = true, Venom = 5, Gold = (1, 4), Loot = [("venin", 0.6f), ("viande", 0.4f)], Voice = "crapaud", Cry = "crapaud", Blood = new Color("7a8a3a") },
-        [MonsterKind.Golem] = new("golem", "Golem de pierre", 170, 2.4f, 18, 2.4f, 0.9f, 1.1f) { Radius = 0.55f, Height = 2.1f, Sight = 9, Nature = Element.Earth, Slams = true, Slam = 3.6f, Sturdy = true, Sleeps = true, Gold = (8, 16), Loot = [("pierre", 1f), ("fer", 0.8f), ("gemme", 0.25f)], Voice = "grondement", Cry = "secousse" },
+        [MonsterKind.Wolf] = new("loup", "Loup", 34, 5.2f, 8, 1.8f, 0.45f, 0.8f) { Radius = 0.36f, Height = 1.0f, Sight = 17, Gold = (0, 2), Loot = [("peau", 0.8f), ("viande", 0.4f)], FearsFire = true, Pack = true, Leaps = true, Voice = "loup", Blood = new Color("9c3030") },
+        [MonsterKind.WhiteWolf] = new("loup_blanc", "Loup blanc", 50, 5.3f, 11, 1.9f, 0.45f, 0.8f) { Radius = 0.4f, Height = 1.15f, Sight = 18, Nature = Element.Water, Gold = (1, 3), Loot = [("peau", 1f), ("viande", 0.4f)], FearsFire = true, Pack = true, Leaps = true, Voice = "loup", Pitch = 0.88f, Blood = new Color("9c3030") },
+        [MonsterKind.Boar] = new("sanglier", "Sanglier", 62, 4.2f, 12, 1.8f, 0.6f, 0.9f) { Radius = 0.42f, Height = 1.0f, Sight = 8, Charges = true, Gold = (0, 2), Loot = [("viande", 1f), ("peau", 0.7f)], Voice = "sanglier", Blood = new Color("9c3030") },
+        [MonsterKind.Spider] = new("araignee", "Araignée géante", 46, 4.4f, 9, 1.9f, 0.55f, 0.9f) { Radius = 0.5f, Height = 0.95f, Sight = 14, Leaps = true, Venom = 6, Gold = (1, 4), Loot = [("venin", 0.6f), ("fibre", 0.8f)], Voice = "araignee", Blood = new Color("7d9a3a") },
+        [MonsterKind.Scorpion] = new("scorpion", "Scorpion géant", 72, 3.3f, 13, 2.2f, 0.75f, 1.0f) { Radius = 0.5f, Height = 0.9f, Sight = 13, Venom = 8, Gold = (2, 5), Loot = [("venin", 0.8f)], Voice = "scorpion", Blood = new Color("8a9a4a") },
+        [MonsterKind.Toad] = new("crapaud", "Crapaud géant", 58, 3.2f, 9, 1.8f, 0.6f, 1.0f) { Radius = 0.5f, Height = 0.8f, Sight = 14, Nature = Element.Earth, Spits = true, Venom = 5, Gold = (1, 4), Loot = [("venin", 0.6f), ("viande", 0.4f)], Voice = "crapaud", Blood = new Color("7a8a3a") },
+        [MonsterKind.Golem] = new("golem", "Golem de pierre", 170, 2.4f, 18, 2.4f, 0.9f, 1.1f) { Radius = 0.55f, Height = 2.1f, Sight = 9, Nature = Element.Earth, Slams = true, Slam = 3.6f, Sturdy = true, Sleeps = true, Gold = (8, 16), Loot = [("pierre", 1f), ("fer", 0.8f), ("gemme", 0.25f)], Voice = "golem" },
     };
 
     public static MonsterDef DefOf(MonsterKind k) => Table[k];
@@ -96,7 +97,7 @@ public partial class Monster : CharacterBody3D
     private MeshInstance3D _bar = null!;
     private State _state = State.Wander;
     private Attack _attack;
-    private float _timer, _swing = -1, _stun, _poise, _lost, _slow, _burn, _burnTime, _burnTick, _volley = 4, _slam = 3, _age, _strafe = 1, _charge = 5, _daze, _open;
+    private float _timer, _swing = -1, _stun, _poise, _lost, _slow, _burn, _burnTime, _burnTick, _volley = 4, _slam = 3, _age, _strafe = 1, _charge = 5, _daze, _open, _groan;
     private Vector3 _wander, _knock, _home;
     private CpuParticles3D? _aura;
     private Vector3 _rush;
@@ -267,7 +268,7 @@ public partial class Monster : CharacterBody3D
                 if (Def.Pack && !turn && dist < 6) wish = (toward * Math.Clamp(dist - 4.2f, -1, 1) + toward.Cross(Vector3.Up) * _strafe * 0.7f) * speed * 0.7f;
                 if (_stun > 0) break;
                 if ((Def.Boss || Def.Slams) && _slam <= 0 && dist < Def.Slam - 0.4f && height < 2.5f) { Prepare(Attack.Slam, 1.15f); SpellFx.Warning((Node3D)GetParent(), GlobalPosition, Def.Slam, 1.15f, _element); }
-                else if ((_beast != null ? dist is > 6 and < 22 : Def.Charges && dist is > 3.5f and < 14) && _charge <= 0 && height < 2 && CanSee()) { Prepare(Attack.Charge, 0.95f); Sfx.Play(_beast != null ? "rugissement" : Def.Voice, 0.6f); }
+                else if ((_beast != null ? dist is > 6 and < 22 : Def.Charges && dist is > 3.5f and < 14) && _charge <= 0 && height < 2 && CanSee()) { Prepare(Attack.Charge, 0.95f); }
                 else if (Def.Leaps && turn && _charge <= 0 && dist is > 2.8f and < 6 && height < 1.5f && !Walled && CanSee()) Prepare(Attack.Leap, 0.5f);
                 else if ((Def.Boss ? dist > 4.5f : Def.Spits && dist is > 3 and < 13) && _volley <= 0 && CanSee()) Prepare(Attack.Volley, 0.8f);
                 else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f) && turn && !Walled) Prepare(Attack.Swing, Def.Windup);
@@ -341,8 +342,21 @@ public partial class Monster : CharacterBody3D
     private void Prepare(Attack attack, float time)
     {
         (_attack, _state, _timer, _windup) = (attack, State.Windup, time, time);
+        // Il gronde avant de frapper : on peut l'esquiver à l'oreille. Les petits coups répétés restent parfois muets.
+        if (attack == Attack.Charge && _beast != null) Say("alerte");
+        else if (attack != Attack.Swing || Def.Boss || GD.Randf() < 0.7f) Say("attaque", 0.85f);
         if (attack == Attack.Volley) SpellFx.Sparks((Node3D)GetParent(), Hand, _element.Tint(), 10, 2);
     }
+
+    /// <summary>Sa voix, d'où il se trouve : alerte, attaque, touche ou mort.</summary>
+    private void Say(string what, float volume = 1)
+    {
+        _groan = _age + (what == "alerte" ? 1 : 0.45f);
+        Sfx.At($"{Def.Voice}_{what}", Heart, volume, Def.Pitch, Def.Boss ? 80 : 45);
+    }
+
+    /// <summary>Hurle au loin, la nuit.</summary>
+    public void Howl() => Sfx.At("loup_hurle", Heart, 0.9f, Def.Pitch, 110);
 
     private Vector3 Hand => GlobalPosition + Vector3.Up * (Def.Floats ? 0.1f : Def.Height * 0.8f);
 
@@ -353,7 +367,7 @@ public partial class Monster : CharacterBody3D
         {
             case Attack.Swing:
                 _swing = 0.35f;
-                Sfx.Play("elan", 0.5f);
+                Sfx.At("elan", Heart, 0.6f, Def.Boss || Def.Sturdy ? 0.7f : 1);
                 if (dist < Def.Range + 0.45f && height < (Def.Boss ? 2.4f : 1.6f) && !Walled) Wound(hurt, toward * (Def.Boss || Def.Sturdy ? 2.5f : 1));
                 break;
             case Attack.Slam:
@@ -362,7 +376,7 @@ public partial class Monster : CharacterBody3D
                 var parent = (Node3D)GetParent();
                 SpellFx.Blast(parent, GlobalPosition + Vector3.Up * 0.3f, _element.Tint(), Def.Slam, 0.45f, 0.25f);
                 Effects.Burst(parent, GlobalPosition + Vector3.Up * 0.3f, new Color("8b8c90"), 24);
-                Sfx.Play("secousse");
+                Sfx.At("secousse", GlobalPosition);
                 // Un saut au bon moment suffit à l'éviter.
                 if (dist < Def.Slam && height < 0.45f) _player.TakeDamage(hurt * 1.5f, toward * 4, this, true);
                 break;
@@ -370,12 +384,12 @@ public partial class Monster : CharacterBody3D
                 // Elle part droit devant : un pas de côté, et elle finit dans le mur.
                 (_rushSpeed, _rushTime) = _beast != null ? (RushSpeed, RushTime) : (11.5f, 1.25f);
                 (_state, _timer, _charge, _rush, _struck) = (State.Rush, _rushTime, _beast != null ? 7 : 5, toward, false);
-                Sfx.Play("elan", 0.9f);
+                Sfx.At("elan", Heart, 0.9f, 0.7f);
                 break;
             case Attack.Leap:
                 (_rushSpeed, _rushTime, _hop) = (Math.Clamp(dist / LeapTime + 1, 6, 11), LeapTime, 4.4f);
                 (_state, _timer, _charge, _rush, _struck) = (State.Rush, LeapTime, 3.5f + GD.Randf() * 2, toward, false);
-                Sfx.Play(Def.Voice, 0.5f);
+                Sfx.At("elan", Heart, 0.6f);
                 break;
             case Attack.Volley:
                 _volley = 5.5f;
@@ -389,7 +403,7 @@ public partial class Monster : CharacterBody3D
                     bolt.GlobalPosition = Hand + dir * (Def.Radius + 0.4f);
                 }
                 if (Figure != null) _swing = 0.35f;
-                Sfx.Play("sort_" + (_element == Element.None ? "feu" : _element.Id()), 0.45f);
+                Sfx.At(Def.Spits ? "crachat" : "sort_" + (_element == Element.None ? "feu" : _element.Id()), Hand, 0.7f);
                 break;
         }
     }
@@ -435,7 +449,7 @@ public partial class Monster : CharacterBody3D
         Roused?.Invoke(this);
         // L'alerte se propage à toute la meute.
         if (Def.Pack) foreach (Monster m in Alive(GetTree())) if (m.Def.Pack && m.GlobalPosition.DistanceTo(GlobalPosition) < 16) m.Alert();
-        Sfx.Play(Def.Voice != "" ? Def.Voice : _kind switch { MonsterKind.Goblin or MonsterKind.Chief => "gobelin", MonsterKind.Guardian => "grondement", MonsterKind.Beast => "rugissement", MonsterKind.Skeleton => "os", _ => "rune" }, Def.Boss ? 1 : 0.5f);
+        Say("alerte");
     }
 
     /// <summary>La charge finit dans la pierre.</summary>
@@ -444,7 +458,7 @@ public partial class Monster : CharacterBody3D
         (_state, _timer, _daze) = (State.Recover, DazeTime, DazeTime);
         Velocity = Vector3.Zero;
         Effects.Burst(_world, GlobalPosition + _rush * 1.8f + Vector3.Up, new Color("8b8c90"), 26);
-        Sfx.Play("secousse");
+        Sfx.At("secousse", GlobalPosition);
         if (_beast != null) _events.OnMessage("La Bête est assommée : frappe !");
         else Effects.Floating(_world, Heart + Vector3.Up, "Assommé", new Color("ffe08a"));
     }
@@ -460,7 +474,7 @@ public partial class Monster : CharacterBody3D
         _beast!.Glow = _element.Tint();
         _mist?.QueueFree();
         AddChild(_mist = SpellFx.Trail(_element, 34, 2.0f, 1.3f, 1.4).At(Vector3.Up * 1.4f));
-        Sfx.Play("rugissement");
+        Say("alerte");
         SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 5);
         Element weak = Elements.All.FirstOrDefault(e => e.Against(_element) > 1);
         _events.OnMessage($"La Bête change d'élément. Son point faible : {weak switch { Element.Fire => "le feu", Element.Water => "l'eau", Element.Earth => "la terre", _ => "l'air" }}.");
@@ -566,7 +580,7 @@ public partial class Monster : CharacterBody3D
         if (_poise <= 0 && !Def.Boss && !Def.Sturdy && _state != State.Rush) { _stun = MathF.Max(_stun, 0.28f); _poise = 1.9f; }
         push.Y = 0;
         if (!Def.Boss && !Def.Sturdy && _state != State.Rush) _knock = push.Normalized() * (_poise > 1.8f ? 4.5f : 1.5f);
-        Sfx.Play("coup");
+        Sfx.At("coup", Heart, Def.Sturdy || _kind is MonsterKind.Skeleton or MonsterKind.Guardian ? 0.5f : 0.9f);
         if (Def.Blood is { } blood) Effects.Burst(_world, Heart, blood, 7);
         else if (_kind is MonsterKind.Goblin or MonsterKind.Chief) Effects.Burst(_world, Heart, new Color("9c3030"), 7);
         else if (_kind == MonsterKind.Wisp) SpellFx.Sparks((Node3D)GetParent(), Heart, _element.Tint(), 10);
@@ -574,6 +588,8 @@ public partial class Monster : CharacterBody3D
         if (k > 1) Effects.Floating(_world, Heart + Vector3.Up * 1.15f, "Point faible", element.Tint());
         else if (k < 1) Effects.Floating(_world, Heart + Vector3.Up * 1.15f, "Résiste", new Color("a9adab"));
         Lose(amount, k > 1 ? element.Tint().Lightened(0.35f) : new Color("ffe08a"));
+        // Il ne crie pas à chaque coup d'une rafale.
+        if (!Dead && _age >= _groan) Say("touche", 0.8f);
     }
 
     private void Lose(float amount, Color color)
@@ -586,7 +602,7 @@ public partial class Monster : CharacterBody3D
         else if (Def.Boss && !_raged && Health < MaxHealth * 0.5f && Health > 0)
         {
             _raged = true;
-            Sfx.Play("grondement");
+            Say("alerte");
             SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 3.5f);
             _events.OnMessage("Le gardien entre en rage !");
         }
@@ -617,7 +633,7 @@ public partial class Monster : CharacterBody3D
         CollisionLayer = 0;
         _aura?.QueueFree();
         _aura = null;
-        Sfx.Play(Def.Cry != "" ? Def.Cry : _kind switch { MonsterKind.Goblin or MonsterKind.Chief => "gobelin", MonsterKind.Guardian => "secousse", MonsterKind.Beast => "rugissement", MonsterKind.Skeleton => "os", _ => "sort_impact" }, 0.8f);
+        Say("mort");
         _player.Gain("or", GD.RandRange(Def.Gold.Min, Def.Gold.Max));
         foreach ((string item, float chance) in Def.Loot)
             if (GD.Randf() < chance) _player.Gain(item, Def.Boss ? 4 : GD.RandRange(1, 2));

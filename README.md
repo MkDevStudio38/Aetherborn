@@ -68,6 +68,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
 - Quatorze musiques originales selon la région, l'heure et le moment : promenade, village, donjon, combat, château. Leur volume se règle à part.
+- De vrais enregistrements pour les animaux, les ennemis et les combats. On entend de quel côté vient une bête, et à quelle distance.
 - Des sauvegardes automatiques.
 - Une finesse d'image qui s'ajuste seule pour rester fluide.
 
@@ -214,6 +215,14 @@ En promenade, un morceau va à son terme, puis l'île se tait une minute environ
 Les morceaux sont écrits note par note dans `tools/musique.py`, et joués par FluidSynth. En ajouter un = une fonction dans ce script et une ligne dans `Conductor`.
 `--essai --musique` parcourt une partie, en temps réel, et `--son=fichier.wav` enregistre ce que l'on y entend.
 
+### Fonctionnement des bruitages
+
+Les fichiers de `assets/sons` sont des enregistrements CC0 découpés, mélangés et mis au même volume par `tools/sons.py`. Leur provenance est dans `assets/sons/SOURCES.md`.
+`nom_1.ogg`, `nom_2.ogg`… sont des versions d'un même bruit, tirées au hasard : en ajouter une = un fichier de plus, sans code. Quelques carillons restent calculés dans `Sfx`.
+`Sfx.At` joue un bruit à un endroit du monde, `Sfx.Play` un bruit du héros ou de l'interface.
+Un ennemi a quatre bruits, d'après son `Voice` : `_alerte`, `_attaque` (avant le coup, pour l'esquiver à l'oreille), `_touche` et `_mort`.
+`--essai --bruits` vérifie qu'aucun ne manque et fait défiler tous les ennemis, en temps réel ; `--son=fichier.wav` enregistre ce que l'on entend.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -227,6 +236,7 @@ Les quêtes pourront s'y brancher. `JobRaised` signale chaque niveau de métier.
 
 Les polices Cinzel et Alegreya Sans sont sous licence SIL OFL 1.1 (`assets/fonts`).
 Les musiques sont originales. Leurs instruments viennent de la banque de sons MuseScore_General, sous licence MIT (`assets/musique/LICENCE-instruments.txt`).
+Les bruitages viennent d'enregistrements CC0 (`assets/sons/SOURCES.md`).
 
 ## Textures et personnages
 
@@ -247,6 +257,8 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 `PHOTOS` est le dossier `asset` du paquet npm `aframe-enviropacks` 0.10.0, et `MAKEHUMAN` le dossier `assets` du paquet npm `ara3d-data` 1.4.0.
 La couleur du sol et du décor vient toujours des modèles et du terrain : leurs textures ne portent que le détail et la découpe des feuilles.
 En qualité légère, le sol perd son relief et les arbres ont moins de feuilles.
+
+`tools/sons.py MIROIR FREESOUND` fabrique les bruitages (demande numpy, SciPy et ffmpeg). Les deux dossiers sont décrits en tête du script.
 
 ## Fluidité
 
