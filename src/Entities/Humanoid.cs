@@ -89,6 +89,7 @@ public partial class Humanoid : Node3D
 
     public void Hold(string? item)
     {
+        if (TakeBow(item)) return;
         _held.Mesh = item == null ? null : ItemMeshes.Get(item == "torche" ? "torche_tenue" : item);
         bool tool = item == "marteau" || item != null && Items.Catalog.Items[item].Tool != Items.ToolKind.None;
         // Tranchant de la hache et pointe de la pioche vers l'avant.
@@ -134,6 +135,7 @@ public partial class Humanoid : Node3D
         }
         if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
+        if (Archer) PoseBow(dt);
         PoseTuck();
         PoseFallen(dt);
         PoseCape(dt);

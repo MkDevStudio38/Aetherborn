@@ -52,7 +52,7 @@ public partial class Humanoid
 
     private void Act(Gesture gesture, float t)
     {
-        bool spare = _offhand.Mesh == null;
+        bool spare = _offhand.Mesh == null && !Archer;
         switch (gesture)
         {
             case Gesture.Eat:

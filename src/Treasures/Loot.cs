@@ -8,11 +8,11 @@ namespace Aetherborn.Treasures;
 /// <summary>Contenu des coffres de l'île. Ajouter un butin possible = une ligne ici.</summary>
 public static class Loot
 {
-    private static readonly (string Item, int Min, int Max)[] Supplies = [("bandage", 1, 2), ("pain", 1, 3), ("torche", 1, 1), ("tissu", 2, 4), ("baies", 3, 7), ("fiole_ether", 1, 1), ("charbon", 2, 4), ("fibre", 4, 8), ("resine", 1, 2), ("herbe_lune", 1, 2)];
+    private static readonly (string Item, int Min, int Max)[] Supplies = [("bandage", 1, 2), ("pain", 1, 3), ("torche", 1, 1), ("tissu", 2, 4), ("baies", 3, 7), ("fiole_ether", 1, 1), ("charbon", 2, 4), ("fibre", 4, 8), ("resine", 1, 2), ("herbe_lune", 1, 2), ("fleche", 4, 10)];
     private static readonly (string Item, int Min, int Max)[] Ores = [("fer", 3, 7), ("charbon", 3, 6), ("cristal", 1, 2), ("fiole_ether", 1, 2), ("bandage", 1, 2), ("gemme", 1, 1), ("acier", 1, 2)];
     private static readonly (string Item, int Min, int Max)[] Pantry = [("pain", 1, 3), ("ragout", 1, 1), ("baies", 3, 6), ("champignon", 2, 5), ("tissu", 1, 3), ("bandage", 1, 1), ("bois", 4, 8), ("confiture", 1, 2)];
     private static readonly string[] Iron = ["hache_fer", "pioche_fer", "epee_fer", "casque_fer", "bottes_fer", "plastron_fer", "bouclier_fer", "boussole"];
-    private static readonly string[] Rare = ["amulette_feu", "amulette_eau", "amulette_terre", "amulette_air", "bottes_vent", "heaume_ancien", "bouclier_ancien", "baton", "lame_feu", "lame_eau", "lame_terre", "lame_air"];
+    private static readonly string[] Rare = ["amulette_feu", "amulette_eau", "amulette_terre", "amulette_air", "bottes_vent", "heaume_ancien", "bouclier_ancien", "arc_ancien", "baton", "lame_feu", "lame_eau", "lame_terre", "lame_air"];
 
     /// <summary>Chances de trouver une pièce de fer, puis une pièce rare. Le niveau ajoute aux deux.</summary>
     public static (float Iron, float Rare) Odds(TreasureKind kind, int level) => kind switch

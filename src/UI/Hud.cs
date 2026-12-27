@@ -25,6 +25,7 @@ public partial class Hud : Control
     private Control _etherBox = null!, _foeBox = null!;
     private Label _foeName = null!, _points = null!, _boons = null!;
     private SpellView _spell = null!;
+    private SlotView _arrows = null!;
     private DungeonKeeper _keeper = null!;
     private VillageKeeper _villages = null!;
     private QuestKeeper _quests = null!;
@@ -78,6 +79,8 @@ public partial class Hud : Control
         var hotbar = UiKit.Row(6);
         for (int i = 0; i < _slots.Length; i++) hotbar.AddChild(_slots[i] = new SlotView(58, (i + 1).ToString()) { MouseFilter = MouseFilterEnum.Ignore });
         // Le sort choisi, à droite de la barre d'action.
+        // Les flèches prêtes à partir, quand un arc est en main.
+        hotbar.AddChild(_arrows = new SlotView(58, Controls.Label(Controls.NextArrow)) { MouseFilter = MouseFilterEnum.Ignore, Visible = false });
         hotbar.AddChild(_spell = new SpellView(58) { MouseFilter = MouseFilterEnum.Ignore, Key = Controls.Label(Controls.Cast) });
         bottom.With(_handName, bars, hotbar);
         AddChild(_bottom = bottom);
@@ -165,6 +168,8 @@ public partial class Hud : Control
     private void RefreshBar()
     {
         for (int i = 0; i < _slots.Length; i++) _slots[i].Show(_player.Bag.Slots[i], i == _player.Slot);
+        _arrows.Visible = _player.Bow != null;
+        if (_player.Bow != null) _arrows.Show(_player.Nocked is { } arrow ? new ItemStack(arrow.Id, _player.Bag.CountOf(arrow.Id)) : null, _player.Nocked != null);
         string? name = _player.InHand?.Def.Name;
         if (name == _lastHand) return;
         _lastHand = name;
@@ -274,6 +279,7 @@ public partial class Hud : Control
         Tell(Story?.Invoke());
         _hint.Text = Hint();
         _cross.Guard = _player.GuardBroken ? GuardMark.Broken : _player.Precise ? GuardMark.Precise : _player.Guarding ? GuardMark.Up : GuardMark.None;
+        _cross.Draw = _player.Tension;
         if (_stats.Visible)
         {
             Vector3 p = _player.GlobalPosition;
@@ -320,10 +326,26 @@ public partial class Crosshair : Control
     /// <summary>Un arc de chaque côté du réticule dit où en est le bouclier.</summary>
     public GuardMark Guard { get => _guard; set { if (value == _guard) return; _guard = value; QueueRedraw(); } }
 
+    private float _draw = -1;
+    /// <summary>Tension de l'arc, de 0 à 1 ; négative au repos.</summary>
+    public new float Draw { get => _draw; set { if (MathF.Abs(value - _draw) < 0.01f && (value >= 1) == (_draw >= 1)) return; _draw = value; QueueRedraw(); } }
+
     public override void _Draw()
     {
         DrawCircle(Vector2.Zero, 4f, new Color(0, 0, 0, 0.5f));
         DrawCircle(Vector2.Zero, 2.4f, new Color(1, 1, 1, 0.9f));
+        if (_draw >= 0)
+        {
+            // Quatre traits se resserrent sur la cible ; dorés, l'arc est bandé à fond.
+            float gap = Mathf.Lerp(26, 9, _draw);
+            Color line = _draw >= 1 ? UiKit.Gold : UiKit.Text;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 d = Vector2.FromAngle(i * MathF.PI / 2);
+                DrawLine(d * gap, d * (gap + 9), new Color(0, 0, 0, 0.5f), 4.5f, true);
+                DrawLine(d * (gap + 1), d * (gap + 8), line, 2, true);
+            }
+        }
         if (_guard == GuardMark.None) return;
         Color tint = _guard switch { GuardMark.Precise => UiKit.Gold, GuardMark.Broken => UiKit.Red, _ => UiKit.Text };
         foreach (float side in new[] { 0, MathF.PI })

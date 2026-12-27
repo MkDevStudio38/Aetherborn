@@ -40,6 +40,7 @@ public static partial class UnitTests
         Rooms();
         Trading();
         Schooling();
+        Bowmanship();
         Errands();
         Strongholds();
         Trades();

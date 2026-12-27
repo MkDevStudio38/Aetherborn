@@ -16,11 +16,11 @@ public partial class RecipeBook : Control
     private static readonly (string Name, Func<ItemDef, bool> Holds)[] Shelves =
     [
         ("Tout", _ => true),
-        ("Outils et armes", d => d.Tool != ToolKind.None),
+        ("Outils et armes", d => d.Tool != ToolKind.None || d.Ammo),
         ("Tenues", d => d.Slot != EquipSlot.None),
         ("Plats", d => d.Food > 0),
         ("Remèdes", d => d is { Consumable: true, Food: <= 0 }),
-        ("Autres", d => d is { Consumable: false, Tool: ToolKind.None, Slot: EquipSlot.None }),
+        ("Autres", d => d is { Consumable: false, Ammo: false, Tool: ToolKind.None, Slot: EquipSlot.None }),
     ];
 
     private Player _player = null!;

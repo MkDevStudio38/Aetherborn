@@ -78,7 +78,7 @@ public partial class Player
     public bool Craft(Recipe r, Bench at = Bench.None)
     {
         if (!Knows(r) || (r.Bench != Bench.None && r.Bench != at)) return false;
-        if (!Bag.Craft(r)) { if (Bag.CanCraft(r)) _events.OnMessage("Ton sac est plein."); return false; }
+        if (!Bag.Craft(r)) { if (Bag.CanCraft(r)) _events.OnMessage(Bag.Refusal(r.Result)); return false; }
         Sfx.Play(r.Bench == Bench.Forge ? "enclume" : "fabriquer");
         _events.OnItemCrafted(r.Result);
         if (Jobs.Doubles(r, GD.Randf())) { _events.OnMessage("Double fournée !"); Gain(r.Result, r.Count); }

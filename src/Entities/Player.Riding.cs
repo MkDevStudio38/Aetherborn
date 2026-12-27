@@ -20,7 +20,7 @@ public partial class Player
 
     private Steed? _steed;
     private CollisionShape3D _hull = null!;
-    private float _gait, _rise, _hopRest, _trample, _leanIn, _stood;
+    private float _gait, _rise, _hopRest, _trample, _leanIn, _stood, _wide;
     private bool _toldGallop;
     /// <summary>Le héros vient de mettre pied à terre : où se tient le cheval, et son cap.</summary>
     public event Action<Vector3, float>? Unhorsed;
@@ -72,6 +72,7 @@ public partial class Player
             Sfx.Play(Mount.Ground(_world, GlobalPosition), force * 0.7f);
             if (_gait > TrotSpeed + 1) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3);
         };
+        Relax();
         FitHull(true);
         FloorMaxAngle = Mathf.DegToRad(60);
         _body.Rides = true;
@@ -124,7 +125,7 @@ public partial class Player
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
         _sinceSprint += dt;
-        if (_swing < 0) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
+        if (_swing < 0 && !Drawing) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
 
         // Il tourne sur place à l'arrêt, large au galop, et ralentit pour faire demi-tour.
         float bend = 0, want = 0;
@@ -205,7 +206,7 @@ public partial class Player
         _rise = Mathf.Lerp(_rise, Riding ? 1 : 0, 1 - MathF.Exp(-dt * 6));
         _yaw.Position = Vector3.Up * (1.55f + SaddleRise * _rise);
         float rush = Riding ? Math.Clamp((_gait - TrotSpeed) / (GallopSpeed - TrotSpeed), 0, 1) : 0;
-        Camera.Fov = Mathf.Lerp(Camera.Fov, 68 + 7 * rush, 1 - MathF.Exp(-dt * 3));
+        _wide = Mathf.Lerp(_wide, 7 * rush, 1 - MathF.Exp(-dt * 3));
         if (_steed == null) return;
         Transform3D saddle = _steed.Transform * _steed.Saddle;
         // Il accompagne les mouvements du cheval, sans basculer autant que lui.
@@ -214,7 +215,7 @@ public partial class Player
         _body.Transform = new Transform3D(turn, saddle.Origin - turn * (Vector3.Up * Humanoid.SaddleSeat));
         (_body.RidePhase, _body.RidePace) = (_steed.Phase, _swimming ? 0 : Math.Clamp(_gait / GallopSpeed, 0, 1));
         // Il se tourne vers ce qu'il vise, autant que le bassin le permet.
-        bool aiming = _swing >= 0 || _casting >= 0 || Guarding;
+        bool aiming = _swing >= 0 || _casting >= 0 || Guarding || Shooting;
         float twist = aiming ? Math.Clamp(Mathf.AngleDifference(Heading, _yaw.Rotation.Y), -1.7f, 1.7f) : 0;
         _body.Twist = Mathf.Lerp(_body.Twist, twist, 1 - MathF.Exp(-dt * 14));
     }

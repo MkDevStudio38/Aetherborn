@@ -17,13 +17,22 @@ public sealed class Inventory
     public const int HotbarSize = 8, Size = 32;
     public readonly ItemStack?[] Slots = new ItemStack?[Size];
     public event Action? Changed;
+    /// <summary>Le sac du héros : ce qui se porte en nombre limité, comme les flèches, s'y arrête à sa limite. Un coffre n'en a pas.</summary>
+    public bool Limited { get; init; }
+
+    /// <summary>Combien de cet objet le héros a encore le droit de porter.</summary>
+    private int Allowance(string id) => Limited && Catalog.Items[id].Carry is > 0 and var most ? Math.Max(0, most - CountOf(id)) : int.MaxValue;
+
+    /// <summary>Pourquoi cet objet n'entre plus.</summary>
+    public string Refusal(string id) => Allowance(id) < int.MaxValue ? $"Ton carquois est plein : {Catalog.Items[id].Carry} flèches de chaque sorte." : "Ton sac est plein.";
 
     public int CountOf(string id) => Slots.Where(s => s?.Id == id).Sum(s => s!.Count);
 
     /// <summary>Ajoute des objets et renvoie la quantité qui n'a pas trouvé de place.</summary>
     public int Add(string id, int count)
     {
-        int max = Catalog.Items[id].MaxStack;
+        int max = Catalog.Items[id].MaxStack, over = Math.Max(0, count - Allowance(id));
+        count -= over;
         foreach (ItemStack? s in Slots)
         {
             if (count == 0) break;
@@ -40,7 +49,7 @@ public sealed class Inventory
             count -= n;
         }
         Changed?.Invoke();
-        return count;
+        return count + over;
     }
 
     /// <summary>Signale une modification faite directement dans <see cref="Slots"/>.</summary>
@@ -118,6 +127,7 @@ public sealed class Inventory
     public void Send(int from, Inventory to, int slot = -1)
     {
         if (to == this || Slots[from] is not { } s) return;
+        if (to.Allowance(s.Id) < s.Count) slot = -1;
         if (slot >= 0 && to.Slots[slot] == null) (to.Slots[slot], Slots[from]) = (s, null);
         else if (slot >= 0 && to.Slots[slot] is { } there && there.Id != s.Id) (to.Slots[slot], Slots[from]) = (s, there);
         else if ((s.Count = to.Add(s.Id, s.Count)) == 0) Slots[from] = null;

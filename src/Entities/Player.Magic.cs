@@ -118,6 +118,7 @@ public partial class Player
 
     private void AskCast()
     {
+        Relax();
         if (!Skills.AnySpell) _events.OnMessage(NoSpell);
         else if (_casting < 0 || _casting > CastTime * 0.5f) _castAsked = true;      // un clic un peu en avance compte
     }

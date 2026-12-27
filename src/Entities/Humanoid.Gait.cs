@@ -217,7 +217,7 @@ public partial class Humanoid
         // Au repos la lame pend vers le sol, elle se redresse avec l'allure.
         _handR.Rotation = V(0.05f - lagR * 0.10f * m - (heldR < 1 ? 0.85f * still + 0.45f * m * (1 - run) : 0), 0, 0);
         _handL.Rotation = V(0.10f - lagL * 0.14f * m, 0, 0);
-        if (_guarded > 0.01f)
+        if (_guarded > 0.01f && !Archer)
         {
             // Arme levée devant soi, main libre prête.
             float k = _guarded * (1 - 0.55f * run * m);
@@ -240,7 +240,7 @@ public partial class Humanoid
         if (_swim > 0) PoseSwim(speed);
         // Il faut ses deux mains pour nager ou grimper ; un coup ressort l'arme.
         _held.Visible = Swing >= 0 || _swim < 0.5f && !Climbing;
-        if (_offhand.Mesh != null)
+        if (_offhand.Mesh != null && !Archer)
         {
             // La torche reste haute, devant soi, quel que soit le pas.
             _armL.Rotation = V(1.05f + swingL * 0.06f * m, 0.15f, -0.18f);

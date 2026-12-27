@@ -12,13 +12,14 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | --- | --- |
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
-| Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi |
+| Clic gauche | Frapper ; avec un arc, maintenir pour bander et relâcher pour tirer ; récolter, creuser avec la pioche, labourer, semer, arroser |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi. Arc bandé : détendre la corde sans tirer |
 | V | Esquiver, une fois la technique apprise |
 | G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
 | H | Siffler Tonnerre, le cheval, une fois retrouvé. En selle : Maj pour galoper, Espace pour sauter, E pour descendre |
+| T | Changer de flèche, un arc en main |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
@@ -39,7 +40,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
 - Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
-- Un début avec un simple bâton, et vingt-neuf savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- Un début avec un simple bâton, et trente-deux savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
 - La récolte, la fabrication, la faim, l'énergie, le cycle jour et nuit.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
@@ -50,6 +51,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
+- Trois arcs et trois sortes de flèches, à fabriquer ou à acheter. Le carquois en tient vingt-quatre de chaque sorte, et celles qui ne se brisent pas se ramassent.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
@@ -159,6 +161,14 @@ Quand la Bête n'a plus de vie, elle s'agenouille (`Monster.Kneeled`) et le jeu 
 Levé moins d'un quart de seconde avant le coup, il l'annule, déséquilibre l'attaquant et renvoie les traits à leur tireur. Les coups au sol et les charges s'amortissent, sans parade parfaite.
 `Player.TakeDamage` lit la direction du coup dans son élan : une nouvelle attaque se pare d'elle-même si son élan va de l'attaquant vers le héros.
 `--essai --bouclier` vérifie tout, et photographie les modèles avec `--images=dossier`. `--garde=1` avec `--melee`, ou `--garde=bouclier_fer` avec `--fauve`, fait combattre le robot au bouclier.
+
+### Fonctionnement de l'arc
+
+`src/Items/Archery.cs` contient les arcs, les flèches, leurs recettes et les règles du tir. Un objet qui a une valeur `Carry` ne dépasse jamais ce nombre dans le sac du héros ; un coffre n'a pas cette limite.
+Bander l'arc prend un peu moins d'une seconde : une corde à moitié tirée frappe moins fort et vise moins bien, et garder l'arc bandé fatigue. `Player.Bow` gère la visée, `Arrow` le vol, l'impact et le ramassage.
+Une cible qui n'a rien vu prend moitié plus de dégâts, un tir à la tête aussi. L'arc occupe les deux mains : pas de bouclier, et la torche passe à la ceinture.
+Le tir à l'arc s'apprend auprès du trappeur, l'arc long et les pointes de fer chez le forgeron, les flèches embrasées chez l'herboriste. Un arc acheté se manie sans leçon.
+`Humanoid.Bow` place les bras, plie les branches et tend la corde. `--essai --arc` vérifie tout, et photographie les poses avec `--images=dossier`.
 
 ### Fonctionnement des monstres de la nature
 
