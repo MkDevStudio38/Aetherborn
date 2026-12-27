@@ -85,7 +85,7 @@ public partial class RecipeBook : Control
         Refresh();
     }
 
-    private bool CanMake(Recipe r) => _player.Jobs.Knows(r) && _player.Bag.CanCraft(r);
+    private bool CanMake(Recipe r) => _player.Knows(r) && _player.Bag.CanCraft(r);
 
     private Control Entry(Recipe r)
     {
@@ -112,10 +112,10 @@ public partial class RecipeBook : Control
         var seen = new List<Recipe>();
         foreach ((Recipe r, (Button row, Label state)) in _rows)
         {
-            bool ready = CanMake(r), known = _player.Jobs.Knows(r);
+            bool ready = CanMake(r), known = _player.Knows(r);
             row.Visible = Shelves[_shelf].Holds(Catalog.Items[r.Result]) && (ready || !_ready.ButtonPressed);
             if (row.Visible) seen.Add(r);
-            state.Text = !known ? $"{Jobs.Of(r.Job).Name} niveau {r.Level}" : !ready ? "Il manque des ingrédients" : r.Bench == Bench.None ? "Faisable maintenant" : $"Prête, à faire {Jobs.AtBench(r.Bench)}";
+            state.Text = !known ? _player.Lacks(r) : !ready ? "Il manque des ingrédients" : r.Bench == Bench.None ? "Faisable maintenant" : $"Prête, à faire {Jobs.AtBench(r.Bench)}";
             state.AddThemeColorOverride("font_color", !known ? UiKit.Amber.Lightened(0.2f) : ready ? UiKit.Green.Lightened(0.15f) : UiKit.Muted);
         }
         _none.Visible = seen.Count == 0;
@@ -155,18 +155,23 @@ public partial class RecipeBook : Control
         }
     }
 
+    /// <summary>Qui enseigne un savoir, et par où le trouver.</summary>
+    public Func<Learning.Lesson, string> Where { get; set; } = _ => "";
+
     private void Detail(Recipe r)
     {
         foreach (Node n in _page.GetChildren()) { _page.RemoveChild(n); n.QueueFree(); }
         ItemDef def = Catalog.Items[r.Result];
-        bool known = _player.Jobs.Knows(r);
+        bool known = _player.Knows(r);
         var head = UiKit.Column(2);
         head.With(UiKit.Label(r.Count > 1 ? $"{def.Name} ×{r.Count}" : def.Name, 22, UiKit.Gold, true), QuestView.Text(def.Info, 16, UiKit.Muted, 410));
         if (def.Stats != "") head.AddChild(QuestView.Text(def.Stats, 16, null, 410));
         _page.AddChild(UiKit.Row(14).With(QuestView.Icon(r.Result, 76), head));
 
         string job = r.Job == Job.None ? "" : r.Level > 0 ? $" Il faut être {Jobs.Of(r.Job).Name.ToLower()} niveau {r.Level}." : "";
-        _page.AddChild(QuestView.Text($"Se fabrique {(r.Bench == Bench.None ? "n'importe où" : Jobs.AtBench(r.Bench))}.{job}", 16, known ? null : UiKit.Amber.Lightened(0.2f), 510));
+        _page.AddChild(QuestView.Text($"Se fabrique {(r.Bench == Bench.None ? "n'importe où" : Jobs.AtBench(r.Bench))}.{job}", 16, _player.Jobs.Knows(r) ? null : UiKit.Amber.Lightened(0.2f), 510));
+        if (!_player.Lore.Allows(r) && Learning.Lessons.Teaching(r) is { } lesson)
+            _page.AddChild(QuestView.Text($"Savoir à apprendre : {lesson.Name}. {Where(lesson)}.", 16, UiKit.Amber.Lightened(0.2f), 510));
 
         _page.AddChild(UiKit.Label("Ingrédients", 16, UiKit.Gold, false, true));
         foreach ((string item, int count) in r.Cost)

@@ -76,6 +76,9 @@ public partial class Spawner : Node3D
         if (Wilds.Hint(m.Kind) is { } hint && _met.Add(m.Def.Id)) _events.OnMessage(hint);
     }
 
+    /// <summary>Lieux habités où rien n'apparaît : les camps des maîtres.</summary>
+    public Func<Vector3, bool>? Quiet { get; set; }
+
     private Vector3? FindSpot(bool under)
     {
         float a = GD.Randf() * MathF.Tau, r = under ? 12 + GD.Randf() * 14 : 24 + GD.Randf() * 14;
@@ -88,6 +91,7 @@ public partial class Spawner : Node3D
         if (!under && _world.Built(new Vector3(x, surface, z), 16)) return null;
         if (!under && _world.Gen.VillageNear(x, z, Villages.VillageSites.Blend) != null) return null;
         if (!under && _world.Gen.CastleNear(x, z, Castle.CastleSite.Refuge) != null) return null;
+        if (!under && Quiet?.Invoke(new Vector3(x, surface, z)) == true) return null;
         if (!under) return _world.DensityAt(new Vector3(x, surface - 0.6f, z)) > 0 ? new Vector3(x, surface + 0.3f, z) : null;
         for (float y = me.Y + 6; y > me.Y - 8; y -= 0.5f)
             if (y < surface - 5 && _world.DensityAt(new Vector3(x, y, z)) > 0 && _world.DensityAt(new Vector3(x, y + 0.9f, z)) < -0.4f && _world.DensityAt(new Vector3(x, y + 1.7f, z)) < -0.3f)

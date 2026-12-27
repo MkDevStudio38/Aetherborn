@@ -80,6 +80,9 @@ public sealed class DungeonPlan
     public Vector3 Guardian { get; private set; }
     public Vector3 Reward { get; private set; }
     public Vector3 WayOut { get; private set; }
+    /// <summary>Place d'un maître égaré, à l'écart dans la première salle aux runes, et vers où il regarde.</summary>
+    public Vector3 Guest { get; private set; }
+    public float GuestYaw { get; private set; }
     public Room Start => Rooms[0];
     public Room Lair { get; private set; } = null!;
     public Rect2 Bounds { get; private set; }
@@ -91,6 +94,7 @@ public sealed class DungeonPlan
         _rng = new Random(seed);
         Layout();
         Furnish(level);
+        Welcome();
     }
 
     private float Rnd(float lo, float hi) => lo + (float)_rng.NextDouble() * (hi - lo);
@@ -260,6 +264,24 @@ public sealed class DungeonPlan
             float sign = _rng.Next(2) * 2 - 1;
             Lights.Add(new WallLight(On(mid + across * sign * (Corridor.HalfWidth - 0.28f), 1.95f), Flat(-across * sign), 0.75f, false));
         }
+    }
+
+    /// <summary>Choisi en dernier et sans tirage : le reste du donjon ne change pas.</summary>
+    private void Welcome()
+    {
+        Room r = Rooms.First(k => k.Kind == RoomKind.Rune);
+        Vector2 best = r.Center;
+        float most = -1;
+        for (int i = 0; i < 48; i++)
+        {
+            if (Wall(r, i * MathF.Tau / 48, 1.15f) is not { } p) continue;
+            float room = Runes.Concat(Chests).Select(t => Gap(t.At)).Concat(Pillars.Select(t => Gap(t.Position))).Concat(Urns.Select(Gap)).Concat(Growths.Select(g => Gap(g.At))).Min();
+            if (room > most) (most, best) = (room, p);
+            float Gap(Vector3 q) => new Vector2(q.X, q.Z).DistanceTo(p);
+        }
+        Guest = On(best);
+        Vector2 look = r.Center - best;
+        GuestYaw = MathF.Atan2(-look.X, -look.Y);
     }
 
     private void FurnishRoom(Room r, int level)

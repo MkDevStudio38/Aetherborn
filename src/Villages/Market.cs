@@ -26,7 +26,7 @@ public static class Market
         new("bois", 5, 4, Merchant.General), new("pierre", 5, 3, Merchant.General), new("fibre", 5, 3, Merchant.General), new("tissu", 2, 5, Merchant.General), new("torche", 1, 4, Merchant.General), new("boussole", 1, 14, Merchant.General),
         new("charbon", 3, 6, Merchant.Smith), new("fer", 2, 8, Merchant.Smith), new("hache", 1, 9, Merchant.Smith), new("pioche", 1, 9, Merchant.Smith), new("epee", 1, 8, Merchant.Smith),
         new("hache_fer", 1, 32, Merchant.Smith), new("pioche_fer", 1, 40, Merchant.Smith), new("epee_fer", 1, 48, Merchant.Smith), new("casque_fer", 1, 40, Merchant.Smith), new("plastron_fer", 1, 78, Merchant.Smith), new("bottes_fer", 1, 34, Merchant.Smith),
-        new("bouclier_bois", 1, 10, Merchant.Smith), new("bouclier_fer", 1, 46, Merchant.Smith), new("bouclier_acier", 1, 86, Merchant.Smith), new("bouclier_ancien", 1, 190, Merchant.Smith),
+        new("baton_bois", 1, 3, Merchant.General), new("bouclier_bois", 1, 10, Merchant.Smith), new("bouclier_fer", 1, 46, Merchant.Smith), new("bouclier_acier", 1, 86, Merchant.Smith), new("bouclier_ancien", 1, 190, Merchant.Smith),
         new("lame_feu", 1, 230, Merchant.Smith), new("lame_eau", 1, 230, Merchant.Smith), new("lame_terre", 1, 230, Merchant.Smith), new("lame_air", 1, 230, Merchant.Smith), new("heaume_ancien", 1, 150, Merchant.Smith), new("plastron_ancien", 1, 220, Merchant.Smith), new("bottes_vent", 1, 160, Merchant.Smith),
         new("baies", 4, 3, Merchant.Herbalist), new("champignon", 3, 3, Merchant.Herbalist), new("pain", 1, 3, Merchant.Herbalist), new("salade", 1, 6, Merchant.Herbalist), new("ragout", 1, 9, Merchant.Herbalist), new("bandage", 1, 7, Merchant.Herbalist),
         new("cristal", 1, 12, Merchant.Herbalist), new("fiole_ether", 1, 16, Merchant.Herbalist), new("baton", 1, 44, Merchant.Herbalist),
@@ -54,6 +54,16 @@ public static class Market
         [Merchant.Herbalist] = [("pain", 6), ("ragout", 3), ("salade", 3), ("baies", 5), ("champignon", 5), ("bandage", 5), ("fiole_ether", 4), ("cristal", 3), ("baton", 1), ("herbe_lune", 2), ("oeuf", 3), ("lait", 3), ("antidote", 2)],
     };
 
+    /// <summary>Premier village, en partant du plus proche, où l'on trouve ces pièces à l'achat ou au troc. Le bon matériel se mérite.</summary>
+    private static readonly Dictionary<string, int> Ranks = new()
+    {
+        ["hache_fer"] = 1, ["pioche_fer"] = 1, ["casque_fer"] = 1, ["bottes_fer"] = 1, ["epee_fer"] = 2, ["bouclier_fer"] = 2, ["plastron_fer"] = 2, ["baton"] = 2, ["boussole"] = 1,
+    };
+    /// <summary>Les pièces rares ne voyagent pas jusqu'aux premiers villages.</summary>
+    public const int RareFrom = 2;
+
+    public static bool Reaches(string item, int village) => village >= Ranks.GetValueOrDefault(item);
+
     /// <summary>Pièces rares : une par marchand, différente d'un village et d'un arrivage à l'autre.</summary>
     private static readonly Dictionary<Merchant, string[]> Rarities = new()
     {
@@ -65,7 +75,7 @@ public static class Market
     public static readonly Dictionary<Merchant, Barter[]> Barters = new()
     {
         [Merchant.General] = [new("charbon", 3, ("bois", 10)), new("fer", 2, ("pierre", 15)), new("tissu", 2, ("fibre", 10)), new("pain", 2, ("bois", 10)), new("bandage", 1, ("champignon", 6), ("baies", 4)), new("torche", 1, ("tissu", 2))],
-        [Merchant.Smith] = [new("casque_fer", 1, ("fer", 6), ("charbon", 3)), new("plastron_fer", 1, ("fer", 12), ("tissu", 4)), new("pioche_fer", 1, ("fer", 8), ("bois", 10)), new("charbon", 6, ("bois", 15)), new("fer", 3, ("pierre", 20)), new("epee_fer", 1, ("cristal", 4))],
+        [Merchant.Smith] = [new("hache", 1, ("bois", 14)), new("bouclier_bois", 1, ("fibre", 20)), new("casque_fer", 1, ("fer", 6), ("charbon", 3)), new("plastron_fer", 1, ("fer", 12), ("tissu", 4)), new("pioche_fer", 1, ("fer", 8), ("bois", 10)), new("charbon", 6, ("bois", 15)), new("fer", 3, ("pierre", 20)), new("epee_fer", 1, ("cristal", 4))],
         [Merchant.Herbalist] = [new("ragout", 1, ("baies", 8), ("champignon", 3)), new("fiole_ether", 1, ("cristal", 1), ("fibre", 5)), new("bandage", 2, ("tissu", 4)), new("pain", 3, ("champignon", 9)), new("salade", 1, ("fibre", 15)), new("cristal", 4, ("fiole_ether", 3))],
     };
 
@@ -85,7 +95,8 @@ public static class Market
 
     public static IEnumerable<(string Item, int Lots)> Shelf(Merchant m, VillageSite site, int arrival)
     {
-        foreach ((string item, int lots) in Shelves[m]) yield return (item, lots);
+        foreach ((string item, int lots) in Shelves[m]) if (Reaches(item, site.Index)) yield return (item, lots);
+        if (site.Index < RareFrom) yield break;
         string[] rare = Rarities[m];
         yield return (rare[(int)(Noise.Hash(site.Index * 3 + (int)m, arrival, site.Seed) % (uint)rare.Length)], 1);
     }
@@ -93,7 +104,7 @@ public static class Market
     /// <summary>Trois trocs parmi ceux du marchand, renouvelés à chaque arrivage.</summary>
     public static List<Barter> Swaps(Merchant m, VillageSite site, int arrival)
     {
-        Barter[] all = Barters[m];
+        Barter[] all = [.. Barters[m].Where(b => Reaches(b.Result, site.Index))];
         int from = (int)(Noise.Hash(site.Index * 5 + (int)m, arrival, site.Seed + 1) % (uint)all.Length);
         return [all[from], all[(from + 1) % all.Length], all[(from + 3) % all.Length]];
     }

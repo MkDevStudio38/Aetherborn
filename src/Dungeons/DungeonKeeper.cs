@@ -26,6 +26,9 @@ public partial class DungeonKeeper : Node3D
     private readonly List<MeshInstance3D> _beacons = [];
     private DungeonPointer _pointer = null!;
 
+    /// <summary>Dit ce qu'il faut encore apprendre pour entrer, selon le donjon et s'il a déjà été visité ; rien si la porte s'ouvre.</summary>
+    public Func<DungeonSite, bool, string?>? Bar { get; set; }
+
     public Dungeon? Inside { get; private set; }
     /// <summary>Vrai pendant le passage d'une porte : les commandes et les menus attendent.</summary>
     public bool Busy { get; private set; }
@@ -72,7 +75,7 @@ public partial class DungeonKeeper : Node3D
         // Les effets animés s'arrêtent au loin.
         fires.VisibilityRangeEnd = veil.VisibilityRangeEnd = 160;
         gate.AddChild(DungeonArt.GateBody());
-        var door = new Interactable("", () => Enter(site)) { Position = new Vector3(0, 0, 1.1f), Reach = 3 };
+        var door = new Interactable("", () => Knock(site)) { Position = new Vector3(0, 0, 1.1f), Reach = 3 };
         gate.AddChild(door);
         _doors.Add(door);
         MeshInstance3D beacon = DungeonArt.Beacon(site.Element.Tint());
@@ -81,10 +84,23 @@ public partial class DungeonKeeper : Node3D
         Label(site);
     }
 
+    private string? Barred(DungeonSite site) => Bar?.Invoke(site, _states.TryGetValue(site.Index, out DungeonState? s) && s.Visited);
+
+    /// <summary>Frappe à la porte : elle ne s'ouvre qu'à qui sait se battre et manier l'éther à la hauteur du lieu.</summary>
+    private void Knock(DungeonSite site)
+    {
+        if (Barred(site) is not { } need) { Enter(site); return; }
+        Sfx.Play("pierre", 0.7f);
+        _events.OnMessage($"La porte te repousse. Apprends d'abord {need} [{Controls.Label(Controls.Lore)}].");
+    }
+
+    /// <summary>Un savoir de plus peut ouvrir des portes.</summary>
+    public void Relabel() { foreach (DungeonSite site in _world.Gen.Dungeons) Label(site); }
+
     private void Label(DungeonSite site)
     {
         bool cleared = _states.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
-        _doors[site.Index].Prompt = $"entrer : {site.Name}, niveau {site.Level}{(cleared ? " (vaincu)" : "")}";
+        _doors[site.Index].Prompt = Barred(site) is { } need ? $"{site.Name}, niveau {site.Level} : il faut savoir {need}" : $"entrer : {site.Name}, niveau {site.Level}{(cleared ? " (vaincu)" : "")}";
         _beacons[site.Index].Visible = !cleared;
     }
 

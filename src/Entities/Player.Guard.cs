@@ -22,7 +22,8 @@ public partial class Player
     private float _raised = -1, _lowered = 99, _broken, _sincePress = 99;
     private bool _precise, _held;
 
-    public ItemDef? Shield => Worn[EquipSlot.Shield];
+    /// <summary>Ce qui pare : le bouclier au bras, sinon l'arme en main si elle le permet.</summary>
+    public ItemDef? Shield => Worn[EquipSlot.Shield] ?? (InHand?.Def is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
     public bool Guarding => _raised >= 0;
     /// <summary>Un coup reçu maintenant serait paré parfaitement.</summary>
     public bool Precise => Guarding && _precise && _raised <= PerfectTime;
@@ -34,7 +35,7 @@ public partial class Player
         bool held = Input.IsActionPressed(Controls.Use);
         _sincePress = held && !_held ? 0 : _sincePress + dt;
         _held = held;
-        bool able = Shield != null && Controllable && !Dead && !Building && !_climbing && !_swimming && _swing < 0 && _casting < 0 && _broken <= 0 && InHand?.Def.Consumable != true;
+        bool able = Shield != null && Controllable && !Dead && !Building && !Dodging && !_climbing && !_swimming && _swing < 0 && _casting < 0 && _broken <= 0 && InHand?.Def.Consumable != true;
         if (!able || !held)
         {
             _raised = -1;
@@ -62,6 +63,7 @@ public partial class Player
             Effects.Floating(_world, at + Vector3.Up * 0.9f, "Parade parfaite", new Color("ffe2a0"));
             Sfx.Play("parade");
             _events.OnFeat("parade");
+            if (foe != null && Lore.Has(Learning.Lessons.Riposte)) _riposte = RiposteTime;
             return Parry.Perfect;
         }
         (amount, float cost, bool broken) = Shields.Hold(shield, amount, Stamina, heavy);
@@ -75,7 +77,7 @@ public partial class Player
             Effects.Floating(_world, at + Vector3.Up * 0.9f, "Garde brisée", new Color("ff8a6a"));
             Sfx.Play("garde_brisee");
         }
-        else Sfx.Play("bouclier", 0.8f);
+        else Sfx.Play(shield.Slot == EquipSlot.Shield ? "bouclier" : "bois", 0.8f);
         return Parry.Held;
     }
 }

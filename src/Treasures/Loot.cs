@@ -32,6 +32,8 @@ public static class Loot
         int gold = t.Kind switch { TreasureKind.Camp => Between(1, 14, 24) + t.Level * 6, TreasureKind.Cave => Between(1, 7, 14) + t.Level * 3, TreasureKind.Wild => Between(1, 4, 10) + t.Level * 2, _ => Between(1, 4, 9) };
 
         (float iron, float rare) = Odds(t.Kind, t.Level);
+        // Près du départ, un coffre ne donne pas encore d'arme de légende.
+        if (t.Level < 2) rare = 0;
         string[]? shelf = R(2) < rare ? Rare : R(2) < rare + iron ? Iron : null;
         if (shelf != null)
         {

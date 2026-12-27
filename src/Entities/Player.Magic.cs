@@ -105,9 +105,11 @@ public partial class Player
         if (Skills.Knows(e)) Spell = e;
     }
 
+    private string NoSpell => Lore.Has(Learning.Lessons.Awaken) ? "Tu ne connais encore aucun sort. Cherche un donjon." : "Tu ne connais rien à la magie. Quelqu'un, sur l'île, saurait t'éveiller.";
+
     private void NextSpell()
     {
-        if (!Skills.AnySpell) { _events.OnMessage("Tu ne connais encore aucun sort. Cherche un donjon."); return; }
+        if (!Skills.AnySpell) { _events.OnMessage(NoSpell); return; }
         int at = Array.IndexOf(Elements.All, Spell);
         for (int i = 1; i <= 4; i++)
             if (Skills.Knows(Elements.All[(at + i) % 4])) { Spell = Elements.All[(at + i) % 4]; break; }
@@ -116,7 +118,7 @@ public partial class Player
 
     private void AskCast()
     {
-        if (!Skills.AnySpell) _events.OnMessage("Tu ne connais encore aucun sort. Cherche un donjon.");
+        if (!Skills.AnySpell) _events.OnMessage(NoSpell);
         else if (_casting < 0 || _casting > CastTime * 0.5f) _castAsked = true;      // un clic un peu en avance compte
     }
 
@@ -128,10 +130,10 @@ public partial class Player
         if (Dead) { _casting = -1; _castAsked = false; return; }
         if (_casting < 0)
         {
-            if (!_castAsked || _swing >= 0) return;
+            if (!_castAsked || _swing >= 0 || Dodging) return;
             _castAsked = false;
             if (!Controllable) return;
-            if (Ether < Spells.Of(Spell).Cost) { _events.OnMessage("Pas assez d'éther."); Sfx.Play("clic"); return; }
+            if (Ether < CostOf(Spell)) { _events.OnMessage("Pas assez d'éther."); Sfx.Play("clic"); return; }
             _casting = 0;
             _released = false;
         }
@@ -139,7 +141,7 @@ public partial class Player
         if (!_released && _casting >= ReleaseAt)
         {
             _released = true;
-            Ether -= Spells.Of(Spell).Cost;
+            Ether -= CostOf(Spell);
             _sinceCast = 0;
             Release(Spells.Of(Spell));
             _events.OnFeat("sort");
@@ -152,7 +154,7 @@ public partial class Player
     private void Release(SpellDef s)
     {
         int rank = Skills.Mastery(s.Element);
-        float damage = s.Damage * SpellPower(s.Element);
+        float damage = s.Damage * SpellPower(s.Element) * Chord(s.Element);
         Vector3 forward = -_yaw.GlobalBasis.Z;
         Node3D parent = _world;
         Sfx.Play("sort_" + s.Element.Id());

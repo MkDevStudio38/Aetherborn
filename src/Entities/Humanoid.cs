@@ -45,6 +45,8 @@ public partial class Humanoid : Node3D
     public bool Climbing;
     public float ClimbPace;
     private float _climbBlend;
+    /// <summary>Corps ramassé pendant une roulade, de 0 à 1.</summary>
+    public float Tuck;
     /// <summary>Inclinaison de la tête, pour saluer ou se pencher sur un ouvrage.</summary>
     public float Nod;
 
@@ -171,7 +173,15 @@ public partial class Humanoid : Node3D
             _armR.Rotation = _armR.Rotation.Lerp(V(1.45f, 0, 0.05f), Reach);
             _foreR.Rotation = _foreR.Rotation.Lerp(V(0.08f, 0, 0), Reach);
         }
-        if (_shield != null) PoseGuard();
+        if (Tuck > 0)
+        {
+            // Jambes repliées et dos rond : une boule, le temps d'une roulade.
+            _legR.Rotation = _legR.Rotation.Lerp(V(1.9f, 0, 0), Tuck); _legL.Rotation = _legL.Rotation.Lerp(V(1.9f, 0, 0), Tuck);
+            _shinR.Rotation = _shinR.Rotation.Lerp(V(-2.1f, 0, 0), Tuck); _shinL.Rotation = _shinL.Rotation.Lerp(V(-2.1f, 0, 0), Tuck);
+            _torso.Rotation = _torso.Rotation.Lerp(V(-0.7f, 0, 0), Tuck); _head.Rotation = _head.Rotation.Lerp(V(-0.6f, 0, 0), Tuck);
+            _armR.Rotation = _armR.Rotation.Lerp(V(1.2f, 0, 0.15f), Tuck); _armL.Rotation = _armL.Rotation.Lerp(V(1.2f, 0, -0.15f), Tuck);
+        }
+        if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
         PoseSkin();

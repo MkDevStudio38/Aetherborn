@@ -13,7 +13,9 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | Z Q S D | Se déplacer |
 | Espace, Maj | Sauter, courir |
 | Clic gauche | Frapper, récolter, creuser avec la pioche, labourer, semer, arroser |
-| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ; sans bouclier, lancer le sort choisi |
+| Clic droit | Manger, se soigner ; maintenir pour parer avec un bouclier ou un bâton ; sinon, lancer le sort choisi |
+| V | Esquiver, une fois la technique apprise |
+| G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
@@ -21,6 +23,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | C | Compétences |
 | K | Métiers |
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
+| N | Savoirs : ce qui s'apprend, auprès de qui, et par où aller |
 | J | Journal des quêtes |
 | B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
@@ -34,11 +37,12 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
 - Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
-- La récolte, neuf recettes, la faim, l'énergie, le cycle jour et nuit.
+- Un début avec un simple bâton, et vingt-neuf savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
+- La récolte, la fabrication, la faim, l'énergie, le cycle jour et nuit.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
 - Une suite d'objectifs pour débuter.
-- Huit donjons par île, avec squelettes, feux follets et un gardien. Une colonne de lumière les signale de loin.
+- Huit donjons par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Une colonne de lumière les signale de loin.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
@@ -95,6 +99,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
 | `src/Magic` | Éléments, sorts et leurs effets |
+| `src/Learning` | Savoirs, maîtres et ce que le héros a appris |
 | `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
@@ -165,6 +170,14 @@ La brume ne se lève qu'avec la carte retrouvée et la dernière quête accepté
 La Bête change d'élément à chaque quart de vie. Elle charge tout droit : si elle percute un mur, elle reste assommée et prend plus de dégâts. Une défaite ramène devant le pont, et la Bête retrouve toute sa vie.
 La sauvegarde (`CastleState`) retient la brume, les brasiers, la Bête, la princesse et le coffre.
 `--essai --chateau` joue l'aventure jusqu'à l'écran de fin avec des combats abrégés, et `--essai --fauve` livre de vrais duels contre la Bête. `--galerie-chateau` et `--galerie-bete` photographient.
+
+### Fonctionnement des savoirs
+
+`Lessons.cs` contient tout ce qui s'apprend : les maîtres, les leçons, leurs preuves, leur prix, et `Door`, les savoirs qu'exige la porte d'un donjon selon son niveau. Ajouter une recette demande de la ranger dans une leçon (ou dans `Basics`), sinon un test échoue.
+`Registry` place les maîtres d'après la graine : cinq campent dans la nature, six sont au fond d'un donjon, les autres sont les marchands et les aubergistes des villages. `Lore` retient ce que le héros sait, `MentorKeeper` installe les maîtres et conclut les leçons, `LorePanel` les montre.
+Une recette se fabrique quand sa leçon est apprise et que le niveau de métier suffit. Les preuves se lisent dans les cumuls de la partie (`Achievements`) : ce qui est fait en avance compte.
+Une partie d'avant la 0.15 garde les recettes qu'elle pouvait fabriquer, l'esquive, l'Éveil et la charpente ; les donjons déjà visités restent ouverts.
+`--essai --savoirs` joue le parcours d'un débutant. Les autres essais commencent avec tous les savoirs, sauf la partie principale.
 
 ### Fonctionnement des métiers
 

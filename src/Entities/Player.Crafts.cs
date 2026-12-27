@@ -28,7 +28,7 @@ public partial class Player
             JobDef d = Jobs.Of(job);
             Sfx.Play("niveau", 0.7f);
             _events.OnMessage(level == 1 ? $"Nouveau métier : {d.Name} [{Controls.Label(Controls.Jobs)}]" : $"{d.Name}, niveau {level}");
-            foreach (Recipe r in Catalog.Recipes.Where(r => r.Job == job && r.Level == level))
+            foreach (Recipe r in Catalog.Recipes.Where(r => r.Job == job && r.Level == level && Lore.Allows(r)))
                 _events.OnMessage($"Nouvelle recette : {Catalog.Items[r.Result].Name}");
             _events.OnJobRaised(d.Id, level);
             _events.OnFeat("metier");
@@ -74,10 +74,10 @@ public partial class Player
         Jobs.Practice(job, xp);
     }
 
-    /// <summary>Fabrique un objet. Les recettes avancées demandent un niveau de métier et un poste de travail.</summary>
+    /// <summary>Fabrique un objet. Il faut l'avoir appris ; les recettes avancées demandent aussi un niveau de métier et un poste de travail.</summary>
     public bool Craft(Recipe r, Bench at = Bench.None)
     {
-        if (!Jobs.Knows(r) || (r.Bench != Bench.None && r.Bench != at)) return false;
+        if (!Knows(r) || (r.Bench != Bench.None && r.Bench != at)) return false;
         if (!Bag.Craft(r)) { if (Bag.CanCraft(r)) _events.OnMessage("Ton sac est plein."); return false; }
         Sfx.Play(r.Bench == Bench.Forge ? "enclume" : "fabriquer");
         _events.OnItemCrafted(r.Result);
