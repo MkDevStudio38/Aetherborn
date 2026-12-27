@@ -39,7 +39,7 @@ public partial class UpdateNote : VBoxContainer
     public override void _Process(double delta)
     {
         UpdateState state = _updater.State;
-        if (state == UpdateState.Downloading) _text.Text = $"Téléchargement de la version {_updater.Next!.Version} : {_updater.Progress * 100:0} % de {Size(_updater.Total)}";
+        if (state == UpdateState.Downloading) _text.Text = $"Téléchargement de la version {_updater.Next!.Version} : {_updater.Progress * 100:0} % de {Weight(_updater.Total)}";
         if (state == _shown) return;
         _shown = state;
         string next = _updater.Next?.Version ?? "", here = $"Version {Updater.Current}";
@@ -62,5 +62,5 @@ public partial class UpdateNote : VBoxContainer
     }
 
     private static void Browse() => OS.ShellOpen($"{Store.Home}/latest");
-    private static string Size(long bytes) => bytes < 1_000_000 ? "moins de 1 Mo" : $"{bytes / 1e6:0} Mo";
+    private static string Weight(long bytes) => bytes < 1_000_000 ? "moins de 1 Mo" : $"{bytes / 1e6:0} Mo";
 }
