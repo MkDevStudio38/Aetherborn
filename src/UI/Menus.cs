@@ -110,17 +110,18 @@ public partial class MainMenu : Control
     {
         var name = new LineEdit { Text = "Nouvelle aventure", MaxLength = 40, CustomMinimumSize = new Vector2(420, 44), SelectAllOnFocus = true };
         var seed = new LineEdit { PlaceholderText = "au hasard", MaxLength = 40, CustomMinimumSize = new Vector2(420, 44) };
+        var prelude = new CheckButton { ButtonPressed = true, Text = "Commencer par le préambule, au château du roi", TooltipText = "Une demi-heure pour prendre le jeu en main et découvrir l'histoire. Décoche pour arriver directement sur l'île." };
         void Create()
         {
             string s = seed.Text.Trim();
-            _play(new SaveData { Name = name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", Seed = s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff) });
+            _play(new SaveData { Name = name.Text.Trim() is { Length: > 0 } n ? n : "Nouvelle aventure", Seed = s == "" ? (int)(GD.Randi() & 0x7fffffff) : int.TryParse(s, out int v) ? v : (int)(s.Hash() & 0x7fffffff), Prologue = prelude.ButtonPressed ? new() : null });
         }
         name.TextSubmitted += _ => Create();
         seed.TextSubmitted += _ => Create();
         var col = UiKit.Column(10).With(UiKit.Label("Créer une partie", 26, UiKit.Gold, true),
             UiKit.Label("Nom de la partie"), name,
             UiKit.Label("Graine du monde (facultatif)"), seed,
-            UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted),
+            UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted), prelude,
             UiKit.Row().With(UiKit.Button("Partir à l'aventure", Create, 230), UiKit.Button("Retour", ShowHome, 120)));
         Show(new PanelContainer().With(col));
         name.GrabFocus();

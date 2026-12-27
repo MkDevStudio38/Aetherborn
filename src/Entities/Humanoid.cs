@@ -93,6 +93,7 @@ public partial class Humanoid : Node3D
 
     public void Animate(float dt, float speed, bool grounded, bool swimming)
     {
+        if (Petrified) return;
         _blend = Mathf.Lerp(_blend, Math.Clamp(speed / 5f, 0f, 1.35f), 1f - MathF.Exp(-dt * 10));
         _phase += dt * (swimming ? 5f : 3.2f + speed * 1.55f) * (speed > 0.2f ? 1 : 0.35f);
         float s = MathF.Sin(_phase), stride = 0.72f * _blend;
@@ -151,8 +152,10 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
+        if (Seat != Seat.None) PoseSeat();
         if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
+        if (Point > 0) PosePoint();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
         PoseSkin();
     }

@@ -29,6 +29,9 @@ public partial class Game : Node
     public Homes.HouseKeeper? Homes { get; private set; }
     public Homes.Builder? Builder { get; private set; }
     public Farm.FarmKeeper? Farm { get; private set; }
+    /// <summary>Le préambule au château du roi, tant qu'il dure.</summary>
+    public Prologue.PrologueKeeper? Prologue { get; private set; }
+    private bool Prelude => IsInstanceValid(Prologue) && Prologue!.Active;
     public bool Playing { get; private set; }
 
     public Music Music { get; private set; } = null!;
@@ -111,8 +114,8 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree();
-        World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
+        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Castle = null; Farm = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
         _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _chest = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
@@ -206,6 +209,13 @@ public partial class Game : Node
         Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
         Player.Died += OnDied;
+        if (save.Prologue is { Done: false } story)
+        {
+            var view = new Prologue.PrologueView { ProcessMode = ProcessModeEnum.Pausable };
+            AddUi(view);
+            AddChild(Prologue = new Prologue.PrologueKeeper { ProcessMode = ProcessModeEnum.Pausable });
+            Prologue.Setup(this, story, events, _hud, view);
+        }
         ShowLoading();
     }
 
@@ -235,6 +245,7 @@ public partial class Game : Node
         _autoSave = AutoSaveEvery;
         SetMenuOpen(false);
         if (_save!.Position == null) Save();
+        if (Prelude) Prologue!.Begin();
     }
 
     public void Save()
@@ -313,7 +324,7 @@ public partial class Game : Node
 
     public void ToggleBuilder()
     {
-        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
+        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Prelude) return;
         if (PanelOpen) ClosePanels();
         Builder!.Toggle();
     }
@@ -334,6 +345,8 @@ public partial class Game : Node
     private void Toggle(Control panel)
     {
         if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
+        // Au château du roi, seul le sac sert déjà.
+        if (Prelude && (Prologue!.Busy || panel != _bag)) return;
         bool show = !panel.Visible && !_trade!.Visible && !_talk!.Visible && !_chest!.Visible;
         HidePanels();
         panel.Visible = show;
@@ -403,7 +416,7 @@ public partial class Game : Node
         if (Player != who || !who.Dead || _overlay != null) return;
         _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
         AddUi(_overlay);
-        _overlay.Display(Overlay.DeathScreen(who.Shelter == null ? who.Home == null ? null : "près de ton lit" : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
+        _overlay.Display(Overlay.DeathScreen(Prelude ? Prologue!.Haven : who.Shelter == null ? who.Home == null ? null : "près de ton lit" : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
     }
 
     /// <summary>La dernière étape de l'histoire vient d'être conclue : l'écran de fin s'affiche, puis la partie continue.</summary>
@@ -446,7 +459,8 @@ public partial class Game : Node
         Vector3 at = hero.GlobalPosition;
         bool fight = false;
         foreach (Monster m in Monster.Alive(GetTree())) if (m.Angry && m.GlobalPosition.DistanceSquaredTo(at) < 24 * 24) { fight = true; break; }
-        Mood mood = Castle!.Foe != null ? Mood.Beast
+        Mood mood = Prelude && !(fight && Prologue!.Mood is Mood.Village or Mood.Deep) ? Prologue!.Mood
+            : Castle!.Foe != null ? Mood.Beast
             : fight ? Mood.Fight
             : _finale ? Mood.Ending
             : Keeper!.Inside != null ? Mood.Deep
@@ -507,18 +521,19 @@ public partial class Game : Node
         }
         if (Player == null) return;
         World.Day = Sky.Clock;
-        World.Stream(Keeper!.Viewer, _loading != null ? 30 : 3);
-        Villages!.Stream(Keeper.Viewer);
-        Castle!.Stream(Keeper.Viewer);
+        Vector3 viewer = Prelude ? Prologue!.Viewer : Keeper!.Viewer;
+        World.Stream(viewer, _loading != null ? 30 : 3);
+        Villages!.Stream(viewer);
+        if (!Prelude) Castle!.Stream(viewer);
         bool running = Playing && !GetTree().Paused;
-        Vector3 eye = Player.Camera.GlobalPosition;
+        Vector3 eye = (Prelude ? Prologue!.Eye : null) ?? Player.Camera.GlobalPosition;
         Sky.Advance(running ? delta : 0, eye, MathF.Min(World.DepthBelowSurface(eye), World.DepthBelowSurface(Player.GlobalPosition) + 1));
-        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true || Villages.Roofed);
+        Sky.Animate(Player.GlobalPosition, running ? (float)delta : 0, Player.CurrentBiome, Castle?.Roofed == true || Homes?.Roofed == true || Villages.Roofed || Prelude && Prologue!.Roofed);
         if (_loading != null)
         {
-            float ready = World.Readiness(Player.GlobalPosition);
+            float ready = World.Readiness(Prelude ? viewer : Player.GlobalPosition);
             _loadingBar!.Value = ready;
-            if (ready >= 1f) Begin();
+            if (ready >= 1f && (!Prelude || Prologue!.Ready)) Begin();
             return;
         }
         if (!running) return;

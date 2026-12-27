@@ -38,6 +38,7 @@ public partial class Player : CharacterBody3D
     private Node3D _yaw = null!;
     private SpringArm3D _arm = null!;
     public Camera3D Camera { get; private set; } = null!;
+    public static Look Face => new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") };
     private Humanoid _body = null!;
     private OmniLight3D _torchLight = null!;
     private float _pitch = -0.22f, _zoom = 4.2f;
@@ -69,7 +70,7 @@ public partial class Player : CharacterBody3D
         FloorMaxAngle = Mathf.DegToRad(52);
         FloorSnapLength = 0.45f;
         AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.34f, Height = 1.75f }, Position = Vector3.Up * 0.875f });
-        AddChild(_body = new Humanoid(new Look(new Color("e8b48c"), new Color("3f6a8c"), new Color("5a4a3c"), new Color("4a3324"), new Color("7a4526")) { Cape = new Color("7a2a24") }));
+        AddChild(_body = new Humanoid(Face));
         AddChild(_yaw = new Node3D { Position = Vector3.Up * 1.55f, Rotation = new Vector3(0, _startYaw, 0) });
         _body.Rotation = new Vector3(0, _startYaw, 0);
         _yaw.AddChild(_arm = new SpringArm3D { Shape = new SphereShape3D { Radius = 0.22f }, CollisionMask = 1 | Aetherborn.Homes.House.WallLayer, SpringLength = _zoom, Position = new Vector3(0.45f, 0.1f, 0), Margin = 0.05f });
@@ -80,6 +81,15 @@ public partial class Player : CharacterBody3D
         AddChild(_torchLight = new OmniLight3D { LightColor = new Color("ffc890"), LightEnergy = 2.4f, OmniRange = 15, OmniAttenuation = 1.1f, Visible = false });
         RefreshHand();
         _body.Wear(Worn);
+    }
+
+    private MeshInstance3D? _load;
+
+    /// <summary>Porte un objet encombrant à bout de bras ; rien pour le poser.</summary>
+    public void Carry(Mesh? what)
+    {
+        if (_load == null) _body.AddChild(_load = new MeshInstance3D { Position = new Vector3(0, 0.95f, -0.42f) });
+        _load.Mesh = what;
     }
 
     public bool UsesShadows => _settings.Shadows;

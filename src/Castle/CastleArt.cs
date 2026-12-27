@@ -57,6 +57,24 @@ public static class CastleArt
         return (k, c);
     }
 
+    /// <summary>Le château d'avant la brume, tours intactes, sans son mobilier. <paramref name="paint"/> lui rend ses couleurs.</summary>
+    public static VillageKit Shell(Func<Color, Color> paint)
+    {
+        var k = new VillageKit { Paint = paint };
+        for (int i = 0; i < 8; i++) Curtain(k, i);
+        for (int i = 0; i < 8; i++)
+        {
+            float a = (i + 0.5f) * MathF.Tau / 8;
+            k.Place = Turned(a, V(MathF.Sin(a) * Corner, 0, MathF.Cos(a) * Corner));
+            Tower(k, 2.9f, i is 0 or 7 ? 12.5f : i % 2 == 0 ? 11 : 14.5f, true);
+        }
+        k.Place = Transform3D.Identity;
+        Gatehouse(k);
+        Bridge(k);
+        Keep(k);
+        return k;
+    }
+
     private static void Merlons(VillageKit k, Vector3 from, Vector3 to, float deep, Color color)
     {
         Vector3 way = to - from;

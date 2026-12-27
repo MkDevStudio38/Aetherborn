@@ -41,6 +41,10 @@ public partial class Hud : Control
     private Compass _compass = null!;
     private Tween? _handTween, _bannerTween;
 
+    /// <summary>Pendant le préambule, son récit remplace objectifs, quêtes et villages.</summary>
+    public Func<Prologue.Tale?>? Story { get; set; }
+    private bool _told;
+
     public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle)
     {
         _castle = castle;
@@ -262,6 +266,7 @@ public partial class Hud : Control
         _compass.Turn(_player.Yaw, (_player.Home ?? _world.Spawn) - _player.GlobalPosition, guide == null ? null : guide.Position - _player.GlobalPosition, guide?.Element.Tint() ?? Colors.White, guide == null ? "" : $"{guide.Name}, {guide.Position.DistanceTo(_player.GlobalPosition):0} m");
         float hour = _sky.Hour;
         _place.Text = $"{_keeper.Inside?.Site.Name ?? (_castle.Within ? Castle.CastleSite.Name : null) ?? _villages.Current?.Site.Name ?? WorldGen.BiomeName(_player.CurrentBiome)}, {(int)hour} h {(int)(hour % 1 * 60):00}";
+        Tell(Story?.Invoke());
         _hint.Text = Hint();
         _cross.Guard = _player.GuardBroken ? GuardMark.Broken : _player.Precise ? GuardMark.Precise : _player.Guarding ? GuardMark.Up : GuardMark.None;
         if (_stats.Visible)
@@ -272,6 +277,22 @@ public partial class Hud : Control
                 $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} appels, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1000:0} k triangles\n" +
                 $"x {p.X:0}  y {p.Y:0}  z {p.Z:0}, graine {_world.Gen.Seed}";
         }
+    }
+
+    private void Tell(Prologue.Tale? tale)
+    {
+        if (tale == null)
+        {
+            if (_told) (_objective.Text, _told) = (_objectives.Text, false);
+            return;
+        }
+        _told = true;
+        Vector3 me = _player.GlobalPosition;
+        (_objective.Text, _questHead.Visible, _quest.Visible, _points.Visible) = (tale.Goal, false, false, false);
+        _place.Text = tale.Place;
+        _compass.Quest(tale.To - me, tale.To is { } to ? $"{tale.Label}, {new Vector2(to.X - me.X, to.Z - me.Z).Length():0} m" : "");
+        _compass.Village(null, "");
+        _compass.Turn(_player.Yaw, Vector3.Zero, null, Colors.White, "");
     }
 
     private string Hint()

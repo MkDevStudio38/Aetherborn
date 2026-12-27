@@ -14,6 +14,8 @@ public static class Sources
     /// <summary>Provenances que rien ne permet de déduire. Une ligne par objet.</summary>
     public static readonly Dictionary<string, string> Extra = new()
     {
+        ["ruban"] = "Souvenir : jardin d'Aubeclaire",
+        ["lettre_scellee"] = "Souvenir : selle de Tonnerre",
         ["graine_ble"] = "Trouvaille : herbes hautes",
         ["graine_carotte"] = "Trouvaille : fleurs",
         ["graine_chou"] = "Trouvaille : fougères et buissons",

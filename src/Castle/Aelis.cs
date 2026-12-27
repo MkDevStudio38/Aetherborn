@@ -8,6 +8,8 @@ namespace Aetherborn.Castle;
 /// <summary>La princesse : captive dans sa cage, puis libre au premier village.</summary>
 public partial class Aelis : Node3D
 {
+    /// <summary>Son visage et sa robe, les mêmes au préambule et dix ans plus tard.</summary>
+    public static Look Face => new Look(new Color("fff0e6"), new Color("a9bcf0"), Colors.White, Colors.White, new Color(1.35f, 1.1f, 0.9f)) { Folk = "villageoise", Hairdo = 2, Gown = new Color("e6dcc6"), Locks = new Color("4e3322"), Crown = true };
     private Humanoid _body = null!;
     private Vector3? _goal;
     private float _yaw;
@@ -20,7 +22,7 @@ public partial class Aelis : Node3D
 
     public override void _Ready()
     {
-        AddChild(_body = new Humanoid(new Look(new Color("fff0e6"), new Color("a9bcf0"), Colors.White, Colors.White, new Color(1.35f, 1.1f, 0.9f)) { Folk = "villageoise", Hairdo = 2, Gown = new Color("e6dcc6"), Locks = new Color("4e3322"), Crown = true }));
+        AddChild(_body = new Humanoid(Face));
         var solid = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 };
         solid.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.3f, Height = 1.7f }, Position = Vector3.Up * 0.85f });
         AddChild(solid);

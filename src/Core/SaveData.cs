@@ -47,6 +47,8 @@ public sealed class SaveData
     public Homes.HomeState Home { get; set; } = new();
     /// <summary>Champs, mangeoires et troupeau.</summary>
     public Farm.FarmState Farm { get; set; } = new();
+    /// <summary>Préambule au château du roi. Rien : la partie commence directement sur l'île, comme avant la 0.16.</summary>
+    public Prologue.PrologueState? Prologue { get; set; }
     public Castle.CastleState Castle { get; set; } = new();
 
     /// <summary>Expérience de chaque métier, et secondes restantes des renforts.</summary>

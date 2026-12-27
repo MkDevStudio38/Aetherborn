@@ -65,6 +65,8 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--chateau")) await Rescue(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--fauve")) await Duel(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-chateau")) await CastleGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--preambule")) await Overture(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-preambule")) await PrologueGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-bete")) await BeastGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-monstres")) await WildGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure-nature")) await WildCost(seed);

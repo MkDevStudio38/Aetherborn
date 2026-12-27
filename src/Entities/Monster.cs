@@ -9,7 +9,7 @@ using Godot;
 
 namespace Aetherborn.Entities;
 
-public enum MonsterKind { Goblin, Skeleton, Wisp, Guardian, Chief, Beast, Wolf, WhiteWolf, Boar, Spider, Scorpion, Toad, Golem }
+public enum MonsterKind { Goblin, Skeleton, Wisp, Guardian, Chief, Beast, Wolf, WhiteWolf, Boar, Spider, Scorpion, Toad, Golem, Dummy, Recruit, Armour }
 
 public sealed record MonsterDef(string Id, string Name, float Health, float Speed, float Damage, float Range, float Windup, float Rest)
 {
@@ -43,6 +43,8 @@ public sealed record MonsterDef(string Id, string Name, float Health, float Spee
     public string Voice { get; init; } = "";
     public string Cry { get; init; } = "";
     public Color? Blood { get; init; }
+    /// <summary>Partenaire d'entraînement : ne rapporte rien et ne compte pas dans le tableau de chasse.</summary>
+    public bool Practice { get; init; }
     public (int Min, int Max) Gold { get; init; } = (2, 6);
     public (string Item, float Chance)[] Loot { get; init; } = [];
 }
@@ -69,6 +71,10 @@ public partial class Monster : CharacterBody3D
         [MonsterKind.Scorpion] = new("scorpion", "Scorpion géant", 72, 3.3f, 13, 2.2f, 0.75f, 1.0f) { Radius = 0.5f, Height = 0.9f, Sight = 13, Venom = 8, Gold = (2, 5), Loot = [("venin", 0.8f)], Voice = "chitine", Cry = "chitine", Blood = new Color("8a9a4a") },
         [MonsterKind.Toad] = new("crapaud", "Crapaud géant", 58, 3.2f, 9, 1.8f, 0.6f, 1.0f) { Radius = 0.5f, Height = 0.8f, Sight = 14, Nature = Element.Earth, Spits = true, Venom = 5, Gold = (1, 4), Loot = [("venin", 0.6f), ("viande", 0.4f)], Voice = "crapaud", Cry = "crapaud", Blood = new Color("7a8a3a") },
         [MonsterKind.Golem] = new("golem", "Golem de pierre", 170, 2.4f, 18, 2.4f, 0.9f, 1.1f) { Radius = 0.55f, Height = 2.1f, Sight = 9, Nature = Element.Earth, Slams = true, Slam = 3.6f, Sturdy = true, Sleeps = true, Gold = (8, 16), Loot = [("pierre", 1f), ("fer", 0.8f), ("gemme", 0.25f)], Voice = "grondement", Cry = "secousse" },
+        // Préambule au château du roi.
+        [MonsterKind.Dummy] = new("mannequin", "Mannequin", 22, 0, 0, 0, 1, 1) { Radius = 0.3f, Height = 1.8f, Sight = 0, Sturdy = true, Sleeps = true, Practice = true, Voice = "bois", Cry = "bois", Blood = new Color("c0a45c"), Gold = (0, 0) },
+        [MonsterKind.Recruit] = new("recrue", "Colin", 46, 2.6f, 3, 1.9f, 1.0f, 1.3f) { Height = 1.7f, Sight = 30, Practice = true, Voice = "elan", Cry = "coup", Blood = new Color("c9b48a"), Gold = (0, 0) },
+        [MonsterKind.Armour] = new("armure", "Armure enchantée", 40, 2.7f, 6, 1.9f, 0.85f, 1.1f) { Height = 1.75f, Sight = 20, Voice = "enclume", Cry = "enclume", Gold = (1, 3) },
     };
 
     public static MonsterDef DefOf(MonsterKind k) => Table[k];
@@ -91,7 +97,11 @@ public partial class Monster : CharacterBody3D
     private Beast? _beast;
     private Prowler? _prowler;
     /// <summary>Le corps qui se tourne vers le héros.</summary>
-    private Node3D? Figure => (Node3D?)_body ?? _beast ?? (Node3D?)_prowler;
+    private Node3D? Figure => (Node3D?)_body ?? _beast ?? (Node3D?)_prowler ?? _post;
+    /// <summary>Le mannequin, qui n'a ni bras ni jambes à animer.</summary>
+    private Node3D? _post;
+    /// <summary>Aucun coup ne le blesse : la leçon n'en est pas là.</summary>
+    public bool Warded { get; set; }
     private Node3D? _wisp;
     private MeshInstance3D _bar = null!;
     private State _state = State.Wander;
@@ -110,6 +120,8 @@ public partial class Monster : CharacterBody3D
     public event Action<Monster>? Roused;
     public bool Dead => _state == State.Dead;
     public bool Angry => _state is not (State.Wander or State.Dead);
+    /// <summary>Il arme son coup : c'est le moment de lever sa garde.</summary>
+    public bool Arming => _state == State.Windup;
     public Element Element => _element;
     public Vector3 Heart => GlobalPosition + Vector3.Up * (Def.Floats ? 0 : Def.Height * 0.55f);
     /// <summary>Dehors, il ne s'éloigne pas de son camp au-delà de cette distance en rôdant. 0 : il va où il veut.</summary>
@@ -191,6 +203,18 @@ public partial class Monster : CharacterBody3D
             case MonsterKind.Beast:
                 AddChild(_beast = new Beast { Glow = _element.Tint(), Scale = Vector3.One * 2.3f, Asleep = true });
                 AddChild(_mist = SpellFx.Trail(_element, 34, 2.0f, 1.3f, 1.4).At(Vector3.Up * 1.4f));
+                return;
+            case MonsterKind.Dummy:
+                AddChild(_post = new Node3D());
+                _post.AddChild(new MeshInstance3D { Mesh = Prologue.Aubeclaire.Dummy() });
+                return;
+            case MonsterKind.Recruit:
+                AddChild(_body = Prologue.Cast.Colin());
+                _body.Hold("baton_bois");
+                return;
+            case MonsterKind.Armour:
+                AddChild(_body = Prologue.Cast.Hollow(_element.Tint()));
+                _body.Hold("epee");
                 return;
             case MonsterKind.Wisp:
                 AddChild(_wisp = new Node3D());
@@ -411,6 +435,12 @@ public partial class Monster : CharacterBody3D
             _prowler.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length());
             return;
         }
+        if (_post != null)
+        {
+            // Il oscille après chaque coup.
+            _post.Rotation = new Vector3(MathF.Sin(_age * 17) * 0.16f * MathF.Max(0, _stun), 0, MathF.Sin(_age * 13) * 0.1f * MathF.Max(0, _stun));
+            return;
+        }
         _body!.Swing = _swing;
         _body.Windup = ready;
         _body.Nod = Mathf.MoveToward(_body.Nod, _open > 0 ? -0.6f : 0, dt * 5);
@@ -419,7 +449,7 @@ public partial class Monster : CharacterBody3D
 
     private void Alert()
     {
-        if (_state != State.Wander) return;
+        if (_state != State.Wander || _kind == MonsterKind.Dummy) return;
         _state = State.Chase;
         _lost = 0;
         if (Def.Floats) _timer = 0.5f + GD.Randf();
@@ -551,6 +581,13 @@ public partial class Monster : CharacterBody3D
     {
         if (Dead) return;
         Alert();
+        if (_post != null) _stun = 1;
+        if (Warded)
+        {
+            Effects.Floating(_world, Heart + Vector3.Up * 1.1f, "Pare d'abord", new Color("ffe2a0"));
+            Sfx.Play("bois", 0.6f);
+            return;
+        }
         float k = element.Against(_element);
         amount *= k * (_daze > 0 || _open > 0 ? 1.5f : 1);
         // Un coup l'interrompt, mais il reprend ses esprits : pas moyen de l'immobiliser en martelant.
@@ -593,10 +630,10 @@ public partial class Monster : CharacterBody3D
         _aura?.QueueFree();
         _aura = null;
         Sfx.Play(Def.Cry != "" ? Def.Cry : _kind switch { MonsterKind.Goblin or MonsterKind.Chief => "gobelin", MonsterKind.Guardian => "secousse", MonsterKind.Beast => "rugissement", MonsterKind.Skeleton => "os", _ => "sort_impact" }, 0.8f);
-        _player.Gain("or", GD.RandRange(Def.Gold.Min, Def.Gold.Max));
+        if (!Def.Practice) _player.Gain("or", GD.RandRange(Def.Gold.Min, Def.Gold.Max));
         foreach ((string item, float chance) in Def.Loot)
             if (GD.Randf() < chance) _player.Gain(item, Def.Boss ? 4 : GD.RandRange(1, 2));
-        _events.OnEnemyKilled(Def.Id);
+        if (!Def.Practice) _events.OnEnemyKilled(Def.Id);
         Slain?.Invoke(this);
         Tween t = CreateTween();
         if (_wisp != null)
@@ -623,9 +660,9 @@ public partial class Monster : CharacterBody3D
         else
         {
             if (Def.Boss) SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 6, 0.9f);
-            t.TweenProperty(_body, "rotation:x", MathF.PI / 2, Def.Boss ? 0.9f : 0.45f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            t.TweenProperty(Figure, "rotation:x", _kind == MonsterKind.Recruit ? -MathF.PI / 2 : MathF.PI / 2, Def.Boss ? 0.9f : 0.45f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
             t.TweenInterval(1.6);
-            t.TweenProperty(_body, "scale", Vector3.One * 0.01f, 0.4f);
+            if (_kind != MonsterKind.Recruit) t.TweenProperty(Figure, "scale", Vector3.One * 0.01f, 0.4f);
         }
         t.TweenCallback(Callable.From(QueueFree));
     }

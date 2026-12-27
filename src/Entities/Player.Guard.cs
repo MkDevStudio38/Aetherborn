@@ -29,6 +29,9 @@ public partial class Player
     public bool Precise => Guarding && _precise && _raised <= PerfectTime;
     public bool GuardBroken => _broken > 0;
 
+    /// <summary>Un coup vient d'être paré, bien ou parfaitement.</summary>
+    public event Action<Parry>? Parried;
+
     private void UpdateGuard(float dt)
     {
         _broken -= dt;
@@ -63,6 +66,7 @@ public partial class Player
             Effects.Floating(_world, at + Vector3.Up * 0.9f, "Parade parfaite", new Color("ffe2a0"));
             Sfx.Play("parade");
             _events.OnFeat("parade");
+            Parried?.Invoke(Parry.Perfect);
             return Parry.Perfect;
         }
         (amount, float cost, bool broken) = Shields.Hold(shield, amount, Stamina, heavy);
@@ -77,6 +81,7 @@ public partial class Player
             Sfx.Play("garde_brisee");
         }
         else Sfx.Play(shield.Slot == EquipSlot.Shield ? "bouclier" : "bois", 0.8f);
+        Parried?.Invoke(Parry.Held);
         return Parry.Held;
     }
 }

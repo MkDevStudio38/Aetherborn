@@ -109,6 +109,8 @@ public static class Catalog
             new("epee_fer", "Épée de fer", "Une vraie lame de héros.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 2, Damage = 26 },
             new("fiole_ether", "Fiole d'éther", "Un goût de foudre et de menthe.") { Ether = 60, MaxStack = 10 },
             new("baton_bois", "Bâton de bois", "Une branche bien droite. Il cogne peu, mais il sait aussi parer.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 1, Damage = 8, Block = 40, Burden = 1.4f },
+            new("ruban", "Ruban d'Aélis", "Bleu, un peu froissé. C'était pour le cheval. Enfin, c'est ce qu'elle a dit.") { MaxStack = 1 },
+            new("lettre_scellee", "Lettre scellée", "« Au roi, en main propre. » Le sceau est celui de la reine Orlane.") { MaxStack = 1 },
             new("baton", "Bâton d'éther", "En main, il amplifie tous les sorts.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 1, Damage = 9, SpellPower = 30 },
             new("lame_feu", "Lame de braise", "Elle ne refroidit jamais. Enflamme ses victimes.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 33, Element = Element.Fire },
             new("lame_eau", "Lame de givre", "Ralentit ceux qu'elle touche.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 31, Element = Element.Water },

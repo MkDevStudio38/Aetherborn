@@ -58,6 +58,7 @@ public partial class Humanoid
         (_torso, _head, _armR, _foreR, _armL, _foreL, _legR, _shinR, _legL, _shinL) =
             (_joints[0], _joints[1], _joints[2], _joints[3], _joints[4], _joints[5], _joints[6], _joints[7], _joints[8], _joints[9]);
         _hips = _torso.Position.Y;
+        (_seatR, _seatL) = (_legR.Position, _legL.Position);
         if (_look.Crown) Joint(_head, V(0, 0.185f, -0.004f), Diadem);
         if (_look.Gown is { } gown)
         {
