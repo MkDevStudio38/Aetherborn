@@ -16,6 +16,7 @@ Les photos sont toutes sous licence CC0 (domaine public), sans obligation de cit
 
 Copies utilisées : dossier `asset/` du paquet npm `aframe-enviropacks` 0.10.0.
 L'herbe, les feuillages et le bouleau sont dessinés par `tools/textures.py`.
+Les hautes herbes, fougères, fleurs et champignons (`flore.png`) sont entièrement dessinés par `tools/flore.py`, sans photo.
 
 ## Personnages
 

@@ -52,7 +52,9 @@ public sealed class PropInstance
     /// <summary>Emplacement dans le MultiMesh qui l'affiche.</summary>
     public int Slot;
     public PropDef Def => PropDefs.Of(Type);
-    public Transform3D Transform => new(new Basis(Vector3.Up, Yaw).Scaled(Vector3.One * Scale), Position);
+    /// <summary>Pente du sol, suivie par les touffes larges : chaque brin reste droit, mais son pied touche terre.</summary>
+    public Vector2 Slope;
+    public Transform3D Transform => new(new Basis(new Vector3(1, Slope.X, 0), Vector3.Up, new Vector3(0, Slope.Y, 1)) * new Basis(Vector3.Up, Yaw).Scaled(Vector3.One * Scale), Position);
 }
 
 public static class PropDefs
@@ -146,10 +148,12 @@ public static class SurfaceProps
         if (slope > (large ? 0.9f : 0.7f)) return null;
         // Rien ne flotte au-dessus d'une entrée de grotte.
         if (gen.Entrance(x, z) > 0f && gen.CaveCarve(gen.TunnelA(x, s.Height - 1, z), gen.TunnelB(x, s.Height - 1, z), 1, s.Height, gen.Entrance(x, z)) > -1.2f) return null;
+        bool hugs = t is PropType.TallGrass or PropType.Flowers or PropType.Fern;
         return new PropInstance
         {
             Type = t, Key = new PropKey(false, sx, sz, id),
-            Position = new Vector3(x, s.Height - 0.08f - slope * 0.25f, z),
+            Position = new Vector3(x, s.Height - (hugs ? 0.04f : t == PropType.RedMushroom ? 0.02f + slope * 0.05f : 0.08f + slope * 0.25f), z),
+            Slope = hugs ? new Vector2(dx, dz) * (t == PropType.Fern ? 0.6f : 1) : Vector2.Zero,
             Yaw = Noise.Unit(ox, oz, seed + 4) * MathF.Tau,
             Scale = 0.78f + 0.5f * Noise.Unit(ox, oz, seed + 5),
             Tint = t == PropType.TallGrass ? gen.GroundColor(s, x, s.Height, z, 1).Lightened(0.1f) with { A = 1 } : Colors.White,

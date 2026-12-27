@@ -42,9 +42,8 @@ public partial class Target : Node3D
     public override void _Ready()
     {
         AddToGroup(Group);
-        var k = new MeshKit(3).Facets();
-        k.Taper(Vector3.Zero, new(0, 0.42f, 0), 0.2f, 0, 6, _tint.Darkened(0.35f), 0, 1, _tint.Lightened(0.4f)).Taper(Vector3.Zero, new(0, -0.32f, 0), 0.2f, 0, 6, _tint.Darkened(0.35f), 0, 1, _tint);
-        AddChild(_gem = new MeshInstance3D { Mesh = k.Build(PropMeshes.Glow), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        MeshKit k = new MeshKit(3).Gem(new(0, -0.36f, 0), new(0, 0.44f, 0), 0.17f, _tint.Darkened(0.3f), _tint.Lightened(0.35f), true);
+        AddChild(_gem = new MeshInstance3D { Mesh = k.Build(PropMeshes.Gems), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(_halo = SpellFx.Orb(_tint, 0.62f * Size, 1, 1.3f));
         Lit = _lit;
     }

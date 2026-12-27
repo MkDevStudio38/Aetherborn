@@ -38,7 +38,8 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 ## Ce que contient cette étape
 
 - Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
-- Des grottes avec charbon, fer et cristaux, et un terrain que l'on peut creuser.
+- Une végétation dessinée brin par brin : hautes herbes en épi, fougères, marguerites, coquelicots et sauges, amanites sous les arbres.
+- Des grottes avec charbon, fer, gerbes de cristaux et champignons luisants, et un terrain que l'on peut creuser.
 - Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
 - Un début avec un simple bâton, et trente-deux savoirs à apprendre auprès de maîtres : artisanat, cuisine, alchimie, combat et magie.
 - Un héros qui bouge avec naturel : il se penche dans les virages, pose ses pieds sur les pentes, varie ses coups, mange et ramasse pour de vrai.
@@ -266,6 +267,13 @@ Les fichiers de `assets/sons` sont des enregistrements CC0 découpés, mélangé
 Un ennemi a quatre bruits, d'après son `Voice` : `_alerte`, `_attaque` (avant le coup, pour l'esquiver à l'oreille), `_touche` et `_mort`.
 `--essai --bruits` vérifie qu'aucun ne manque et fait défiler tous les ennemis, en temps réel ; `--son=fichier.wav` enregistre ce que l'on entend.
 
+### Fonctionnement de la végétation basse
+
+Herbes, fougères, fleurs et champignons lisent leur propre planche, `flore.png` (énumération `Flora`), avec les shaders `flore` et `flore_pleine`. Un gris moyen y laisse intacte la teinte des sommets, une image colorée se pose sur des sommets blancs.
+Une touffe épouse la pente (`PropInstance.Slope`) et reçoit la lumière du sol. À l'approche de sa distance limite, elle rapetisse au lieu de disparaître d'un coup (`PropMeshes.SetReach`).
+Les cristaux (`MeshKit.Gem`, shader `cristal`) sont opaques : leur profondeur est feinte.
+`--essai --galerie-flore --images=dossier` photographie chaque plante sur place. `--essai --mesure-flore --qualite=0`, avec affichage et `--disable-vsync`, mesure le coût dans une prairie, une forêt et un marais.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -288,6 +296,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | Script | Produit |
 | --- | --- |
 | `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
+| `tools/flore.py` | Herbes, fougères, fleurs et champignons, sans photo |
 | `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
 | `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |
 | `tools/textures_village.py PHOTOS` | Crépi, planches, chaume, pierre et tissus des villages |

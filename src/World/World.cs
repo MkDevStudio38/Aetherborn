@@ -109,6 +109,7 @@ public partial class World : Node3D
         (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
         _detail = s.Quality;
         PropMeshes.Detailed = s.Quality > 0;
+        PropMeshes.SetReach(Reach);
         string light = s.Quality > 0 ? "" : "_leger";
         _nearMat.Shader = GD.Load<Shader>($"res://shaders/terrain_proche{light}.gdshader");
         _farMat.Shader = GD.Load<Shader>($"res://shaders/terrain_lointain{light}.gdshader");
@@ -409,6 +410,9 @@ public partial class World : Node3D
         });
     }
 
+    /// <summary>Distance à laquelle un élément cesse de se voir en détail.</summary>
+    private float Reach(PropType type) => MathF.Min(PropDefs.Of(type).ViewRange * _detail switch { 0 => 0.52f, 1 => 0.9f, _ => 1.5f }, _viewDistance);
+
     private MultiMeshInstance3D AddMulti(Node parent, List<PropInstance> items, PropType type, bool far)
     {
         PropDef def = PropDefs.Of(type);
@@ -422,7 +426,8 @@ public partial class World : Node3D
             mm.SetInstanceTransform(i, t);
             if (mm.UseColors) mm.SetInstanceColor(i, items[i].Tint);
         }
-        float range = MathF.Min(def.ViewRange * _detail switch { 0 => 0.52f, 1 => 0.9f, _ => 1.5f }, _viewDistance);
+        // La distance se mesure depuis le centre du secteur : une plante qui rapetisse au loin garde son secteur affiché jusqu'au bout.
+        float range = Reach(type) + (PropMeshes.Fades(type) ? SectorSize * 0.71f : 0);
         var view = new MultiMeshInstance3D
         {
             Multimesh = mm, Position = origin,
