@@ -24,7 +24,7 @@ public partial class Playtest
         if (!await WalkTo(stand, 0.45f, 260)) { P.Teleport(stand, at - stand); await Physics(4); }
         P.LookAtPoint(at + Vector3.Up * 0.7f);
         await Frames(3);
-        if (P.Near?.Prompt.Contains(prompt) != true) { GD.Print($"        attendu « {prompt} », proposé « {P.Near?.Prompt} »"); return false; }
+        if (P.Near?.Prompt.Contains(prompt) != true) { GD.Print($"        attendu « {prompt} », proposé « {P.Near?.Prompt} », héros à {D.ToLocal(P.GlobalPosition)}, objet à {D.ToLocal(at)}, vie {P.Health:0}, libre {P.Controllable}, en main {P.InHand?.Id}"); return false; }
         await Press(Key.E);
         return true;
     }
@@ -74,7 +74,7 @@ public partial class Playtest
             case BeamTrial b:
                 int[] answer = BeamTrial.Answer(t);
                 for (int k = 0; k < answer.Length; k++)
-                    for (int turns = 0; turns < 9 && b.Turned[k] != answer[k]; turns++) await UseAt(t, t.Spots[k], t.Spots[k] * 0.55f, "statue");
+                    for (int turns = 0; turns < 9 && b.Turned[k] != answer[k]; turns++) await UseAt(t, t.Spots[k], t.Spots[k] * 0.68f, "statue");
                 break;
             case BlocksTrial b:
                 await TouchRune(i);
