@@ -63,6 +63,7 @@ public partial class Player
             if (_gait > TrotSpeed + 1) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3);
         };
         FitHull(true);
+        FloorMaxAngle = Mathf.DegToRad(60);
         _body.Rides = true;
         _body.Tuck = 0;
         (Near, Target) = (null, null);
@@ -79,6 +80,7 @@ public partial class Player
         _steed = null;
         _body.Rides = false;
         FitHull(false);
+        FloorMaxAngle = Mathf.DegToRad(52);
         // À gauche, comme il se doit ; à défaut, où l'on peut.
         foreach (float a in (ReadOnlySpan<float>)[MathF.PI / 2, -MathF.PI / 2, MathF.PI, 0])
         {
@@ -142,7 +144,7 @@ public partial class Player
             v.Y -= Gravity * dt;
             if (active && Input.IsActionJustPressed(Controls.Jump) && _coyote > 0) { v.Y = RideJump; _coyote = 0; Sfx.Play("elan", 0.3f); }
             // Un ressaut du terrain l'arrête : il le franchit seul. Un mur, non.
-            else if ((_hopRest -= dt) < 0 && _blocked > 0.15f && IsOnFloor() && _world.DensityAt(Position + ahead * 0.9f + Vector3.Up * 0.45f) > 0) { v.Y = 6.6f; _hopRest = 0.7f; }
+            else if ((_hopRest -= dt) < 0 && _blocked > 0.15f && IsOnFloor() && _world.DensityAt(Position + ahead * 0.9f + Vector3.Up * 0.45f) > 0) { v.Y = 7; flat += ahead * 4; (_gait, _hopRest) = (MathF.Max(_gait, 5), 0.6f); }
         }
         Velocity = new Vector3(flat.X, MathF.Max(v.Y, -45), flat.Z);
         _fallSpeed = -Velocity.Y;
@@ -151,7 +153,7 @@ public partial class Player
         float gone = new Vector2(Position.X - before.X, Position.Z - before.Z).Length() / dt;
         _blocked = want > 1 && gone < 0.8f ? _blocked + dt : MathF.Max(0, _blocked - dt * 2);
         // Contre un obstacle, ses jambes ne galopent pas dans le vide.
-        if (IsOnWall()) _gait = MathF.Min(_gait, MathF.Max(1.2f, gone + 1));
+        if (IsOnWall() && IsOnFloor()) _gait = MathF.Min(_gait, MathF.Max(1.2f, gone + 1));
         if (wasAir && IsOnFloor() && !_swimming)
         {
             if (_fallSpeed > 5) { Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 10); Sfx.Play(Mount.Ground(_world, Position), 0.9f); }

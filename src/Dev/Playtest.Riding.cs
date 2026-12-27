@@ -236,6 +236,7 @@ public partial class Playtest
         int waits = 0;
         for (int i = 0; i < frames; i++) { await Physics(1); if (!W.HasGround(P.GlobalPosition)) waits++; if (i == 40 && shot != null) await Shot(shot); }
         float v = (P.GlobalPosition - began with { Y = P.GlobalPosition.Y }).Length() / ((frames - waits) / 60f);
+        if (v < 5) GD.Print($"        gêné à {P.GlobalPosition}, {P.CurrentBiome}, par {(P.GetSlideCollisionCount() > 0 ? string.Join(", ", Enumerable.Range(0, P.GetSlideCollisionCount()).Select(i => $"{((Node)P.GetSlideCollision(i).GetCollider()).GetPath()} {P.GetSlideCollision(i).GetNormal()}")) : "rien")}");
         Release();
         if (waits > 0) GD.Print($"        terrain attendu pendant {waits} images sur {frames}");
         await Physics(50);
@@ -275,7 +276,7 @@ public partial class Playtest
             {
                 Vector3 p = start + way * d;
                 float h = W.Gen.Height(p.X, p.Z);
-                bad += MathF.Abs(h - last) * 0.3f + (h < 1 || W.Gen.VillageNear(p.X, p.Z, Villages.VillageSites.Blend + 10) != null || W.Gen.DungeonNear(p.X, p.Z, 22) != null ? 20 : 0);
+                bad += MathF.Abs(h - last) * 0.3f + (h < 1 || W.Gen.VillageNear(p.X, p.Z, Villages.VillageSites.Blend + 10) != null || W.Gen.DungeonNear(p.X, p.Z, 22) != null || W.Gen.Entrance(p.X, p.Z) > 0 ? 20 : 0);
                 last = h;
                 bad += W.PropsNear(p with { Y = h }, 2.2f).Count(q => q.Def.Solid && !q.Key.Cave) * 5;
             }
