@@ -60,12 +60,12 @@ public partial class Target : Node3D
         Struck?.Invoke(this);
     }
 
-    private static List<Target> Ready(SceneTree tree) => [.. tree.GetNodesInGroup(Group).OfType<Target>().Where(t => t.Enabled && !t.IsQueuedForDeletion())];
+    private static List<Target> Awaiting(SceneTree tree) => [.. tree.GetNodesInGroup(Group).OfType<Target>().Where(t => t.Enabled && !t.IsQueuedForDeletion())];
 
     /// <summary>Frappe ce que touche un trait entre deux points. Vrai s'il a touché quelque chose.</summary>
     public static bool Along(SceneTree tree, Vector3 from, Vector3 to, float width = 0.25f)
     {
-        List<Target> hit = [.. Ready(tree).Where(t => Geometry3D.GetClosestPointToSegment(t.GlobalPosition, from, to).DistanceTo(t.GlobalPosition) < width + 0.35f * t.Size)];
+        List<Target> hit = [.. Awaiting(tree).Where(t => Geometry3D.GetClosestPointToSegment(t.GlobalPosition, from, to).DistanceTo(t.GlobalPosition) < width + 0.35f * t.Size)];
         foreach (Target t in hit) t.Hit();
         return hit.Count > 0;
     }
@@ -73,7 +73,7 @@ public partial class Target : Node3D
     /// <summary>Frappe tout ce qui se trouve près d'un point.</summary>
     public static bool Around(SceneTree tree, Vector3 at, float radius)
     {
-        List<Target> hit = [.. Ready(tree).Where(t => t.GlobalPosition.DistanceTo(at) < radius + 0.3f * t.Size)];
+        List<Target> hit = [.. Awaiting(tree).Where(t => t.GlobalPosition.DistanceTo(at) < radius + 0.3f * t.Size)];
         foreach (Target t in hit) t.Hit();
         return hit.Count > 0;
     }
@@ -82,7 +82,7 @@ public partial class Target : Node3D
     public static bool Swept(SceneTree tree, Vector3 feet, Vector3 forward)
     {
         bool any = false;
-        foreach (Target t in Ready(tree))
+        foreach (Target t in Awaiting(tree))
         {
             Vector3 d = t.GlobalPosition - feet;
             if (d.Y is < -0.8f or > 3) continue;
