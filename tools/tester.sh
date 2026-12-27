@@ -8,6 +8,10 @@ godot --headless -- --tests
 godot --headless --fixed-fps 60 -- --essai
 godot --headless --fixed-fps 60 -- --essai --escalade --graine=1234
 godot --headless --fixed-fps 60 -- --essai --donjon
+for n in 0 1 2 3 4 5 6 7; do
+  godot --headless --fixed-fps 60 -- --essai --epreuves --numero=$n
+  godot --headless --fixed-fps 60 -- --essai --gardiens --numero=$n --manches=2
+done
 godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --foyers
 godot --headless --fixed-fps 60 -- --essai --metiers

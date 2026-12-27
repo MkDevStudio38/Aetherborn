@@ -151,6 +151,7 @@ public partial class Monster : CharacterBody3D
         (_kind, _element, Def) = (kind, element == Element.None ? Table[kind].Nature : element, Table[kind]);
         // La Bête passe par les quatre éléments, en commençant par celui qu'on lui donne.
         if (kind == MonsterKind.Beast) _forms = [.. Enumerable.Range(0, 4).Select(i => Elements.All[(Array.IndexOf(Elements.All, element) + i) % 4])];
+        _level = level;
         MaxHealth = Health = Def.Health * (1 + 0.15f * (level - 1));
         _power = 1 + 0.09f * (level - 1);
         if (!Def.Boss) (_charge, _volley) = (0.4f, 0.4f);
@@ -203,7 +204,10 @@ public partial class Monster : CharacterBody3D
                 Color rock = new Color("6d6a70").Lerp(_element.Tint(), 0.1f);
                 _body = new Humanoid(new Look(rock, rock, rock, rock, rock) { Breed = Breed.Guardian, Glow = _element.Tint() }) { Scale = Vector3.One * 1.75f };
                 AddChild(SpellFx.Trail(_element, 26, 1.6f, 0.9f, 1.1).At(Vector3.Up * 1.7f));
-                break;
+                AddChild(_body);
+                _body.Adorn(_element);
+                _body.Hold(_element switch { Element.Fire => "lame_feu", Element.Water => "lame_eau", Element.Air => "lame_air", _ => "lame_terre" });
+                return;
             case MonsterKind.Golem:
                 Color crag = new Color("7d7a74").Lerp(new Color("6a6456"), GD.Randf());
                 _body = new Humanoid(new Look(crag, crag, crag, crag, crag) { Breed = Breed.Guardian, Glow = _element.Tint() }) { Scale = Vector3.One * 1.2f };
@@ -237,7 +241,7 @@ public partial class Monster : CharacterBody3D
                 return;
         }
         AddChild(_body!);
-        _body!.Hold(_kind switch { MonsterKind.Guardian => "lame_terre", MonsterKind.Chief => "hache_fer", MonsterKind.Golem => null, _ => "epee" });
+        _body!.Hold(_kind switch { MonsterKind.Chief => "hache_fer", MonsterKind.Golem => null, _ => "epee" });
     }
 
     // ----- Comportement -----
@@ -254,7 +258,8 @@ public partial class Monster : CharacterBody3D
         float dist = to.Length();
         Vector3 toward = dist > 0.1f ? to / dist : Vector3.Forward;
         _age += dt; _stun -= dt; _poise -= dt; _timer -= dt; _slow -= dt; _volley -= dt; _slam -= dt; _charge -= dt; _daze -= dt; _open -= dt;
-        if (Smoulder(dt)) return;
+        Pricked -= dt;
+        if (Smoulder(dt) || Ritual(dt, dist, toward)) return;
         float speed = Def.Speed * (_slow > 0 ? 0.45f : 1) * (_raged ? 1.25f : 1);
         Vector3 wish = Vector3.Zero;
         // Les villages sont un refuge : la poursuite s'arrête à la clôture.
@@ -294,7 +299,7 @@ public partial class Monster : CharacterBody3D
                 if (Def.Pack && !turn && dist < 6) wish = (toward * Math.Clamp(dist - 4.2f, -1, 1) + toward.Cross(Vector3.Up) * _strafe * 0.7f) * speed * 0.7f;
                 if (_stun > 0) break;
                 if ((Def.Boss || Def.Slams) && _slam <= 0 && dist < Def.Slam - 0.4f && height < 2.5f) { Prepare(Attack.Slam, 1.15f); SpellFx.Warning((Node3D)GetParent(), GlobalPosition, Def.Slam, 1.15f, _element); }
-                else if ((_beast != null ? dist is > 6 and < 22 : Def.Charges && dist is > 3.5f and < 14) && _charge <= 0 && height < 2 && CanSee()) { Prepare(Attack.Charge, 0.95f); }
+                else if ((_beast != null ? dist is > 6 and < 22 : Rams && dist is > 3.5f and < 14) && _charge <= 0 && height < 2 && CanSee()) { Prepare(Attack.Charge, 0.95f); }
                 else if (Def.Leaps && turn && _charge <= 0 && dist is > 2.8f and < 6 && height < 1.5f && !Walled && CanSee()) Prepare(Attack.Leap, 0.5f);
                 else if ((Def.Boss ? dist > 4.5f : Def.Spits && dist is > 3 and < 13) && _volley <= 0 && CanSee()) Prepare(Attack.Volley, 0.8f);
                 else if (dist < Def.Range && height < (Def.Boss ? 2.4f : 1.6f) && turn && !Walled) Prepare(Attack.Swing, Def.Windup);
@@ -405,6 +410,7 @@ public partial class Monster : CharacterBody3D
                 Sfx.At("secousse", GlobalPosition);
                 // Un saut au bon moment suffit à l'éviter.
                 if (dist < Def.Slam && height < 0.45f) _player.TakeDamage(hurt * 1.5f, toward * 4, this, true);
+                if (Keeper(Element.Fire)) Scorch();
                 break;
             case Attack.Charge:
                 // Elle part droit devant : un pas de côté, et elle finit dans le mur.
@@ -492,6 +498,7 @@ public partial class Monster : CharacterBody3D
         Effects.Burst(_world, GlobalPosition + _rush * 1.8f + Vector3.Up, new Color("8b8c90"), 26);
         Sfx.At("secousse", GlobalPosition);
         if (_beast != null) _events.OnMessage("La Bête est assommée : frappe !");
+        else if (Keeper(Element.Earth)) _events.OnMessage("Sa carapace s'ouvre : frappe !");
         else Effects.Floating(_world, Heart + Vector3.Up, "Assommé", new Color("ffe08a"));
     }
 
@@ -613,7 +620,14 @@ public partial class Monster : CharacterBody3D
             Sfx.Play("bois", 0.6f);
             return;
         }
+        if (Frozen)
+        {
+            if (_age >= _groan) { _groan = _age + 1; Effects.Floating(_world, Heart + Vector3.Up * 1.1f, "La glace le protège", new Color("d8f4ff")); }
+            Sfx.At("pierre", Heart, 0.5f, 1.4f);
+            return;
+        }
         float k = element.Against(_element);
+        if (Shelled) { amount *= Shell; Sfx.At("pierre", Heart, 0.6f, 0.8f); }
         amount *= k * (_daze > 0 || _open > 0 ? 1.5f : 1);
         // Un coup l'interrompt, mais il reprend ses esprits : pas moyen de l'immobiliser en martelant.
         if (_poise <= 0 && !Def.Boss && !Def.Sturdy && _state != State.Rush) { _stun = MathF.Max(_stun, 0.28f); _poise = 1.9f; }
@@ -634,6 +648,8 @@ public partial class Monster : CharacterBody3D
     private void Lose(float amount, Color color)
     {
         Health -= amount;
+        // La glace le prend avant le coup suivant : aucune rafale ne lui fait sauter cette étape.
+        if (Keeper(Element.Water) && _freezes < 2 && Health < MaxHealth * (1 - (_freezes + 1) / 3f)) { Health = MaxHealth * (1 - (_freezes + 1) / 3f); Encase(); }
         Effects.Floating(_world, Heart + Vector3.Up * 0.75f + new Vector3(GD.Randf() - 0.5f, 0, GD.Randf() - 0.5f) * 0.5f, Mathf.CeilToInt(amount).ToString(), color);
         _bar.Visible = !Def.Boss;
         _bar.Scale = new Vector3(MathF.Max(0.02f, Health / MaxHealth), 1, 1);
@@ -644,6 +660,7 @@ public partial class Monster : CharacterBody3D
             Say("alerte");
             SpellFx.Blast((Node3D)GetParent(), Heart, _element.Tint(), 3.5f);
             _events.OnMessage("Le gardien entre en rage !");
+            if (_level >= Guardians.Elder) Calls?.Invoke();
         }
         if (Health > 0) return;
         if (Kneeled == null) { Die(); return; }
@@ -670,6 +687,7 @@ public partial class Monster : CharacterBody3D
         Health = 0;
         _bar.Visible = false;
         CollisionLayer = 0;
+        if (_kind == MonsterKind.Guardian) Quell();
         _aura?.QueueFree();
         _aura = null;
         Say("mort");

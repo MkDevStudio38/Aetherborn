@@ -165,7 +165,7 @@ public partial class Game : Node
         AddChild(Spawner);
         Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
         AddChild(Keeper);
-        Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text));
+        Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text), (who, words) => _hud?.Say(who, words));
         AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 });
         Treasures.Setup(World, Player, Spawner, events, save, Save);
         Magic.SpellFx.Lights = Settings.Quality > 0;

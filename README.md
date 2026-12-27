@@ -44,6 +44,9 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
 - Une suite d'objectifs pour débuter.
 - Huit donjons par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Une colonne de lumière les signale de loin.
+- Une épreuve devant chaque rune, six sortes en tout : stèles à toucher dans l'ordre d'une inscription, braseros qui s'allument ensemble, rayon à guider de statue en statue, blocs à pousser, cristaux à frapper avant qu'ils ne s'éteignent, vagues d'ennemis. Plus le donjon est profond, plus il compte de salles et de runes.
+- Quatre pièges dans les couloirs : pics, jets de flammes, éboulements, barrières d'éclairs. Tous préviennent, tous se franchissent au bon moment.
+- Quatre gardiens qui se battent chacun à leur façon : la braise laisse le sol en feu, le givre s'enferme dans la glace, la pierre charge derrière sa carapace, l'orage disparaît dans un éclair. Les plus profonds appellent des serviteurs.
 - Une boussole des donjons à fabriquer (1 minerai de fer, 2 bois, 2 fibres) : elle indique le plus proche, et une flèche montre le chemin quand on la tient.
 - Quatre sorts, un par élément naturel : boule de feu, nova de givre, épines de roche, chaîne d'éclairs.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
@@ -112,7 +115,11 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 
 Les emplacements, les plans et le butin se déduisent de la graine de l'île.
 Le donjon est construit sous la carte au moment d'y entrer, puis retiré à la sortie. La lumière des torches est calculée une fois dans les murs, ce qui coûte très peu à l'affichage.
-La sauvegarde retient l'autel, les coffres ouverts et le gardien vaincu. Les runes et les autres monstres reviennent à chaque visite.
+La sauvegarde retient l'autel, les coffres ouverts, les épreuves réussies et le gardien vaincu. Les autres monstres reviennent à chaque visite.
+`Trials.cs` contient les règles des épreuves, sans affichage, et `Trial.Of` dit lesquelles garnissent un donjon selon son niveau. Toute épreuve tirée au sort a une solution, ce que `--tests` vérifie. `TrialNodes.cs` les met en scène, `Trap.cs` anime les pièges.
+`Monster.Guardian.cs` règle la façon de combattre de chaque gardien. Un danger au sol (`Hazard`) est toujours annoncé avant de blesser, et ne se pare pas.
+Un `Target` est un cristal à frapper : épée, sorts et tout nouveau projectile passent par `Target.Along`, `Swept` ou `Around`. Aucune épreuve n'exige une arme à distance.
+`--essai --epreuves --numero=2` joue les pièges et les épreuves du donjon n° 2, `--essai --gardiens --numero=2 --manches=3` livre de vrais duels contre son gardien.
 `--essai --donjon --numero=2` joue le donjon n° 2 en entier, et `--essai --galerie-donjon --images=dossier` photographie chaque élément.
 
 ### Fonctionnement des villages

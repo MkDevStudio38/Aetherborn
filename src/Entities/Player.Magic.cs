@@ -170,6 +170,7 @@ public partial class Player
             case Element.Water:
                 float radius = 4.6f + 0.6f * rank;
                 SpellFx.Frost(parent, GlobalPosition, radius, GroundUnder);
+                Dungeons.Target.Around(GetTree(), GlobalPosition + Vector3.Up, radius);
                 foreach (Monster m in Monster.Alive(GetTree()))
                 {
                     if (m.Heart.DistanceTo(GlobalPosition + Vector3.Up * 0.9f) - m.Def.Radius > radius || !Clear(GlobalPosition + Vector3.Up, m.Heart)) continue;
@@ -229,6 +230,7 @@ public partial class Player
             {
                 SpellFx.RockSpike(parent, ground, yaw, scale);
                 Sfx.Play("pierre", 0.5f);
+                Dungeons.Target.Around(GetTree(), ground + Vector3.Up, 1.2f);
                 foreach (Monster m in Monster.Alive(GetTree()))
                 {
                     Vector3 d = m.GlobalPosition - ground;
@@ -249,6 +251,7 @@ public partial class Player
         {
             if ((end - from).Length() > 18) end = from + (end - from).Normalized() * 18;
             SpellFx.Lightning(parent, from, end, Element.Air.Tint());
+            Dungeons.Target.Along(GetTree(), from, end, 0.6f);
             return;
         }
         var struck = new HashSet<Monster>();
@@ -329,7 +332,7 @@ public partial class Player
 
     private bool SmashUrns(Vector3 forward)
     {
-        bool any = false;
+        bool any = Dungeons.Target.Swept(GetTree(), GlobalPosition, forward);
         foreach (Urn u in GetTree().GetNodesInGroup(Urn.Group).OfType<Urn>().ToList())
         {
             Vector3 d = u.GlobalPosition - GlobalPosition;

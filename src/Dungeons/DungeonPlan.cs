@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aetherborn.Entities;
+using Aetherborn.Magic;
 using Aetherborn.World;
 using Godot;
 using Noise = Aetherborn.World.Noise;
@@ -50,11 +51,14 @@ public sealed record Corridor(Room A, Room B, bool AlongX, float Side, float Fro
 
 public readonly record struct WallLight(Vector3 Position, Vector3 Normal, float Strength, bool Elemental);
 public readonly record struct Pillar(Vector3 Position, float Radius);
+public enum TrapKind { Spikes, Flames, Fall, Arcs }
+/// <summary>Piège qui barre un couloir sur <paramref name="Half"/> mètres de part et d'autre de son centre.</summary>
+public readonly record struct TrapSpot(TrapKind Kind, Corridor Way, Vector2 Center, float Half, float Phase);
 public readonly record struct Dweller(MonsterKind Kind, Vector3 Position);
 
 /// <summary>
 /// Plan d'un donjon, entièrement déterminé par la graine : un chemin de salles qui descend vers le gardien,
-/// et deux salles à l'écart qui abritent les runes ouvrant sa porte.
+/// et des salles à l'écart où une épreuve garde chacune des runes ouvrant sa porte. Plus il est profond, plus il est long.
 /// </summary>
 public sealed class DungeonPlan
 {
@@ -71,6 +75,14 @@ public sealed class DungeonPlan
     public readonly List<(Vector3 At, Vector3 Out)> Banners = [];
     public readonly List<(Vector3 At, Vector3 Out)> Chests = [];
     public readonly List<(Vector3 At, Vector3 Out)> Runes = [];
+
+    /// <summary>Épreuve de chaque rune, dans le même ordre.</summary>
+    public readonly List<Trial> Trials = [];
+    public readonly List<TrapSpot> Traps = [];
+    /// <summary>Inscriptions gravées dans la salle qui précède une épreuve.</summary>
+    public readonly List<(Vector3 At, Vector3 Out, Trial Trial)> Plaques = [];
+    /// <summary>Points de l'antre où le gardien surgit et où poussent ses cristaux, entre les piliers.</summary>
+    public readonly List<Vector3> Perches = [];
 
     public Vector3 Altar { get; private set; }
     public Vector3 Arrival { get; private set; }
@@ -89,11 +101,13 @@ public sealed class DungeonPlan
 
     private readonly Random _rng;
 
-    public DungeonPlan(int seed, int level)
+    public DungeonPlan(int seed, int level, Element element = Element.Fire)
     {
         _rng = new Random(seed);
-        Layout();
+        Layout(level < 4 ? 5 : level < 7 ? 6 : 7, Trial.Of(level).Length);
         Furnish(level);
+        Engrave();
+        Arm(level, element);
         Welcome();
     }
 
@@ -103,28 +117,30 @@ public sealed class DungeonPlan
 
     private static readonly Vector2I[] Ways = [Vector2I.Right, Vector2I.Down, Vector2I.Left, Vector2I.Up];
 
-    private void Layout()
+    /// <param name="length">Salles sur le chemin du gardien.</param>
+    /// <param name="runes">Salles à l'écart.</param>
+    private void Layout(int length, int runes)
     {
         List<Vector2I> path;
         var side = new List<(int Parent, Vector2I Cell)>();
         do
         {
             path = [Vector2I.Zero];
-            while (path.Count < 5)
+            while (path.Count < length)
             {
                 Vector2I[] free = [.. Ways.Select(w => path[^1] + w).Where(c => !path.Contains(c))];
                 if (free.Length == 0) break;
                 path.Add(free[_rng.Next(free.Length)]);
             }
             side.Clear();
-            if (path.Count < 5) continue;
-            foreach (int parent in new[] { 1, 2, 3 }.OrderBy(_ => _rng.Next()))
+            if (path.Count < length) continue;
+            foreach (int parent in Enumerable.Range(1, length - 2).OrderBy(_ => _rng.Next()))
             {
-                if (side.Count == 2) break;
+                if (side.Count == runes) break;
                 Vector2I[] free = [.. Ways.Select(w => path[parent] + w).Where(c => !path.Contains(c) && side.All(s => s.Cell != c))];
                 if (free.Length > 0) side.Add((parent, free[_rng.Next(free.Length)]));
             }
-        } while (side.Count < 2);
+        } while (side.Count < runes);
 
         for (int i = 0; i < path.Count; i++)
         {
@@ -151,7 +167,7 @@ public sealed class DungeonPlan
         Vector2 half = kind switch
         {
             RoomKind.Start => Vector2.One * 6.5f,
-            RoomKind.Rune => round ? Vector2.One * Rnd(5.2f, 6.2f) : new Vector2(Rnd(5, 6.2f), Rnd(5, 6.2f)),
+            RoomKind.Rune => round ? Vector2.One * Rnd(6.8f, 7.4f) : new Vector2(Rnd(6.6f, 7.2f), Rnd(6.6f, 7.2f)),
             _ => round ? Vector2.One * Rnd(6.8f, 8.6f) : new Vector2(Rnd(6.2f, 8.8f), Rnd(6.2f, 8.8f)),
         };
         Vector2 shift = kind == RoomKind.Start ? Vector2.Zero : new Vector2(Rnd(-1.5f, 1.5f), Rnd(-1.5f, 1.5f));
@@ -256,6 +272,8 @@ public sealed class DungeonPlan
         Reward = On(Lair.Center + last.Direction * 6.5f);
         WayOut = On(Lair.Center + last.Direction.Orthogonal() * 7.2f);
 
+        for (int i = 0; i < 6; i++) Perches.Add(On(Lair.Center + last.Direction.Rotated(i * MathF.Tau / 6) * 6.6f, 0.2f));
+
         foreach (Room r in Rooms) FurnishRoom(r, level);
         foreach (Corridor c in Corridors)
         {
@@ -266,16 +284,49 @@ public sealed class DungeonPlan
         }
     }
 
+    /// <summary>Grave l'énigme des stèles au mur de la salle d'où l'on vient, au plus près du couloir qui y mène.</summary>
+    private void Engrave()
+    {
+        foreach (Trial t in Trials.Where(t => t.Kind == TrialKind.Order))
+        {
+            Corridor way = Corridors.First(c => c.B == t.Room);
+            Room r = way.A;
+            float toward = way.Direction.Angle();
+            for (int i = 0; i < 60; i++)
+            {
+                float a = toward + (i % 2 * 2 - 1) * (0.3f + i / 2 * 0.09f);
+                if (Wall(r, a, 0.1f) is not { } p || Lights.Any(l => Gap(l.Position, p) < 1.05f) || Runes.Concat(Chests).Any(k => Gap(k.At, p) < 1.6f) || Gap(Exit.At, p) < 2.4f) continue;
+                Plaques.Add((On(p), Inward(p), t));
+                Banners.RemoveAll(b => Gap(b.At, p) < 1.5f);
+                Urns.RemoveAll(u => Gap(u, p) < 1.3f);
+                Growths.RemoveAll(g => Gap(g.At, p) < 1.3f);
+                break;
+            }
+        }
+    }
+
+    private static float Gap(Vector3 q, Vector2 p) => new Vector2(q.X, q.Z).DistanceTo(p);
+
+    /// <summary>Piège les couloirs, sauf le premier, où l'on s'échauffe, et le dernier, que ferme la porte.</summary>
+    private void Arm(int level, Element element)
+    {
+        TrapKind own = element switch { Element.Fire => TrapKind.Flames, Element.Water => TrapKind.Fall, Element.Earth => TrapKind.Spikes, _ => TrapKind.Arcs };
+        TrapKind other = element == Element.Earth ? TrapKind.Fall : TrapKind.Spikes;
+        int count = level <= 1 ? 1 : level <= 3 ? 2 : level <= 5 ? 3 : 4;
+        foreach (Corridor c in Corridors.Where(c => c != Corridors[0] && c.B != Lair).OrderBy(_ => _rng.Next()).Take(count))
+            Traps.Add(new TrapSpot(Traps.Count % 2 == 0 ? own : other, c, c.At(0.58f), MathF.Min(1.8f, MathF.Abs(c.To - c.From) * 0.3f), Rnd(0, 3)));
+    }
+
     /// <summary>Choisi en dernier et sans tirage : le reste du donjon ne change pas.</summary>
     private void Welcome()
     {
-        Room r = Rooms.First(k => k.Kind == RoomKind.Rune);
+        Room r = Trials.First(t => t.Kind != TrialKind.Waves).Room;
         Vector2 best = r.Center;
         float most = -1;
         for (int i = 0; i < 48; i++)
         {
             if (Wall(r, i * MathF.Tau / 48, 1.15f) is not { } p) continue;
-            float room = Runes.Concat(Chests).Select(t => Gap(t.At)).Concat(Pillars.Select(t => Gap(t.Position))).Concat(Urns.Select(Gap)).Concat(Growths.Select(g => Gap(g.At))).Min();
+            float room = Runes.Concat(Chests).Select(t => Gap(t.At)).Concat(Pillars.Select(t => Gap(t.Position))).Concat(Urns.Select(Gap)).Concat(Growths.Select(g => Gap(g.At))).Concat(Solids.Select(s => s.At.DistanceTo(p) - s.Radius)).Min();
             if (room > most) (most, best) = (room, p);
             float Gap(Vector3 q) => new Vector2(q.X, q.Z).DistanceTo(p);
         }
@@ -283,6 +334,9 @@ public sealed class DungeonPlan
         Vector2 look = r.Center - best;
         GuestYaw = MathF.Atan2(-look.X, -look.Y);
     }
+
+    /// <summary>Ce que les épreuves dressent dans les salles.</summary>
+    private IEnumerable<(Vector2 At, float Radius)> Solids => Trials.SelectMany(t => t.Spots.Select(s => (t.Place(s), t.Girth)));
 
     private void FurnishRoom(Room r, int level)
     {
@@ -317,6 +371,7 @@ public sealed class DungeonPlan
             float a = far.Angle() + (_rng.Next(2) * 2 - 1) * 1.25f;
             Vector2 chest = Wall(r, a, 1f) ?? r.Center + Vector2.FromAngle(a) * 3.6f;
             Chests.Add((On(chest), Inward(chest)));
+            Trials.Add(new Trial(Trial.Of(level)[Trials.Count], level, r, far, spot, _rng));
         }
         for (int i = 0; i < 9; i++)
         {
@@ -339,10 +394,11 @@ public sealed class DungeonPlan
                 Dwell(r, kind, (i + Rnd(0, 0.5f)) * MathF.Tau / n, r.Half.X * 0.42f);
             }
         }
-        else if (r.Kind == RoomKind.Rune)
+        else if (r.Kind == RoomKind.Rune && Trials[^1].Kind != TrialKind.Waves)
         {
-            Dwell(r, MonsterKind.Skeleton, Rnd(0, MathF.Tau), 2f);
-            if (level >= 2) Dwell(r, MonsterKind.Wisp, Rnd(0, MathF.Tau), 2.4f);
+            // À l'écart de l'épreuve, pour ne pas la gêner.
+            Dwell(r, MonsterKind.Skeleton, Rnd(0, MathF.Tau), 4.9f);
+            if (level >= 2) Dwell(r, MonsterKind.Wisp, Rnd(0, MathF.Tau), 4.9f);
         }
     }
 
@@ -362,6 +418,6 @@ public sealed class DungeonPlan
         bool Free(Vector3 q, float r) => new Vector2(q.X, q.Z).DistanceTo(p) > r;
         return Free(Exit.At, room + 1.5f) && Free(Altar, room + 0.6f) && Free(WayOut, room + 1) && Free(Reward, room + 1)
             && Pillars.All(k => Free(k.Position, room * 0.5f + k.Radius)) && Chests.All(c => Free(c.At, room)) && Runes.All(c => Free(c.At, room))
-            && Urns.All(u => Free(u, 0.6f)) && Growths.All(g => Free(g.At, 1.2f));
+            && Solids.All(s => s.At.DistanceTo(p) > room * 0.5f + s.Radius) && Urns.All(u => Free(u, 0.6f)) && Growths.All(g => Free(g.At, 1.2f));
     }
 }

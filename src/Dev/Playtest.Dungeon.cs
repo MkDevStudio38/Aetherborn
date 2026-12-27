@@ -196,12 +196,7 @@ public partial class Playtest
             Check(await Through(way), $"la salle de la rune {i + 1} se rejoint à pied");
             if (i == 0) await Shot("d6_rune");
             await Slay(room, true);
-            Vector3 rune = D.ToGlobal(D.Plan.Runes[i].At);
-            await WalkTo(rune + D.Plan.Runes[i].Out * 1.2f, 0.8f, 700);
-            P.LookAtPoint(rune + Vector3.Up);
-            await Frames(3);
-            await Press(Key.E);
-            Check(D.RunesAwake == i + 1, $"rune {i + 1} éveillée");
+            await Attempt(i);
             Vector3 chest = D.ToGlobal(D.Plan.Chests[i].At);
             await WalkTo(chest + D.Plan.Chests[i].Out * 1.1f, 0.7f, 700);
             P.LookAtPoint(chest);
@@ -212,7 +207,7 @@ public partial class Playtest
             await Frames(35);
             if (i == 0) await Shot("d7_coffre");
         }
-        Check(D.SealOpen, "les deux runes ouvrent la porte du gardien");
+        Check(D.SealOpen, "les runes ouvrent la porte du gardien");
         Check(P.Owns("baton") && P.Owns("amulette_" + site.Element.Id()), "les coffres donnent bâton et amulette");
         await Frames(200);
 
@@ -234,14 +229,16 @@ public partial class Playtest
         await Shot("d8_gardien");
         float full = P.MaxHealth;
         bool wounded = false, shot = false;
-        for (int i = 0; i < 700 && IsInstanceValid(boss) && !boss.Dead; i++)
+        for (int i = 0; i < 1000 && IsInstanceValid(boss) && !boss.Dead; i++)
         {
-            P.LookAtPoint(boss.Heart);
+            // Pris dans la glace, il est hors d'atteinte : on brise ses cristaux.
+            Vector3 goal = boss.Frozen && boss.Crystals.Count > 0 ? boss.Crystals.MinBy(c => c.GlobalPosition.DistanceTo(P.GlobalPosition))!.GlobalPosition : boss.Heart;
+            P.LookAtPoint(goal);
             wounded |= P.Health < full - 1;
             int heal = Array.FindIndex(P.Bag.Slots, s => s?.Id == "bandage");
             if (P.Health < 60) { if (heal >= 0) P.Consume(heal); else P.Bag.Add("bandage", 5); }
-            if (P.Ether > 25) { await Press(Key.Q); await Physics(28); }
-            else if (boss.GlobalPosition.DistanceTo(P.GlobalPosition) > 2.9f) await Hold(Controls.Forward, 6);
+            if (P.Ether > 25 && !boss.Frozen) { await Press(Key.Q); await Physics(28); }
+            else if (new Vector2(goal.X - P.GlobalPosition.X, goal.Z - P.GlobalPosition.Z).Length() > (boss.Frozen ? 1.9f : 2.9f)) await Hold(Controls.Forward, 6);
             else { await Hold(Controls.Attack, 10); await Physics(22); }
             if (!shot && i > 8) { shot = true; await Shot("d9_combat"); }
             if (P.Dead) break;
@@ -289,6 +286,7 @@ public partial class Playtest
         Game.Keeper.Enter(site);
         await Settle();
         Check(D.Guardian == null && D.SealOpen, "au retour, le gardien reste vaincu");
+        int chests = D.Plan.Chests.Count + 1;
         P.TakeDamage(9999, Vector3.Zero);
         await Physics(100);
         P.Respawn();
@@ -300,7 +298,7 @@ public partial class Playtest
         float armor = P.Armor;
         await Load(saved);
         await Physics(10);
-        Check(P.Skills.Points == 2 && P.Skills.Knows(site.Element) && P.Armor == armor && Game.Keeper.State(site).Cleared && Game.Keeper.State(site).Chests.Count == 3, "sorts, points, équipement et donjon vaincu survivent au rechargement");
+        Check(P.Skills.Points == 2 && P.Skills.Knows(site.Element) && P.Armor == armor && Game.Keeper.State(site).Cleared && Game.Keeper.State(site).Chests.Count == chests, "sorts, points, équipement et donjon vaincu survivent au rechargement");
         SaveStore.Delete(saved.Id);
     }
 

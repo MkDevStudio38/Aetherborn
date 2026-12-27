@@ -190,6 +190,46 @@ public static partial class UnitTests
         Check(PropKey.Parse(key.ToString()) == key, "les éléments récoltés gardent leur identité");
     }
 
+    /// <summary>Rejoue les règles de chaque épreuve : elle doit pouvoir se réussir, sans être déjà réussie.</summary>
+    private static void Puzzles(DungeonPlan plan, int level, List<string> faults)
+    {
+        Vector2 Flat(Vector3 v) => new(v.X, v.Z);
+        void Expect(bool ok, string what) { if (!ok) faults.Add($"niveau {level} : {what}"); }
+        foreach (Trial t in plan.Trials)
+        {
+            foreach (Vector2 s in t.Spots.Select(t.Place))
+            {
+                Expect(plan.Distance(s) < -0.9f, $"{t.Kind} dans un mur");
+                Expect(s.DistanceTo(t.Rune) > 1.6f && plan.Chests.All(c => Flat(c.At).DistanceTo(s) > 1.3f), $"{t.Kind} trop près de la rune ou du coffre");
+                Expect(plan.Urns.All(u => Flat(u).DistanceTo(s) > 0.6f) && plan.Dwellers.All(d => Flat(d.Position).DistanceTo(s) > 0.7f) && Flat(plan.Guest).DistanceTo(s) > 1, $"{t.Kind} encombrée");
+            }
+            switch (t.Kind)
+            {
+                case TrialKind.Order:
+                    Expect(t.Solutions == 1 && t.Order.Distinct().Count() == 4 && t.Steles.Distinct().Count() == 4 && t.Verse.Length is > 20 and < 260, $"inscription ({t.Solutions} ordres) : {t.Verse}");
+                    Expect(plan.Plaques.Any(p => p.Trial == t && plan.Corridors.First(c => c.B == t.Room).A.Distance(Flat(p.At)) < 0.2f), "inscription introuvable");
+                    break;
+                case TrialKind.Lights: Expect(!t.Lit.All(b => b) && Trial.Kindle(t.Lit).Length >= 2, "brasiers trop simples"); break;
+                case TrialKind.Beam:
+                    Expect(!t.Guided(t.Turned) && t.Guided(BeamTrial.Answer(t)), "rayon");
+                    // Une statue ne doit pas couper la route entre deux autres.
+                    for (int i = 0; i < t.Spots.Length; i++)
+                        foreach ((_, int hits) in t.Ways[i].Where(w => w.Hits >= 0))
+                        {
+                            Vector2 to = hits == Trial.ToRune ? t.Local(t.Rune) : t.Spots[hits];
+                            Expect(Enumerable.Range(0, t.Spots.Length).Where(k => k != i && k != hits).All(k => Geometry2D.GetClosestPointToSegment(t.Spots[k], t.Spots[i], to).DistanceTo(t.Spots[k]) > 0.55f), "rayon coupé");
+                        }
+                    break;
+                case TrialKind.Blocks:
+                    Expect(t.Pushes >= 2 && Trial.Solve(t.Blocks, t.Plates)?.Count == t.Pushes, $"blocs ({t.Pushes} poussées)");
+                    foreach (int x in new[] { -1, 5 }) foreach (int y in new[] { -1, 2, 5 }) Expect(plan.Distance(t.Place(Trial.CellAt(new Vector2I(x, y)))) < -0.4f, "pas la place de contourner les blocs");
+                    break;
+            }
+        }
+        Expect(plan.Traps.Count == Math.Min(level <= 1 ? 1 : level <= 3 ? 2 : level <= 5 ? 3 : 4, plan.Corridors.Count - 2), "pièges manquants");
+        Expect(plan.Traps.All(k => k.Way != plan.Corridors[0] && k.Way.B != plan.Lair && k.Half > 1.2f), "piège mal placé");
+    }
+
     private static void Dungeons()
     {
         int fewest = 99;
@@ -220,16 +260,19 @@ public static partial class UnitTests
 
         int bad = 0, loose = 0, stray = 0, steep = 0, tight = 0, crowded = 0, triangles = 0;
         const int Many = 60;
+        var faults = new List<string>();
         watch.Restart();
         for (int i = 0; i < Many; i++)
         {
-            var plan = new DungeonPlan(i * 7919 + 13, i % 8 + 1);
+            int level = i % 8 + 1, runes = Trial.Of(level).Length;
+            var plan = new DungeonPlan(i * 7919 + 13, level, Elements.All[i / 8 % 4]);
             var mesh = new DungeonMesh(plan);
             triangles += mesh.Indices.Length / 3;
             loose += mesh.LooseEnds;
-            if (plan.Rooms.Count != 7 || plan.Runes.Count != 2 || plan.Chests.Count != 2 || plan.Dwellers.Count < 6) bad++;
+            if (plan.Rooms.Count != (level < 4 ? 5 : level < 7 ? 6 : 7) + runes || plan.Runes.Count != runes || plan.Chests.Count != runes || plan.Trials.Count != runes || plan.Dwellers.Count < 6) bad++;
+            Puzzles(plan, level, faults);
             Vector2 Flat(Vector3 v) => new(v.X, v.Z);
-            IEnumerable<Vector3> things = [plan.Altar, plan.Arrival, plan.Guardian, plan.Reward, plan.WayOut, .. plan.Dwellers.Select(d => d.Position), .. plan.Chests.Select(c => c.At), .. plan.Runes.Select(c => c.At), .. plan.Urns];
+            IEnumerable<Vector3> things = [plan.Altar, plan.Arrival, plan.Guardian, plan.Reward, plan.WayOut, .. plan.Dwellers.Select(d => d.Position), .. plan.Chests.Select(c => c.At), .. plan.Runes.Select(c => c.At), .. plan.Urns, .. plan.Perches];
             stray += things.Count(t => plan.Distance(Flat(t)) > -0.2f);
             crowded += plan.Dwellers.Count(d => plan.Pillars.Any(k => Flat(k.Position).DistanceTo(Flat(d.Position)) < k.Radius + 0.35f));
             foreach (Corridor c in plan.Corridors)
@@ -242,7 +285,8 @@ public static partial class UnitTests
                 }
         }
         GD.Print($"        donjon : {watch.Elapsed.TotalMilliseconds / Many:0} ms de calcul, {triangles / Many} triangles");
-        Check(bad == 0, $"{Many} donjons : sept salles, deux runes, deux coffres, des ennemis ({bad} incomplets)");
+        Check(bad == 0, $"{Many} donjons : toutes leurs salles, une épreuve et un coffre par rune, des ennemis ({bad} incomplets)");
+        Check(faults.Count == 0, "chaque épreuve a une solution, et la place de se jouer " + string.Join(", ", faults.Take(6)));
         Check(loose == 0, $"les murs se referment ({loose} ouverts)");
         Check(stray == 0 && crowded == 0, $"rien n'est placé dans un mur ou un pilier ({stray}, {crowded})");
         Check(steep == 0 && tight == 0, $"les couloirs se parcourent ({steep} trop raides, {tight} bouchés)");

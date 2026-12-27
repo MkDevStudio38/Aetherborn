@@ -20,6 +20,7 @@ public partial class DungeonKeeper : Node3D
     private Dictionary<int, DungeonState> _states = null!;
     private Action _save = null!;
     private Action<string> _announce = null!;
+    private Action<string, string> _say = null!;
     private ColorRect _veil = null!;
     private Label _title = null!;
     private readonly List<Interactable> _doors = [];
@@ -33,9 +34,9 @@ public partial class DungeonKeeper : Node3D
     /// <summary>Vrai pendant le passage d'une porte : les commandes et les menus attendent.</summary>
     public bool Busy { get; private set; }
 
-    public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save, Action saveNow, Action<string> announce)
+    public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save, Action saveNow, Action<string> announce, Action<string, string> say)
     {
-        (_world, _player, _sky, _events, _states, _save, _announce) = (world, player, sky, events, save.Dungeons, saveNow, announce);
+        (_world, _player, _sky, _events, _states, _save, _announce, _say) = (world, player, sky, events, save.Dungeons, saveNow, announce, say);
         foreach (DungeonSite site in world.Gen.Dungeons) AddGate(site);
         AddChild(_pointer = new DungeonPointer());
         var layer = new CanvasLayer { Layer = 5 };
@@ -123,7 +124,7 @@ public partial class DungeonKeeper : Node3D
         await Fade(1, 0.45f);
         Dungeon d = await Dungeon.Build(_world.Gen.Seed, site, State(site));
         if (!IsInsideTree()) { d.Free(); return; }
-        d.Setup(_world, _player, _events, Leave, _save, _announce);
+        d.Setup(_world, _player, _events, Leave, _save, _announce, _say);
         AddChild(d);
         State(site).Visited = true;
         Inside = d;

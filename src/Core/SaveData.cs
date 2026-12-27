@@ -78,6 +78,8 @@ public sealed class DungeonState
     public bool Cleared { get; set; }
     /// <summary>Coffres ouverts ; -1 désigne celui du gardien.</summary>
     public List<int> Chests { get; set; } = [];
+    /// <summary>Épreuves réussies : leur rune reste éveillée d'une visite à l'autre.</summary>
+    public List<int> Trials { get; set; } = [];
 }
 
 public static class SaveStore

@@ -85,7 +85,7 @@ public static partial class UnitTests
             if (g.Dungeons.Take(6).Select(s => s.Element).Distinct().Count() < 2) trouble.Add($"{seed} un seul élément");
             foreach (DungeonSite s in g.Dungeons)
             {
-                var plan = new DungeonPlan(Dungeon.HashCode(seed, s.Index), s.Level);
+                var plan = new DungeonPlan(Dungeon.HashCode(seed, s.Index), s.Level, s.Element);
                 if (plan.Guest == Vector3.Zero || plan.Runes.Concat(plan.Chests).Any(t => t.At.DistanceTo(plan.Guest) < 1.6f)) trouble.Add($"{seed} donjon {s.Index} : place du maître");
             }
             foreach (VillageSite v in g.Villages)
