@@ -177,7 +177,7 @@ La sauvegarde (`CastleState`) retient la brume, les brasiers, la Bête, la princ
 `Lessons.cs` contient tout ce qui s'apprend : les maîtres, les leçons, leurs preuves, leur prix, et `Door`, les savoirs qu'exige la porte d'un donjon selon son niveau. Ajouter une recette demande de la ranger dans une leçon (ou dans `Basics`), sinon un test échoue.
 `Registry` place les maîtres d'après la graine : cinq campent dans la nature, six sont au fond d'un donjon, les autres sont les marchands et les aubergistes des villages. `Lore` retient ce que le héros sait, `MentorKeeper` installe les maîtres et conclut les leçons, `LorePanel` les montre.
 Une recette se fabrique quand sa leçon est apprise et que le niveau de métier suffit. Les preuves se lisent dans les cumuls de la partie (`Achievements`) : ce qui est fait en avance compte.
-Une partie d'avant la 0.15 garde les recettes qu'elle pouvait fabriquer, l'esquive, l'Éveil et la charpente ; les donjons déjà visités restent ouverts.
+Une partie d'avant la 0.16 garde les recettes qu'elle pouvait fabriquer, l'esquive, l'Éveil et la charpente ; les donjons déjà visités restent ouverts.
 `--essai --savoirs` joue le parcours d'un débutant. Les autres essais commencent avec tous les savoirs, sauf la partie principale.
 
 ### Fonctionnement des métiers
