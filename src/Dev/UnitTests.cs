@@ -42,6 +42,7 @@ public static partial class UnitTests
         Schooling();
         Bowmanship();
         Errands();
+        Sagas();
         Strongholds();
         Trades();
         Husbandry();

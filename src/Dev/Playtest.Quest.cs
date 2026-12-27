@@ -176,13 +176,15 @@ public partial class Playtest
         await Frames(5);
     }
 
-    private async Task Do(ActiveQuest a)
+    /// <param name="only">Un seul but, quand la quête se joue étape par étape.</param>
+    private async Task Do(ActiveQuest a, int only = -1)
     {
         for (int i = 0; i < a.Quest.Goals.Count; i++)
         {
+            if (only >= 0 && i != only) continue;
             if (Q.Journal.Reached(a, i)) continue;
             Goal g = a.Quest.Goals[i];
-            string shot = $"q1_{a.Quest.Id.Split(':')[^1]}_{i}";
+            string shot = $"q1_{(a.Quest.Kind == QuestKind.Saga ? a.Quest.Id.Split(':')[1] : "")}{a.Quest.Id.Split(':')[^1]}_{i}";
             switch (g.Kind)
             {
                 case GoalKind.Bring: P.Bag.Add(g.Target, g.Count - P.Bag.CountOf(g.Target)); break;
@@ -204,9 +206,10 @@ public partial class Playtest
                     Check(who.Mark == "?", $"{who.Who.Name} attend le héros");
                     for (int t = 0; t < 12 && !Q.Journal.Reached(a, i); t++)
                     {
-                        await Approach(who, 1.6f);
+                        await Approach(who, 1.6f, t * 0.9f);
                         if (P.Near?.Prompt.Contains(who.Who.Name) == true) await Press(Key.E); else await Frames(40);
                     }
+                    if (!Q.Journal.Reached(a, i)) Check(false, $"{who.Who.Name} ne répond pas : à {who.GlobalPosition.DistanceTo(P.GlobalPosition):0.0} m, vie {P.Health:0}, libre {P.Controllable}, dehors {who.Visible}, près de {P.Near?.Prompt}, affiché : {string.Join(" | ", Shown())}");
                     await Frames(10);
                     await Shot(shot);
                     if (Buttons("Plus tard").Count > 0) await Click("Plus tard");
@@ -254,7 +257,7 @@ public partial class Playtest
             }
             await Frames(3);
         }
-        Check(Q.Journal.Ready(a), $"« {a.Quest.Title} » est prête à conclure");
+        if (only < 0) Check(Q.Journal.Ready(a), $"« {a.Quest.Title} » est prête à conclure");
     }
 
     /// <summary>Le héros, épée et armure de fer, face au camp du premier chef : il frappe et recule, comme un joueur prudent.</summary>

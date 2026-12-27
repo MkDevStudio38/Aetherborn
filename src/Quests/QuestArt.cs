@@ -125,6 +125,33 @@ public static class QuestArt
         k.Use(Fabric.Cloth).Box(V(0.1f, 0.02f, -0.2f), V(w * 0.9f, 0.09f, l * 1.3f), dark, 1, true);
     }
 
+    /// <summary>Les tables de la fête autour du puits, dans le repère du village, mises pour une grande tablée.</summary>
+    public static Node3D Banquet()
+    {
+        var all = new Node3D();
+        var k = new VillageKit();
+        string[] dishes = ["pain", "tarte", "ragout", "festin", "fromage", "gateau", "pain", "brochette", "soupe_citrouille"];
+        for (int t = 0; t < 3; t++)
+        {
+            float a = t * MathF.Tau / 3;
+            Transform3D at = VillageArt.At(VillagePlan.Dir(a) * 2.75f, a);
+            k.Place = at;
+            Color wood = new Color("8a6844").Darkened(t * 0.05f);
+            foreach (float x in new[] { -0.85f, 0.85f }) k.Use(Fabric.Beam).Box(V(x, 0, 0), V(0.09f, 0.74f, 0.6f), wood.Darkened(0.2f), 1, true);
+            k.Use(Fabric.Planks).Box(V(0, 0.74f, 0), V(2.2f, 0.06f, 0.8f), wood, 0.8f, true, true);
+            // Une nappe à carreaux : Grignote y tenait.
+            for (int i = 0; i < 9; i++) for (int j = 0; j < 4; j++) k.Use(Fabric.Cloth).Box(V(-0.8f + i * 0.2f, 0.8f, -0.3f + j * 0.2f), V(0.2f, 0.008f, 0.2f), (i + j) % 2 == 0 ? new Color("b8453a") : new Color("efe6d4"));
+            var spread = new Node3D { Transform = at };
+            for (int i = 0; i < 3; i++) spread.AddChild(new MeshInstance3D { Mesh = Art.ItemMeshes.Get(dishes[t * 3 + i]), Position = V((i - 1) * 0.62f, 0.81f, i % 2 * 0.12f - 0.05f), Scale = Vector3.One * 0.8f, VisibilityRangeEnd = 34, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            all.AddChild(spread);
+        }
+        all.AddChild(new MeshInstance3D { Mesh = k.Build(VillageArt.Material) });
+        var solid = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 };
+        for (int t = 0; t < 3; t++) { float a = t * MathF.Tau / 3; solid.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = V(2.2f, 0.8f, 0.8f) }, Transform = VillageArt.At(VillagePlan.Dir(a) * 2.75f, a) * new Transform3D(Basis.Identity, V(0, 0.4f, 0)) }); }
+        all.AddChild(solid);
+        return all;
+    }
+
     /// <summary>Ce que le héros vient chercher. Hauteur du modèle : celle d'une chose posée au sol.</summary>
     public static VillageKit Thing(string what)
     {
@@ -185,6 +212,69 @@ public static class QuestArt
                 k.Use(Fabric.Planks).Box(V(0, 0, 0), V(0.8f, 0.5f, 0.55f), wood.Darkened(0.1f), 0.75f).Use(Fabric.Cloth).Box(V(0, 0.5f, 0), V(0.7f, 0.02f, 0.48f), new Color("35618a"), 0.9f);
                 Sheet(V(0, 0.525f, 0), 0.25f, 0.3f, 0.36f);
                 k.Use(Fabric.Plaster, 0.3f).Ball(V(0.1f, 0.545f, 0.12f), V(0.045f, 0.016f, 0.045f), new Color("a8242c"), 4, 10);
+                break;
+            case "insigne":
+                // Un écu d'émail bleu cerclé de fer, sur une pierre retournée.
+                k.Use(Fabric.Stone).Ball(V(0, 0.05f, 0), V(0.42f, 0.2f, 0.34f), new Color("827e76"), 5, 10);
+                k.Place = new Transform3D(new Basis(Vector3.Right, -1.15f), V(0, 0.27f, 0.03f));
+                k.Use(Fabric.Iron, 0.25f).Ball(V(0, 0, 0), V(0.17f, 0.19f, 0.03f), new Color("b8bcc4"), 6, 14).Use(Fabric.Plaster, 0.35f).Ball(V(0, 0, 0.012f), V(0.135f, 0.155f, 0.03f), new Color("2d55a0"), 6, 14);
+                k.Use(Fabric.Iron, 0.7f).Box(V(0, -0.09f, 0.035f), V(0.035f, 0.18f, 0.02f), gold).Box(V(0, -0.01f, 0.035f), V(0.13f, 0.035f, 0.02f), gold);
+                break;
+            case "luth":
+            {
+                // Planté dans la marmite, le manche en l'air.
+                k.Use(Fabric.Iron).Round(V(0, 0.1f, 0), V(0, 0.55f, 0), 0.36f, 0.42f, 14, new Color("3a3a3e"), false).Ball(V(0, 0.14f, 0), V(0.37f, 0.16f, 0.37f), new Color("3a3a3e"), 5, 14);
+                k.Use(Fabric.Plaster).Round(V(0, 0.49f, 0), V(0, 0.5f, 0), 0.39f, 0.39f, 14, new Color("a8743a"));
+                foreach ((float x, float z) in new[] { (0.18f, 0.12f), (-0.2f, 0.05f) }) k.Ball(V(x, 0.51f, z), V(0.06f, 0.035f, 0.06f), new Color("d8702c"), 4, 7);
+                k.Place = new Transform3D(new Basis(Vector3.Forward, 0.28f) * new Basis(Vector3.Up, 0.5f), V(0.02f, 0.52f, -0.05f));
+                k.Use(Fabric.Planks, 0.1f).Ball(V(0, 0.2f, -0.05f), V(0.2f, 0.27f, 0.13f), new Color("b0743c"), 7, 14).Box(V(0, 0.42f, 0.02f), V(0.06f, 0.5f, 0.045f), new Color("4a2e1c"));
+                k.Use(Fabric.Plaster).Ball(V(0, 0.24f, 0.07f), V(0.055f, 0.055f, 0.015f), new Color("2a1a10"), 4, 10).Use(Fabric.Beam).Box(V(0, 0.9f, -0.03f), V(0.1f, 0.14f, 0.04f), new Color("5a3a24"), 1, true);
+                foreach (float x in new[] { -0.018f, 0, 0.018f }) k.Use(Fabric.Plaster, 0.3f).Box(V(x, 0.1f, 0.082f), V(0.005f, 0.82f, 0.005f), new Color("efe6cc"));
+                break;
+            }
+            case "recettes":
+                Stump();
+                k.Place = new Transform3D(new Basis(Vector3.Up, 0.4f), V(0, 0.46f, 0));
+                k.Use(Fabric.Cloth, 0.1f).Box(V(0, 0, 0), V(0.36f, 0.025f, 0.46f), new Color("6a7a34")).Box(V(0, 0.105f, 0), V(0.36f, 0.025f, 0.46f), new Color("6a7a34")).Box(V(-0.18f, 0, 0), V(0.025f, 0.13f, 0.46f), new Color("56652a"));
+                k.Use(Fabric.Plaster).Box(V(0.01f, 0.025f, 0), V(0.32f, 0.08f, 0.43f), paper).Use(Fabric.Plaster, 0.3f).Ball(V(0.03f, 0.132f, 0), V(0.08f, 0.012f, 0.08f), new Color("e8dcc0"), 4, 10).Use(Fabric.Beam).Box(V(0.03f, 0.132f, -0.14f), V(0.02f, 0.012f, 0.16f), new Color("8a6c48"));
+                break;
+            case "plumes":
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * 2.4f, r = 0.12f + i * 0.055f;
+                    k.Place = new Transform3D(new Basis(Vector3.Up, a * 1.7f) * new Basis(Vector3.Right, 0.15f + i % 3 * 0.2f), V(MathF.Cos(a) * r, 0.03f, MathF.Sin(a) * r));
+                    Color white = i % 4 == 0 ? new Color("c08a5a") : new Color("f2eee4");
+                    k.Use(Fabric.Plaster, 0.15f).Ball(V(0, 0.02f, 0), V(0.035f, 0.01f, 0.12f), white, 4, 7).Box(V(0, 0.01f, 0.1f), V(0.008f, 0.008f, 0.09f), new Color("d8d0c0"));
+                }
+                k.Place = Transform3D.Identity;
+                foreach (float x in new[] { -0.3f, 0.35f }) k.Use(Fabric.Plaster).Round(V(x, 0.04f, 0.3f), V(x + 0.24f, 0.05f, 0.42f), 0.022f, 0.022f, 6, new Color("e6dfcc")).Ball(V(x, 0.04f, 0.3f), Vector3.One * 0.036f, new Color("e6dfcc"), 4, 6);
+                break;
+            case "echo":
+                // Un cairn percé, où le vent se prend.
+                for (int i = 0; i < 6; i++) k.Use(Fabric.Stone).Ball(V(MathF.Sin(i * 2.1f) * 0.05f, 0.1f + i * 0.21f, MathF.Cos(i * 1.7f) * 0.05f), V(0.46f - i * 0.062f, 0.135f, 0.4f - i * 0.052f), new Color("86837c").Darkened(i % 2 * 0.08f), 5, 10);
+                k.Use(Fabric.Beam).Post(V(0.12f, 1.2f, 0), V(0.18f, 2.0f, 0), 0.05f, 0.05f, wood);
+                Both(k.Use(Fabric.Cloth), V(0.2f, 1.6f, 0), V(0.85f, 1.72f, 0.1f), V(0.85f, 1.78f, 0.1f), V(0.2f, 1.95f, 0), new Color("a9bcf0"));
+                break;
+            case "feu":
+                for (int i = 0; i < 7; i++) { float a = i * MathF.Tau / 7; k.Use(Fabric.Stone).Ball(V(MathF.Cos(a) * 0.62f, 0.12f, MathF.Sin(a) * 0.62f), V(0.3f, 0.24f, 0.28f), new Color("7d786f").Lightened(i % 3 * 0.05f), 5, 8); }
+                k.Use(Fabric.Beam);
+                foreach (float a in new[] { 0f, 2.09f, 4.19f }) k.Round(V(MathF.Cos(a) * 0.6f, 0, MathF.Sin(a) * 0.6f), V(MathF.Cos(a + 0.3f) * 0.3f, 1.0f, MathF.Sin(a + 0.3f) * 0.3f), 0.06f, 0.05f, 8, new Color("4a3a2e"));
+                k.Use(Fabric.Iron).Round(V(0, 0.72f, 0), V(0, 1.02f, 0), 0.26f, 0.5f, 14, new Color("45454a"), false).Round(V(0, 0.72f, 0), V(0, 0.74f, 0), 0.26f, 0.26f, 14, new Color("45454a"));
+                k.Use(Fabric.Beam);
+                for (int i = 0; i < 5; i++) { float a = i * MathF.PI / 5; k.Round(V(MathF.Cos(a) * -0.4f, 0.96f, MathF.Sin(a) * -0.4f), V(MathF.Cos(a) * 0.4f, 1.06f, MathF.Sin(a) * 0.4f), 0.06f, 0.05f, 7, new Color("3a2c22")); }
+                break;
+            case "cles":
+                k.Use(Fabric.Planks).Box(V(0, 0, 0), V(0.7f, 0.5f, 0.5f), wood, 0.75f).Use(Fabric.Beam).Box(V(0, 0.48f, 0), V(0.76f, 0.06f, 0.56f), wood.Lightened(0.1f), 1, true, true);
+                k.Use(Fabric.Iron, 0.35f);
+                for (int i = 0; i < 14; i++) { float a = i * MathF.Tau / 14, b = (i + 1) * MathF.Tau / 14; k.Round(V(MathF.Cos(a) * 0.12f, 0.56f, MathF.Sin(a) * 0.12f - 0.05f), V(MathF.Cos(b) * 0.12f, 0.56f, MathF.Sin(b) * 0.12f - 0.05f), 0.013f, 0.013f, 6, new Color("8a8a90"), false); }
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = 0.35f + i * 0.45f, l = 0.17f + i % 3 * 0.035f;
+                    k.Place = new Transform3D(new Basis(Vector3.Up, a), V(MathF.Sin(a) * 0.12f, 0.55f, MathF.Cos(a) * 0.12f - 0.05f));
+                    Color metal = i == 2 ? gold : new Color("9a9aa2");
+                    k.Box(V(0, 0, l / 2), V(0.02f, 0.016f, l), metal).Box(V(0.022f, 0, l - 0.02f), V(0.045f, 0.016f, 0.03f), metal);
+                }
+                k.Place = Transform3D.Identity;
                 break;
             case "herbe":
                 for (int i = 0; i < 7; i++)

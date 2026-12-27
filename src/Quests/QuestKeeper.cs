@@ -48,7 +48,7 @@ public partial class QuestKeeper : Node3D
         Book = new QuestBook(world.Gen);
         Journal = new Journal(save.Quests, player.Bag, Count);
         Journal.Advanced += (a, g) => events.OnMessage(g.Count > 1 ? $"{g.Text} : {Journal.Progress(a, a.Quest.Goals.IndexOf(g))}/{g.Count}" : $"Fait : {g.Text}");
-        Journal.Changed += () => _timer = 0;
+        Journal.Changed += () => { _timer = 0; Reread(); };
         events.EnemyKilled += Journal.Slain;
         villages.Errand = Meet;
     }
@@ -60,16 +60,17 @@ public partial class QuestKeeper : Node3D
     // ----- Parler -----
 
     /// <summary>Un habitant est abordé. Vrai si une quête a pris la parole.</summary>
-    private bool Meet(Villager who, Village where)
+    private bool Meet(Villager who, Village where) => Meet(where.Site.Index, where.People.IndexOf(who), who.Title, () => who.Said++);
+
+    private bool Meet(int village, int person, string title, Func<int> turn)
     {
-        (int village, int person) = (where.Site.Index, where.People.IndexOf(who));
         foreach (ActiveQuest a in Journal.Active.ToArray())
             for (int i = 0; i < a.Quest.Goals.Count; i++)
-                if (a.Quest.Goals[i] is { Kind: GoalKind.Talk } g && (g.Village, g.Person) == (village, person) && !Journal.Reached(a, i))
+                if (a.Quest.Goals[i] is { Kind: GoalKind.Talk } g && (g.Village, g.Person) == (village, person) && Journal.Pending(a, i))
                 {
                     Journal.Advance(a, i);
                     if (g.Speech == "") continue;
-                    _say(who.Title, g.Speech);
+                    _say(title, g.Speech);
                     Sfx.Play("clic", 0.5f);
                     return true;
                 }
@@ -77,14 +78,14 @@ public partial class QuestKeeper : Node3D
         {
             // Le nom retrouvé après la bataille : trop tard pour la Bête, pas pour la vérité.
             Quest told = done.Quest.Id == QuestBook.NameId && _castle.Slain ? done.Quest with { Thanks = _castle.Named ? "Tu l'as appelée par son nom avant même de me le rapporter. J'ai tout senti d'ici, la terre a ri. Garde ta récompense, et la lettre : elle sera lue sur la place." : "Le nom entier… et la Bête est déjà morte. Alors personne ne le lui aura rendu. Garde-le bien, au moins toi." } : done.Quest;
-            _open(new QuestTalk(who.Title, "", [(told, done)]));
+            _open(new QuestTalk(title, "", [(told, done)]));
             return true;
         }
-        if (Book.Offer(village, person, Journal, _castle.Slain) is { } q) { _open(new QuestTalk(who.Title, "", [(q, null)])); return true; }
+        if (Book.Offer(village, person, Journal, Fellows.Is(person) ? _castle.Freed : _castle.Slain) is { } q) { _open(new QuestTalk(title, "", [(q, null)])); return true; }
         // Une fois sur deux, il rappelle ce qu'il attend ; sinon, il bavarde comme les autres.
-        if (Journal.Active.FirstOrDefault(a => (a.Quest.Village, a.Quest.Person) == (village, person)) is { } mine && who.Said++ % 2 == 0)
+        if (Journal.Active.FirstOrDefault(a => (a.Quest.Village, a.Quest.Person) == (village, person)) is { } mine && turn() % 2 == 0)
         {
-            _say(who.Title, $"« {mine.Quest.Title} », tu te souviens ? Je compte sur toi.");
+            _say(title, $"« {mine.Quest.Title} », tu te souviens ? Je compte sur toi.");
             return true;
         }
         return false;
@@ -121,19 +122,24 @@ public partial class QuestKeeper : Node3D
     }
 
     /// <summary>Conclut une quête et donne sa récompense. Faux si le sac est trop plein.</summary>
-    public bool Finish(ActiveQuest a)
+    /// <param name="choice">Façon de conclure, quand la quête en propose plusieurs.</param>
+    public bool Finish(ActiveQuest a, Choice? choice = null)
     {
-        if (!Journal.Finish(a)) return false;
+        if (!Journal.Finish(a, choice)) return false;
         Quest q = a.Quest;
-        if (q.Gold > 0) _events.OnItemGained("or", q.Gold);
-        foreach (var s in q.Items) if (Items.Catalog.Items.ContainsKey(s.Id)) _events.OnItemGained(s.Id, s.Count);
+        int gold = q.Gold + (choice?.Gold ?? 0);
+        if (gold > 0) _events.OnItemGained("or", gold);
+        foreach (var s in q.Items.Concat(choice?.Items ?? [])) if (Items.Catalog.Items.ContainsKey(s.Id)) _events.OnItemGained(s.Id, s.Count);
         if (q.Points > 0)
         {
             _player.Skills.Award(q.Points);
             _events.OnMessage($"+{q.Points} point{(q.Points > 1 ? "s" : "")} de compétence");
         }
         Sfx.Play("niveau");
-        _announce(q.Kind == QuestKind.Notice ? "Prime touchée" : "Quête accomplie");
+        Saga? tale = Book.Sagas.Of(q);
+        _announce(q.Kind == QuestKind.Notice ? "Prime touchée" : tale is { Chapters.Length: > 1 } ? q.Id == SagaBook.Id(tale.Id, tale.Chapters.Length) ? "Récit accompli" : "Chapitre accompli" : "Quête accomplie");
+        if (tale != null) Continue(tale, q);
+        if (choice != null) _say(Book.Who(q.EndVillage, q.EndPerson).Name, choice.Reply);
         _events.OnFeat("quete_finie");
         Concluded?.Invoke(q);
         return true;
@@ -146,7 +152,7 @@ public partial class QuestKeeper : Node3D
         Journal.Advance(a, goal);
         Goal g = a.Quest.Goals[goal];
         if (g.Speech != "") _say(speaker == "" ? a.Quest.Title : speaker, g.Speech);
-        if (Journal.Ready(a)) _events.OnMessage($"« {a.Quest.Title} » : retourne voir {EndName(a.Quest)}");
+        if (Journal.Ready(a)) _events.OnMessage(Beside(a.Quest.EndPerson) ? $"« {a.Quest.Title} » : parle à {Fellows.Called(a.Quest.EndPerson)}" : $"« {a.Quest.Title} » : retourne voir {EndName(a.Quest)}");
     }
 
     /// <summary>Le héros a rassemblé le nom du démon.</summary>
@@ -157,8 +163,9 @@ public partial class QuestKeeper : Node3D
     public string EndName(Quest q)
     {
         if (q.EndPerson == Quest.Captive) return "la princesse Aélis, au château";
+        if (Beside(q.EndPerson)) return $"{Fellows.Called(q.EndPerson)}, qui t'accompagne";
         VillageSite? v = q.EndVillage < _world.Gen.Villages.Length ? _world.Gen.Villages[q.EndVillage] : null;
-        return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{Book.Who(q.EndVillage, q.EndPerson).Name}, à {v.Name}";
+        return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{(Fellows.Is(q.EndPerson) ? Fellows.Called(q.EndPerson) : Book.Who(q.EndVillage, q.EndPerson).Name)}, à {v.Name}";
     }
 
     /// <summary>« à Rocheval », ou une indication si le héros n'a pas encore découvert ce village.</summary>
@@ -173,7 +180,9 @@ public partial class QuestKeeper : Node3D
 
     private (Vector3, string)? FindGuide()
     {
-        if (Journal.Tracked is not { } a || World.World.Indoors(_player.GlobalPosition)) return null;
+        if (World.World.Indoors(_player.GlobalPosition)) return null;
+        if (Upcoming is { } next) return Person(next.Village, next.Person);
+        if (Journal.Tracked is not { } a) return null;
         Vector3 me = _player.GlobalPosition;
         // Dans l'enceinte du château, plus besoin de repère.
         Castle.CastleSite castle = _world.Gen.Castle;
@@ -182,7 +191,7 @@ public partial class QuestKeeper : Node3D
         var ways = new List<(Vector3 To, string Label)>();
         for (int i = 0; i < a.Quest.Goals.Count; i++)
         {
-            if (Journal.Reached(a, i)) continue;
+            if (!Journal.Pending(a, i)) continue;
             Goal g = a.Quest.Goals[i];
             if (g.Placed) ways.Add((new Vector3(g.X, g.Depth ?? _world.Gen.Height(g.X, g.Z), g.Z), a.Quest.Title));
             else if (g.Kind == GoalKind.Talk) { if (Person(g.Village, g.Person) is { } p) ways.Add(p); }
@@ -195,6 +204,7 @@ public partial class QuestKeeper : Node3D
             if (village < 0 || village >= _world.Gen.Villages.Length) return null;
             VillageSite v = _world.Gen.Villages[village];
             if (person == Quest.Board) return (v.ToWorld(v.Plan.Notices.At), "Panneau d'annonces");
+            if (Fellows.Is(person)) return _fellows.TryGetValue(person, out Fellow? f) ? Beside(person) ? null : (f.GlobalPosition, $"{f.Title}, {v.Name}") : (v.Position, $"{Fellows.Title(person)}, {v.Name}");
             // De près, on suit la personne elle-même.
             Villager? near = _villages.Raised.FirstOrDefault(r => r.Site == v)?.People.ElementAtOrDefault(person);
             return (near?.GlobalPosition ?? v.Position, $"{Book.Who(village, person).Name}, {v.Name}");
@@ -204,19 +214,23 @@ public partial class QuestKeeper : Node3D
     /// <summary>Titre puis buts de la quête suivie, une ligne par but.</summary>
     public (string Title, string Lines) Tracker()
     {
+        if (Upcoming is { } next) return (Book.Sagas.Of(next)!.Title, $"Retrouve {Fellows.Called(next.Person)}, {VillageName(next.Village)}");
         if (Journal.Tracked is not { } a) return ("", "");
-        if (Journal.Ready(a)) return (a.Quest.Title, $"Va voir {EndName(a.Quest)}");
-        return (a.Quest.Title, string.Join("\n", a.Quest.Goals.Select((g, i) => (g, i)).Where(p => !Journal.Reached(a, p.i)).Select(p => p.g.Count > 1 ? $"{p.g.Text}  {Journal.Progress(a, p.i)}/{p.g.Count}" : p.g.Text)));
+        if (Journal.Ready(a)) return (a.Quest.Title, Beside(a.Quest.EndPerson) ? $"Parle à {Fellows.Called(a.Quest.EndPerson)}" : $"Va voir {EndName(a.Quest)}");
+        return (a.Quest.Title, string.Join("\n", a.Quest.Goals.Select((g, i) => (g, i)).Where(p => Journal.Pending(a, p.i)).Select(p => p.g.Count > 1 ? $"{p.g.Text}  {Journal.Progress(a, p.i)}/{p.g.Count}" : p.g.Text)));
     }
 
     // ----- Monde -----
 
     public override void _Process(double delta)
     {
+        foreach (Fellow f in _fellows.Values) f.Live((float)delta);
         if ((_timer -= delta) > 0) return;
         _timer = 0.25;
         MarkPeople();
         Stream();
+        Gather();
+        Defend();
         Guide = FindGuide();
     }
 
@@ -227,7 +241,7 @@ public partial class QuestKeeper : Node3D
             if (v.People.Count == 0) continue;
             for (int p = QuestBook.FirstWalker; p < v.People.Count; p++)
             {
-                bool wanted = Ending(v.Site.Index, p).Any() || Journal.Active.Any(a => a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && (x.g.Village, x.g.Person) == (v.Site.Index, p) && !Journal.Reached(a, x.i)));
+                bool wanted = Ending(v.Site.Index, p).Any() || Journal.Active.Any(a => a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && (x.g.Village, x.g.Person) == (v.Site.Index, p) && Journal.Pending(a, x.i)));
                 v.People[p].Mark = wanted ? "?" : Book.Offer(v.Site.Index, p, Journal, _castle.Slain) != null ? "!" : "";
                 v.People[p].Waiting = wanted;
             }

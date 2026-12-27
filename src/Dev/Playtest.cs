@@ -88,6 +88,8 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--arc")) await Shooting(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--melee")) await Brawl(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--quetes")) await Adventure(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--recits")) await Chronicle(seed, int.Parse(Arg("numero") ?? "0"));
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-recits")) await FellowGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--recettes")) await Reading(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--metiers")) await Working(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--foyers")) await Calls(seed);

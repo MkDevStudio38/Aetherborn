@@ -44,7 +44,11 @@ public sealed class QuestBook
                     if (left[i].Tell(teller) is { } q) { _side[(v.Index, p)] = q; left.RemoveAt(i); break; }
             }
         Horse = _story.Length > 0 ? Strayed() : null;
+        Sagas = new SagaBook(gen, this);
     }
+
+    /// <summary>Les longs récits, avec ceux que l'on retrouve d'un village à l'autre.</summary>
+    public SagaBook Sagas { get; }
 
     // ----- Consulter -----
 
@@ -58,6 +62,7 @@ public sealed class QuestBook
     /// <param name="over">La Bête est vaincue : son nom ne servirait plus.</param>
     public Quest? Offer(int village, int person, Journal journal, bool over = false)
     {
+        if (Fellows.Is(person)) return Sagas.Offer(village, person, journal, over);
         if (!over && Name is { } name && (name.Village, name.Person) == (village, person) && journal.Finished("histoire:3") && journal.Open(name)) return name;
         for (int i = 0; i < _story.Length; i++)
         {
@@ -71,7 +76,7 @@ public sealed class QuestBook
         return _side.TryGetValue((village, person), out Quest? s) && journal.Open(s) ? s : null;
     }
 
-    public Person Who(int village, int person) => People(_gen.Villages[village])[person];
+    public Person Who(int village, int person) => Fellows.Is(person) ? Fellows.Who(person) : People(_gen.Villages[village])[person];
     private static Person[] People(VillageSite v) => Person.Of(v, FirstWalker + Walkers);
 
     /// <summary>« de Rocheval », « d'Ormeval ».</summary>

@@ -22,6 +22,10 @@ godot --headless --fixed-fps 60 -- --essai --savoirs
 godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --coffres
 godot --headless --fixed-fps 60 -- --essai --quetes
+for n in 0 1 2 3 4; do
+  godot --headless --fixed-fps 60 -- --essai --recits --numero=$n
+  godot --headless --fixed-fps 60 -- --essai --recits --numero=$n --choix=1
+done
 godot --headless --fixed-fps 60 -- --essai --chateau
 godot --headless --fixed-fps 60 -- --essai --chateau --nom
 godot --headless --fixed-fps 60 -- --essai --preambule

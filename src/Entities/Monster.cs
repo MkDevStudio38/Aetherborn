@@ -480,7 +480,7 @@ public partial class Monster : CharacterBody3D
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length() / _body.Scale.X, IsOnFloor(), false);
     }
 
-    private void Alert()
+    public void Alert()
     {
         if (_state != State.Wander || _kind == MonsterKind.Dummy) return;
         _state = State.Chase;

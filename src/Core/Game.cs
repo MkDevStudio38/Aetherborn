@@ -182,7 +182,9 @@ public partial class Game : Node
         AddChild(Castle);
         Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say, Decide);
         events.SealBroken += Remember;
-        Spawner.Threat = () => save.Castle.Named ? 0.6f : Quests!.Journal.Finished("histoire:2") ? 1.35f : 1;
+        // Des gobelins bien nourris restent chez eux : c'est ce que promet Grignote.
+        Spawner.Threat = () => (save.Castle.Named ? 0.6f : Quests!.Journal.Finished("histoire:2") ? 1.35f : 1) * (Quests!.Journal.Chosen(SagaBook.Id(SagaBook.Table, 4)) == "camp" ? 0.85f : 1);
+        Villages!.Tales = () => Quests!.Rumours;
         Villages!.Tide = () => save.Castle.Named ? Gossip.Tide.Restored : save.Castle.Slain ? Gossip.Tide.Fallen : Quests!.Journal.Finished("histoire:2") ? Gossip.Tide.Restless : Gossip.Tide.Calm;
         Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Quality > 0 ? 9 : 6 };
         AddChild(Farm);

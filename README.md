@@ -70,6 +70,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
 - Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
+- Cinq longs récits, dix-sept chapitres en tout, avec six personnages du château que l'on retrouve d'un village à l'autre : Godefroy, la capitaine Bertille, Colin, Florimond, Perrette et Grignote le gobelin. Certains font route avec le héros, se battent ou se cachent. Quatre récits se terminent par un choix dont l'île se souvient.
 - Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer, tirer à l'arc et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
@@ -153,6 +154,11 @@ Tout se déduit de la graine de l'île : `QuestBook` écrit l'histoire, les quê
 `Journal` contient les règles (accepter, avancer, conclure), sans affichage. `QuestKeeper` les relie au monde, et `QuestPlace` installe un camp ou un objet à l'approche du héros.
 Une quête acceptée est copiée en entier dans la sauvegarde : une mise à jour ne la modifie pas en route.
 Une annonce paie toujours moins que le prix d'achat de la marchandise demandée, et un test le vérifie.
+Les récits sont dans `SagaBook` : une `Saga` est une suite de chapitres, chacun une quête ordinaire (`recit:<récit>:<n>`) qui s'ouvre quand le précédent est conclu. Leurs lieux sont choisis après ceux des autres quêtes et des maîtres : rien ne bouge dans une partie en cours.
+`Goal.Step` cache les étapes suivantes tant que les précédentes ne sont pas faites. `Lead` conduit un compagnon quelque part, `Hold` défend un lieu contre des vagues. `Quest.Choices` propose les façons de conclure, et `Journal.Chosen` retient la réponse.
+`Fellows` décrit les personnages (numéros à partir de 100, pour ne pas se confondre avec les habitants), `Fellow` est leur corps sur l'île, et `QuestKeeper.Fellows` décide où chacun se tient. Un compagnon ne meurt pas et ne barre pas le passage.
+Pour ajouter un chapitre, écrire une entrée dans `SagaBook`. Les tests jouent tous les récits sur huit îles, avec les deux réponses.
+`--essai --recits --numero=0` joue un récit en entier (0 à 4 ; `--choix=1` pour l'autre fin), et `--essai --galerie-recits --images=dossier` photographie personnages et objets.
 `--essai --quetes` joue toutes les quêtes d'une île, sauf celle du château, et `--essai --melee` livre de vrais combats contre un camp.
 
 ### Fonctionnement de l'histoire

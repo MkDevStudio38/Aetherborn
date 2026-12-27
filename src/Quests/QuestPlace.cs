@@ -132,7 +132,7 @@ public partial class QuestPlace : Node3D
         beam.Visible = g.Depth == null;
         spot.AddChild(beam);
         _things[goal] = spot;
-        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'étoile des cimes", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", "grimoire" => "ouvrir le grimoire", "invocation" => "déchiffrer la pierre", "lettre" => "lire la lettre de la reine", _ => "ramasser l'anneau" };
+        string prompt = g.Target switch { "stele" => "lire la pierre gravée", "page" => "ramasser la page", "herbe" => "cueillir l'étoile des cimes", "caisse" => "reprendre la caisse", "carte" => "prendre la carte", "grimoire" => "ouvrir le grimoire", "invocation" => "déchiffrer la pierre", "lettre" => "lire la lettre de la reine", "insigne" => "ramasser l'insigne", "luth" => "reprendre le luth", "recettes" => "prendre le livre de recettes", "plumes" => "examiner les plumes", "echo" => "écouter le vent", "feu" => "rallumer le feu", "cles" => "prendre les clés", _ => "ramasser l'anneau" };
         Interactable touch = null!;
         touch = new Interactable(prompt, () =>
         {
@@ -140,13 +140,23 @@ public partial class QuestPlace : Node3D
             shine.Emitting = false;
             beam.Hide();
             SpellFx.Sparks(this, spot.GlobalPosition + Vector3.Up * 0.5f, Tint, 16, 2);
-            Sfx.Play(g.Target is "stele" or "invocation" ? "rune" : "ramasser");
-            // La pierre reste en place ; le reste s'emporte.
-            if (g.Target is not ("stele" or "invocation")) spot.GetChild<MeshInstance3D>(0).Hide();
+            Sfx.Play(g.Target is "stele" or "invocation" ? "rune" : g.Target == "echo" ? "voix" : "ramasser");
+            if (g.Target == "feu") spot.AddChild(new Flame(1.5f) { Position = Vector3.Up * 1.02f });
+            if (!Fixed(g.Target)) spot.GetChild<MeshInstance3D>(0).Hide();
             _keeper.Reach(Quest, goal);
         }) { Position = Vector3.Up * 0.3f, Reach = 2.6f };
         spot.AddChild(touch);
+        if (_keeper.Journal.Begun(Quest, goal)) return;
+        // Ce n'est pas encore le moment : la chose est là, sans rien pour la signaler.
+        (touch.Enabled, shine.Emitting) = (false, false);
+        beam.Hide();
+        _later.Add((goal, () => { (touch.Enabled, shine.Emitting, beam.Visible) = (true, true, g.Depth == null); }));
     }
+
+    /// <summary>Choses qui attendent une étape suivante de la quête.</summary>
+    private readonly List<(int Goal, Action Wake)> _later = [];
+    /// <summary>Ce qui se lit ou s'examine reste en place ; le reste s'emporte.</summary>
+    private static bool Fixed(string thing) => thing is "stele" or "invocation" or "plumes" or "echo" or "feu";
 
     // ----- Prisonnier -----
 
@@ -157,7 +167,7 @@ public partial class QuestPlace : Node3D
         // La même personne que dans le récit : on la retrouve par son prénom.
         Person who = Enumerable.Range(0, 12).Select(k => Person.Stranger(home, QuestBook.FirstWalker + QuestBook.Walkers, k)).FirstOrDefault(p => p.Name == g.Target) ?? new Person(g.Target, false, home.Seed);
         var at = new Vector2(-1.4f, -3.6f);
-        _captive = Villager.Dress(who);
+        _captive = Fellows.Captive(g.Target) ?? Villager.Dress(who);
         _captive.Position = new Vector3(at.X, Ground(at), at.Y);
         AddChild(_captive);
         _bonds = new Interactable($"délivrer {who.Name}", () =>
@@ -175,6 +185,7 @@ public partial class QuestPlace : Node3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        for (int i = _later.Count - 1; i >= 0; i--) if (_keeper.Journal.Begun(Quest, _later[i].Goal)) { _later[i].Wake(); _later.RemoveAt(i); }
         if (_glow != null)
         {
             _glow.Visible = SpellFx.Lights && _keeper.Night;
