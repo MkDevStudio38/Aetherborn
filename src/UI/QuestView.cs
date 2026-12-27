@@ -150,7 +150,7 @@ public partial class TalkPanel : Control
         else if (ready) buttons.AddChild(UiKit.Button("Recevoir la récompense", () => Finish(mine!), 240));
         else if (mine == null)
         {
-            Button take = UiKit.Button("Accepter la quête", () => { if (_quests.Accept(q)) Done(); }, 200);
+            Button take = UiKit.Button("Accepter la quête", () => { if (!_quests.Accept(q)) return; if (_quests.Besides(q, _talk!.Who) is { } more) Open(more); else Done(); }, 200);
             take.Disabled = !_quests.Journal.CanAccept(q);
             buttons.AddChild(take);
             if (take.Disabled) buttons.AddChild(UiKit.Label($"{Journal.MaxNotices} annonces en cours : termines-en une d'abord", 15, UiKit.Amber));

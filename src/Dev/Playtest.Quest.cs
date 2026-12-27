@@ -47,6 +47,15 @@ public partial class Playtest
 
         // Première étape, avec les vraies touches et les vrais boutons.
         Villager elder = v.People[3];
+        Check(elder.Title == $"{elder.Who.Name}, l'ancien du village" && Q.Calling?.Label.Contains("l'ancien") == true && Q.Tracker().Lines.Contains("l'ancien"), $"l'ancien se reconnaît, la boussole mène à lui ({Q.Calling?.Label})");
+        Check(Game.Atlas!.Marks().Any(m => m.Name.Contains("l'ancien")), "la carte le montre");
+        Game.Sky!.Clock = Math.Floor(Game.Sky.Clock) + 23 / 24.0;
+        elder.GoToBed();
+        for (int i = 0; i < 900 && (elder.Inside || !elder.Visible); i++) await Frames(1);
+        await Frames(300);
+        Check(elder.Visible && !elder.Inside, "même la nuit, il attend dehors");
+        Game.Sky.Clock = Math.Floor(Game.Sky.Clock) + 0.4;
+        await Frames(5);
         await Approach(elder, 1.7f);
         await Shot("q02_ancien");
         Quest first = Q.Book.Tale[0];
@@ -57,7 +66,11 @@ public partial class Playtest
         Check(P.Controllable && Q.Journal.Active.Count == 0, "on peut refuser");
         await Address(elder, "Accepter la quête", first);
         await Click("Accepter la quête");
+        Check(!P.Controllable && Shown().Contains(Q.Book.Horse!.Title), "il enchaîne sur le cheval, sans qu'on l'aborde de nouveau");
+        await Shot("q03_cheval");
+        await Click("Plus tard");
         await Frames(20);
+        Check(elder.Mark == "!", "refusé, le cheval attend encore");
         Check(P.Controllable && Q.Journal.Tracked?.Quest == first && Q.Guide != null, $"la quête est suivie ({Q.Guide?.Label})");
         await Shot("q04_suivi");
 

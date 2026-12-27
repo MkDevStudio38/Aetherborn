@@ -58,6 +58,13 @@ public sealed class QuestBook
     /// <summary>L'ancien du premier village, puis la gardienne du savoir du deuxième, portent l'histoire.</summary>
     private (int Village, int Person)[] Tellers => _gen.Villages.Length > 1 ? [(0, FirstWalker), (1, FirstWalker)] : [(0, FirstWalker), (0, FirstWalker + 1)];
 
+    /// <summary>« l'ancien », « la chroniqueuse » : ce que sont ceux qui portent l'histoire. Vide pour les autres.</summary>
+    public string Role(int village, int person) => _story.Length == 0 ? "" : (village, person) == Tellers[0] ? Who(village, person).Woman ? "l'ancienne" : "l'ancien"
+        : (village, person) == Tellers[1] ? Who(village, person).Woman ? "la chroniqueuse" : "le chroniqueur" : "";
+
+    /// <summary>Ce que l'ancien a encore à dire : son histoire, puis le cheval.</summary>
+    public Quest? Calling(Journal journal, bool over) => _story.Length > 0 && Offer(Tellers[0].Village, Tellers[0].Person, journal, over) is { Kind: QuestKind.Story } q ? q : null;
+
     /// <summary>Ce qu'un habitant a à proposer maintenant, ou rien.</summary>
     /// <param name="over">La Bête est vaincue : son nom ne servirait plus.</param>
     public Quest? Offer(int village, int person, Journal journal, bool over = false)

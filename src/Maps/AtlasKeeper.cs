@@ -118,6 +118,7 @@ public partial class AtlasKeeper : Node
         if (named || Seen(Gen.Castle.Position)) Add(named ? MarkKind.Castle : MarkKind.Mist, Gen.Castle.Position, named ? CastleSite.Name : "Une brume épaisse", new Color("c9b8e8"), Gen.Castle.Doorstep);
         if (_player.Home is { } home) Add(MarkKind.Home, home, "Ta maison", UI.UiKit.Gold);
         if (_save.Mount is { Mine: true, At: { Length: 3 } h } && !_player.Riding) Add(MarkKind.Horse, new Vector3(h[0], h[1], h[2]), MountKeeper.Horse, new Color("d9b48c"));
+        if (_quests.Calling is { } elder && Errand()?.Label != elder.Label) Add(MarkKind.Quest, elder.To, elder.Label, QuestTint);
         if (Errand() is { } errand) Add(MarkKind.Quest, errand.To, errand.Label, QuestTint);
         return marks;
     }

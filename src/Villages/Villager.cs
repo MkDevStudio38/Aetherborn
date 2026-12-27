@@ -35,13 +35,17 @@ public partial class Villager : Node3D
     public Dwelling? Home { get; set; }
     /// <summary>Reste chez lui jour et nuit : l'aubergiste, l'ancien.</summary>
     public bool Host { get; init; }
+    /// <summary>Ce qu'il est au village, s'il n'est pas un simple habitant : « l'ancien du village ».</summary>
+    public string Rank { get; init; } = "";
+    /// <summary>L'ancien, qui ouvre l'histoire : barbe et cheveux gris, pour le reconnaître de loin.</summary>
+    public bool Grey { get; init; }
     /// <summary>Il est chez lui, ou en train d'y entrer.</summary>
     public bool Inside { get; private set; }
 
     /// <summary>Le héros veut lui parler.</summary>
     public event Action<Villager>? Spoken;
     public int Said { get; set; }
-    public string Title => Trade switch { Merchant.General => $"{Who.Name}, {(Who.Woman ? "marchande" : "marchand")}", Merchant.Smith => $"{Who.Name}, {(Who.Woman ? "forgeronne" : "forgeron")}", Merchant.Herbalist => $"{Who.Name}, {(Who.Woman ? "herboriste" : "herboriste")}", _ => Who.Name };
+    public string Title => Trade switch { Merchant.General => $"{Who.Name}, {(Who.Woman ? "marchande" : "marchand")}", Merchant.Smith => $"{Who.Name}, {(Who.Woman ? "forgeronne" : "forgeron")}", Merchant.Herbalist => $"{Who.Name}, {(Who.Woman ? "herboriste" : "herboriste")}", _ => Rank == "" ? Who.Name : $"{Who.Name}, {Rank}" };
 
     public Villager() { }
 
@@ -50,10 +54,10 @@ public partial class Villager : Node3D
 
     public override void _Ready()
     {
-        AddChild(_body = Dress(Who, Trade));
+        AddChild(_body = Dress(Who, Trade, Grey));
         AddChild(_solid = new StaticBody3D { CollisionLayer = 2, CollisionMask = 0 });
         _solid.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.32f, Height = 1.7f }, Position = Vector3.Up * 0.85f });
-        AddChild(_talk = new Interactable(Trade == null ? $"parler à {Who.Name}" : $"commercer avec {Title}", () => { _patience = 8; Spoken?.Invoke(this); }) { Reach = Trade == null ? 2.3f : 3.1f });
+        AddChild(_talk = new Interactable(Trade == null ? $"parler à {Title}" : $"commercer avec {Title}", () => { _patience = 8; Spoken?.Invoke(this); }) { Reach = Trade == null ? 2.3f : 3.1f });
         if (Trade == Merchant.Smith) _body.Hold("marteau");
         (_post, _yaw) = Station();
         Position = new Vector3(_post.X, Trade == Merchant.Smith ? 0.1f : Host ? Room.Base : 0, _post.Y);
@@ -65,12 +69,12 @@ public partial class Villager : Node3D
     }
 
     /// <summary>Corps et habits d'une personne, toujours les mêmes.</summary>
-    public static Humanoid Dress(Person p, Merchant? trade = null)
+    public static Humanoid Dress(Person p, Merchant? trade = null, bool grey = false)
     {
         Color skin = new Color("ffffff").Lerp(new Color("c89878"), p.Roll(3) * p.Roll(4) * 1.1f);
-        return new Humanoid(new Look(skin, Cloths[(int)(p.Roll(1) * 7.99f)], Colors.White, Colors.White, Hairs[(int)(p.Roll(2) * 5.99f)])
+        return new Humanoid(new Look(skin, Cloths[(int)(p.Roll(1) * 7.99f)], Colors.White, Colors.White, grey ? new Color(4.5f, 4.4f, 4.2f) : Hairs[(int)(p.Roll(2) * 5.99f)])
         {
-            Folk = p.Woman ? "villageoise" : "villageois", Hairdo = 1 + (int)(p.Roll(5) * 1.99f),
+            Folk = p.Woman ? "villageoise" : "villageois", Hairdo = 1 + (int)(p.Roll(5) * 1.99f), Beard = grey && !p.Woman ? new Color("cfcac0") : null,
             Apron = trade switch { Merchant.Smith => new Color("6a4630"), Merchant.Herbalist => new Color("a8b094"), Merchant.General => new Color("b89a6a"), _ => p.Roll(6) < 0.35f ? new Color("a89878") : null },
         }) { Scale = Vector3.One * (0.96f + p.Roll(7) * 0.09f) };
     }

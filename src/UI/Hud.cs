@@ -265,6 +265,8 @@ public partial class Hud : Control
         (Vector3 To, string Label)? errand = _quests.Guide;
         // Le savoir que le joueur a choisi de suivre passe avant la quête ; celui de l'objectif, après.
         if (_mentors.Guide is { } master && (master.Chosen || errand == null)) errand = (master.To, master.Label);
+        // Rien d'autre à suivre : l'ancien attend.
+        errand ??= _quests.Calling;
         Errand = errand;
         // Deux repères au même endroit se gêneraient : celui du joueur l'emporte, puis celui de la quête.
         (Vector3 To, string Label)? pin = Atlas?.Guide;
