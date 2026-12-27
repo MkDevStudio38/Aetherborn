@@ -202,7 +202,7 @@ public partial class Overlay : Control
         Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
         Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
         Add(K(Controls.Skills), "Compétences et sorts");
-        Add(K(Controls.Quests), "Journal des quêtes");
+        Add($"{K(Controls.Quests)}, {K(Controls.Map)}", "Journal des quêtes, carte de l'île");
         Add(K(Controls.Jobs), "Métiers");
         Add(K(Controls.Lore), "Savoirs : ce qui s'apprend, et auprès de qui");
         Add(K(Controls.Recipes), "Toutes les recettes");

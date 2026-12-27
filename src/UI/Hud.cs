@@ -46,6 +46,10 @@ public partial class Hud : Control
     /// <summary>Pendant le préambule, son récit remplace objectifs, quêtes et villages.</summary>
     public Func<Prologue.Tale?>? Story { get; set; }
     private bool _told;
+    /// <summary>La carte, qui connaît le repère posé par le joueur.</summary>
+    public Maps.AtlasKeeper? Atlas { get; set; }
+    /// <summary>Quête ou savoir que montre la boussole.</summary>
+    public (Vector3 To, string Label)? Errand { get; private set; }
 
     public void Setup(Player player, World.World world, DayNight sky, GameEvents events, Objectives objectives, AutoScaler scaler, DungeonKeeper keeper, VillageKeeper villages, QuestKeeper quests, Castle.CastleKeeper castle, Learning.MentorKeeper mentors)
     {
@@ -248,6 +252,8 @@ public partial class Hud : Control
         string foeName = _keeper.Inside?.GuardianName ?? "";
         if (boss == null && (_castle.Foe ?? _quests.Foe) is { } chief) (boss, foeName) = chief;
         _foeBox.Visible = boss != null;
+        // Plusieurs directions affichées repoussent la jauge vers le bas.
+        if (boss != null) _foeBox.OffsetTop = _foeBox.OffsetBottom = MathF.Max(100, _compass.Bottom + 8);
         if (boss != null) { _foeName.Text = foeName; _foe.MaxValue = boss.MaxHealth; _foe.Value = boss.Health; }
         // Sans la boussole des donjons, la bande ne montre que les directions et le point de départ.
         DungeonSite? guide = _player.HasCompass ? _keeper.Guide : null;
@@ -259,8 +265,13 @@ public partial class Hud : Control
         (Vector3 To, string Label)? errand = _quests.Guide;
         // Le savoir que le joueur a choisi de suivre passe avant la quête ; celui de l'objectif, après.
         if (_mentors.Guide is { } master && (master.Chosen || errand == null)) errand = (master.To, master.Label);
-        // Deux repères au même endroit se gêneraient : celui de la quête l'emporte.
-        bool Shared(Vector3 at) => errand is { } e && new Vector2(e.To.X - at.X, e.To.Z - at.Z).Length() < 30;
+        Errand = errand;
+        // Deux repères au même endroit se gêneraient : celui du joueur l'emporte, puis celui de la quête.
+        (Vector3 To, string Label)? pin = Atlas?.Guide;
+        static bool Close((Vector3 To, string)? mark, Vector3 at) => mark is { } m && new Vector2(m.To.X - at.X, m.To.Z - at.Z).Length() < 30;
+        if (errand is { } first && Close(pin, first.To)) errand = null;
+        bool Shared(Vector3 at) => Close(errand, at) || Close(pin, at);
+        _compass.Pin(pin?.To - _player.GlobalPosition, pin is { } flag ? $"{flag.Label}, {new Vector2(flag.To.X - _player.GlobalPosition.X, flag.To.Z - _player.GlobalPosition.Z).Length():0} m" : "");
         if (guide != null && Shared(guide.Position)) guide = null;
         if ((_questTimer -= delta) <= 0)
         {
@@ -301,6 +312,7 @@ public partial class Hud : Control
         Vector3 me = _player.GlobalPosition;
         (_objective.Text, _questHead.Visible, _quest.Visible, _points.Visible) = (tale.Goal, false, false, false);
         _place.Text = tale.Place;
+        _compass.Pin(null, "");
         _compass.Quest(tale.To - me, tale.To is { } to ? $"{tale.Label}, {new Vector2(to.X - me.X, to.Z - me.Z).Length():0} m" : "");
         _compass.Village(null, "");
         _compass.Turn(_player.Yaw, Vector3.Zero, null, Colors.White, "");
@@ -367,13 +379,30 @@ public partial class Compass : Control
 
     private Vector3? _toVillage, _toQuest;
     private string _questLabel = "";
-    private static readonly Color QuestTint = new("7fe0d0");
+    private static Color QuestTint => Maps.AtlasKeeper.QuestTint;
 
     /// <summary>Direction de la quête suivie, ou null pour ne rien montrer.</summary>
     public void Quest(Vector3? to, string label)
     {
         if (label == _questLabel) return;
         (_toQuest, _questLabel) = (to, label);
+        QueueRedraw();
+    }
+
+    private const float Top = 70;
+    /// <summary>Bas des noms affichés sous la bande : ce qui se place dessous s'y aligne.</summary>
+    public float Bottom => Top - 18 + 18 * new[] { _toQuest != null, _toDoor != null, _toPin != null, _toVillage != null }.Count(on => on);
+
+    private Vector3? _toPin;
+    private string _pinLabel = "";
+
+    public string PinLabel => _pinLabel;
+
+    /// <summary>Direction du repère posé sur la carte, ou null pour ne rien montrer.</summary>
+    public void Pin(Vector3? to, string label)
+    {
+        if (label == _pinLabel) return;
+        (_toPin, _pinLabel) = (to, label);
         QueueRedraw();
     }
 
@@ -419,7 +448,7 @@ public partial class Compass : Control
                 DrawString(UiKit.Bold, pos, name, HorizontalAlignment.Center, 80, size, new Color(UiKit.Text, a));
             });
         // La quête suivie : une goutte claire, sinon une flèche du côté où se tourner. Son nom passe avant les autres.
-        float row = 70;
+        float row = Top;
         if (_toQuest is { } quest)
         {
             float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(quest.X, -quest.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
@@ -428,6 +457,20 @@ public partial class Compass : Control
             DrawPolyline([.. pin, pin[0]], new Color(0, 0, 0, 0.65f), 1.5f, true);
             if (MathF.Abs(d) < Span) DrawCircle(new Vector2(x, 38), 2.6f, new Color(0.05f, 0.12f, 0.12f));
             Caption(Math.Clamp(x, -Half + 60, Half - 60), _questLabel, QuestTint.Lightened(0.3f));
+        }
+        // Le repère posé sur la carte : un fanion, ou une flèche du côté où se tourner.
+        if (_toPin is { } goal)
+        {
+            float d = Mathf.Wrap(Mathf.RadToDeg(MathF.Atan2(goal.X, -goal.Z)) - heading, -180, 180), side = MathF.Sign(d), x = Math.Clamp(d / Span, -1, 1) * Half;
+            Color tint = Maps.AtlasKeeper.PinTint;
+            if (MathF.Abs(d) < Span) MapView.Flag(this, new Vector2(x, 51), 1, tint);
+            else
+            {
+                Vector2[] arrow = [new(x + side * 58, 41), new(x + side * 44, 32), new(x + side * 44, 50)];
+                DrawColoredPolygon(arrow, tint);
+                DrawPolyline([.. arrow, arrow[0]], new Color(0, 0, 0, 0.65f), 1.5f, true);
+            }
+            Caption(Math.Clamp(x, -Half + 60, Half - 60), _pinLabel, tint.Lightened(0.3f));
         }
         void Caption(float x, string text, Color color)
         {

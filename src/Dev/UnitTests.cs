@@ -52,6 +52,7 @@ public static partial class UnitTests
         Homesteads();
         Feast();
         Tunes();
+        Charts();
         Fluidity();
         Updating();
         GD.Print($"{_passed} réussis, {_failed} échoués");
