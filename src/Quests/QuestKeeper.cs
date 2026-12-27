@@ -51,6 +51,9 @@ public partial class QuestKeeper : Node3D
         Journal.Changed += () => { _timer = 0; Reread(); };
         events.EnemyKilled += Journal.Slain;
         villages.Errand = Meet;
+        villages.Rank = (v, p) => Book.Role(v, p) is { Length: > 0 } role ? role + " du village" : "";
+        villages.Refer = site => site.Index == 0 && Waiting is { } q
+            ? $"C'est {Book.Who(q.Village, q.Person).Name} que tu cherches, je parie, {Book.Role(q.Village, q.Person)}. Moi, je ne fais que garder la maison. Barbe grise, toujours dehors, du côté du puits. Il a des histoires, et il parle de chevaux à qui l'écoute." : "";
     }
 
     private int Count(Goal g) => g.Kind == GoalKind.Castle ? _castle.Count(g.Target) : g.Kind == GoalKind.Clear
@@ -111,6 +114,17 @@ public partial class QuestKeeper : Node3D
         cards.AddRange(Journal.Active.Where(a => (a.Quest.Village, a.Quest.Person) == (site.Index, Quest.Board) && !Journal.Ready(a)).Select(a => (a.Quest, (ActiveQuest?)a)));
         _open(new QuestTalk($"Annonces {QuestBook.De(site.Name)}", cards.Count == 0 ? "Plus rien à lire aujourd'hui. De nouvelles annonces seront clouées demain." : "Le village paie comptant. Reviens ici toucher la prime.", cards));
     }
+
+    /// <summary>L'ancien a une étape de l'histoire à proposer.</summary>
+    private Quest? Waiting => Book.Calling(Journal, _castle.Slain);
+
+    /// <summary>L'ancien, à montrer tant qu'il attend le héros et que son village est connu.</summary>
+    public (Vector3 To, string Label)? Calling { get; private set; }
+
+    private (Vector3, string)? FindElder() => Waiting is { } q && _villages.State(_world.Gen.Villages[q.Village]).Found && !World.World.Indoors(_player.GlobalPosition) ? Person(q.Village, q.Person) : null;
+
+    /// <summary>Son histoire acceptée, l'ancien enchaîne sur le cheval : inutile de l'aborder deux fois.</summary>
+    public QuestTalk? Besides(Quest taken, string who) => taken.Id == Book.Tale.FirstOrDefault()?.Id && Waiting is { } more ? new QuestTalk(who, "", [(more, null)]) : null;
 
     public bool Accept(Quest q)
     {
@@ -198,24 +212,25 @@ public partial class QuestKeeper : Node3D
             else if (g.Kind == GoalKind.Seal) ways.AddRange(_world.Gen.Dungeons.Where(d => d.Element.Id() == g.Target && !_cleared(d)).Select(d => (d.Position, d.Name)));
         }
         return ways.Count == 0 ? null : ways.MinBy(w => w.To.DistanceSquaredTo(me));
+    }
 
-        (Vector3, string)? Person(int village, int person)
-        {
-            if (village < 0 || village >= _world.Gen.Villages.Length) return null;
-            VillageSite v = _world.Gen.Villages[village];
-            if (person == Quest.Board) return (v.ToWorld(v.Plan.Notices.At), "Panneau d'annonces");
-            if (Fellows.Is(person)) return _fellows.TryGetValue(person, out Fellow? f) ? Beside(person) ? null : (f.GlobalPosition, $"{f.Title}, {v.Name}") : (v.Position, $"{Fellows.Title(person)}, {v.Name}");
-            // De près, on suit la personne elle-même.
-            Villager? near = _villages.Raised.FirstOrDefault(r => r.Site == v)?.People.ElementAtOrDefault(person);
-            return (near?.GlobalPosition ?? v.Position, $"{Book.Who(village, person).Name}, {v.Name}");
-        }
+    /// <summary>Où se trouve quelqu'un, et comment le nommer.</summary>
+    private (Vector3 To, string Label)? Person(int village, int person)
+    {
+        if (village < 0 || village >= _world.Gen.Villages.Length) return null;
+        VillageSite v = _world.Gen.Villages[village];
+        if (person == Quest.Board) return (v.ToWorld(v.Plan.Notices.At), "Panneau d'annonces");
+        if (Fellows.Is(person)) return _fellows.TryGetValue(person, out Fellow? f) ? Beside(person) ? null : (f.GlobalPosition, $"{f.Title}, {v.Name}") : (v.Position, $"{Fellows.Title(person)}, {v.Name}");
+        // De près, on suit la personne elle-même.
+        Villager? near = _villages.Raised.FirstOrDefault(r => r.Site == v)?.People.ElementAtOrDefault(person);
+        return (near?.GlobalPosition ?? v.Position, $"{Book.Who(village, person).Name}{(Book.Role(village, person) is { Length: > 0 } role ? ", " + role : "")}, {v.Name}");
     }
 
     /// <summary>Titre puis buts de la quête suivie, une ligne par but.</summary>
     public (string Title, string Lines) Tracker()
     {
         if (Upcoming is { } next) return (Book.Sagas.Of(next)!.Title, $"Retrouve {Fellows.Called(next.Person)}, {VillageName(next.Village)}");
-        if (Journal.Tracked is not { } a) return ("", "");
+        if (Journal.Tracked is not { } a) return Calling != null && Waiting is { } told ? (told.Title, $"Parle à {Book.Who(told.Village, told.Person).Name}, {Book.Role(told.Village, told.Person)}, {VillageName(told.Village)}") : ("", "");
         if (Journal.Ready(a)) return (a.Quest.Title, Beside(a.Quest.EndPerson) ? $"Parle à {Fellows.Called(a.Quest.EndPerson)}" : $"Va voir {EndName(a.Quest)}");
         return (a.Quest.Title, string.Join("\n", a.Quest.Goals.Select((g, i) => (g, i)).Where(p => Journal.Pending(a, p.i)).Select(p => p.g.Count > 1 ? $"{p.g.Text}  {Journal.Progress(a, p.i)}/{p.g.Count}" : p.g.Text)));
     }
@@ -232,6 +247,7 @@ public partial class QuestKeeper : Node3D
         Gather();
         Defend();
         Guide = FindGuide();
+        Calling = FindElder();
     }
 
     private void MarkPeople()
@@ -242,8 +258,10 @@ public partial class QuestKeeper : Node3D
             for (int p = QuestBook.FirstWalker; p < v.People.Count; p++)
             {
                 bool wanted = Ending(v.Site.Index, p).Any() || Journal.Active.Any(a => a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && (x.g.Village, x.g.Person) == (v.Site.Index, p) && Journal.Pending(a, x.i)));
-                v.People[p].Mark = wanted ? "?" : Book.Offer(v.Site.Index, p, Journal, _castle.Slain) != null ? "!" : "";
-                v.People[p].Waiting = wanted;
+                Quest? offer = Book.Offer(v.Site.Index, p, Journal, _castle.Slain);
+                v.People[p].Mark = wanted ? "?" : offer != null ? "!" : "";
+                // Ceux qui portent l'histoire restent dehors la nuit tant que le héros a quelque chose à entendre d'eux.
+                v.People[p].Waiting = wanted || offer is { Kind: QuestKind.Story };
             }
             if (!_boards.Add(v.GetInstanceId())) continue;
             Thing board = v.Site.Plan.Notices;

@@ -117,7 +117,7 @@ public partial class VillageKeeper : Node3D
         {
             if (v == null) continue;
             float far = new Vector2(hero.X - v.GlobalPosition.X, hero.Z - v.GlobalPosition.Z).Length();
-            if (far < 100 && !World.World.Indoors(hero)) v.Settle(Speak, b => Work(b), Quality, _sky.IsNight);
+            if (far < 100 && !World.World.Indoors(hero)) v.Settle(Speak, b => Work(b), Quality, _sky.IsNight, i => Rank(index, i));
             if (far < VillageSites.Refuge && MathF.Abs(hero.Y - v.GlobalPosition.Y) < 12) inside = index;
             if (!World.World.Indoors(hero)) v.Live((float)delta, hero, _sky.IsNight);
         }
@@ -142,6 +142,11 @@ public partial class VillageKeeper : Node3D
     /// <summary>Où en est l'histoire : les conversations en dépendent.</summary>
     public Func<Gossip.Tide> Tide { get; set; } = () => Gossip.Tide.Calm;
 
+    /// <summary>Ce qu'un promeneur est pour son village : numéro du village, puis de l'habitant.</summary>
+    public Func<int, int, string> Rank { get; set; } = (_, _) => "";
+    /// <summary>Le doyen ne sort pas : il envoie le visiteur vers celui que l'on cherche sans doute.</summary>
+    public Func<VillageSite, string> Refer { get; set; } = _ => "";
+
     /// <summary>Ce que les récits font dire aux habitants.</summary>
     public Func<IEnumerable<string>> Tales { get; set; } = () => [];
 
@@ -161,9 +166,11 @@ public partial class VillageKeeper : Node3D
             bool inn = where.Site.Plan.Buildings[Village.Tavern] == who.Home!.Of;
             VillageState s = State(where.Site);
             string line = Gossip.AtHome(who.Who, who.Host, inn, who.Said++);
+            string other = who.Host && !inn ? Refer(where.Site) : "";
+            if (other != "" && s.Fed) line = other;
             if (who.Host && !inn && !s.Fed)
             {
-                (s.Fed, line) = (true, "De la visite ! Prends donc ce pain, tu as la mine de qui a sauté un repas.");
+                (s.Fed, line) = (true, "De la visite ! Prends donc ce pain, tu as la mine de qui a sauté un repas." + (other == "" ? "" : " " + other));
                 _player!.Gain("pain", 2);
             }
             _say(who.Title, line);

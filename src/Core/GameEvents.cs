@@ -62,7 +62,7 @@ public sealed class Objectives
         new("Apprends à cuisiner auprès de l'aubergiste", "learn", "feu_de_camp", 1),
         new("Un « ! » flotte au-dessus d'un villageois : parle-lui et accepte sa quête", "feat", "quete", 1),
         new("Un vétéran campe près du village : apprends à esquiver", "learn", "combat1", 1),
-        new("L'ancien du premier village parle d'un cheval sorti de la brume : retrouve-le", "feat", "monture", 1),
+        new("Parle à l'ancien du premier village, l'homme à la barbe grise : un cheval est sorti de la brume", "feat", "monture", 1),
         // Le fer.
         new("Trouve une grotte, ou creuse jusqu'à une galerie", "cave", "", 1),
         new("Rapporte du minerai de fer", "item", "fer", 5),

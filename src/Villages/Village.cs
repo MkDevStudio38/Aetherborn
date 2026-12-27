@@ -101,7 +101,7 @@ public partial class Village : Node3D
     public Action? Lodge { get; set; }
 
     /// <summary>Fait venir les habitants, une fois la partie lancée.</summary>
-    public void Settle(Action<Villager, Village> spoken, Action<Crafts.Bench> work, int quality, bool night)
+    public void Settle(Action<Villager, Village> spoken, Action<Crafts.Bench> work, int quality, bool night, Func<int, string> rank)
     {
         _quality = quality;
         if (People.Count > 0) return;
@@ -111,7 +111,7 @@ public partial class Village : Node3D
         int[] homes = [0, 2, 4, 6];
         for (int i = 0; i < who.Length; i++)
         {
-            var v = new Villager(who[i], i < 3 ? (Merchant)i : null, Site.Plan, i < 3 ? 0 : homes[i - 3]);
+            var v = new Villager(who[i], i < 3 ? (Merchant)i : null, Site.Plan, i < 3 ? 0 : homes[i - 3]) { Rank = rank(i), Grey = Site.Index == 0 && i == Quests.QuestBook.FirstWalker };
             v.Home = At(i < 3 ? 0 : homes[i - 3]);
             Welcome(v);
             if (night) v.GoToBed();
@@ -119,7 +119,7 @@ public partial class Village : Node3D
         }
         foreach ((int building, Person p) in new[] { (Tavern, Person.Keeper(Site, who.Length)), (Elder, Person.Elder(Site, who.Length)) })
         {
-            var v = new Villager(p, null, Site.Plan, building) { Home = At(building), Host = true };
+            var v = new Villager(p, null, Site.Plan, building) { Home = At(building), Host = true, Rank = building == Tavern ? "aubergiste" : p.Woman ? "doyenne" : "doyen" };
             Welcome(v);
             Hosts.Add(v);
         }

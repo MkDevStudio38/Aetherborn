@@ -67,7 +67,7 @@ public partial class Playtest
         Check(P.Near?.Prompt.StartsWith("parler") == true, $"on peut parler ({P.Near?.Prompt})");
         await Press(Key.E);
         await Frames(20);
-        Check(v.People.Any(p => Shown().Contains(p.Who.Name)), "le villageois répond : " + Shown().FirstOrDefault(t => t.Contains("d'ici") || t.EndsWith('.')));
+        Check(v.People.Any(p => Shown().Contains(p.Title)), "le villageois répond : " + Shown().FirstOrDefault(t => t.Contains("d'ici") || t.EndsWith('.')));
         await Shot("v3_parler");
         if (Buttons("Plus tard").Count > 0) await Click("Plus tard");          // il proposait une quête
 
@@ -117,7 +117,9 @@ public partial class Playtest
         Check(!IsInstanceValid(g) || new Vector2(g.GlobalPosition.X - site.Position.X, g.GlobalPosition.Z - site.Position.Z).Length() > VillageSites.Refuge - 4, "les gobelins n'entrent pas au village");
         if (IsInstanceValid(g)) g.QueueFree();
 
-        // La nuit : les promeneurs rentrent, les marchands restent.
+        // La nuit : les promeneurs rentrent, les marchands restent. L'ancien aussi, une fois écouté.
+        Q.Accept(Q.Book.Tale[0]);
+        Q.Accept(Q.Book.Horse!);
         Game.Sky!.Clock = Math.Floor(Game.Sky.Clock) + 21 / 24.0;
         for (int i = 0; i < 3600 && v.People.Any(p => p.Trade == null && p.Visible); i++) await Frames(1);
         Check(v.People.All(p => p.Visible == (p.Trade != null)), "la nuit, les promeneurs rentrent chez eux");

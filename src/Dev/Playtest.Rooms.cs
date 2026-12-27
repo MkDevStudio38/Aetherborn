@@ -119,7 +119,9 @@ public partial class Playtest
         await Press(Key.E); await Frames(120);
         Check(Game.Sky.Clock - clock < 0.1 && P.Bag.CountOf("or") == 4, "pas en plein jour");
 
-        // La nuit : chacun rentre par sa porte et reste chez soi.
+        // La nuit : chacun rentre par sa porte et reste chez soi. L'ancien aussi, une fois écouté.
+        Q.Accept(Q.Book.Tale[0]);
+        Q.Accept(Q.Book.Horse!);
         P.Teleport(site.ToWorld(new Vector2(0, 5), 0.3f), Vector3.Forward);
         Game.Sky.Clock = Math.Floor(Game.Sky.Clock) + 20 / 24.0;
         Dwelling home = v.People[3].Home!;
