@@ -93,6 +93,13 @@ public partial class Playtest
             case WavesTrial w:
                 await TouchRune(i);
                 Check(w.Raging, "la rune se défend");
+                await Physics(110);
+                if (Monster.Alive(GetTree()).LastOrDefault(m => !m.Def.Boss && t.Room.Distance(new Vector2(m.Position.X, m.Position.Z)) < 0) is { } stray)
+                {
+                    stray.Position = D.Plan.On(D.Plan.Start.Center, 0.5f);
+                    for (int n = 0; n < 60 && IsInstanceValid(stray) && t.Room.Distance(new Vector2(stray.Position.X, stray.Position.Z)) > 1; n++) { Mend(); await Physics(10); }
+                    Check(!IsInstanceValid(stray) || t.Room.Distance(new Vector2(stray.Position.X, stray.Position.Z)) <= 1, "un ennemi égaré est rappelé par la rune");
+                }
                 for (int n = 0; n < 60 && !w.Solved && !P.Dead; n++)
                 {
                     await Physics(20);
@@ -100,6 +107,7 @@ public partial class Playtest
                     Mend();
                     await Slay(t.Room, true);
                 }
+                if (!w.Solved) GD.Print($"        vague en cours : héros {D.ToLocal(P.GlobalPosition)}, salle {t.Room.Center} sol {t.Room.Floor}, ennemis {string.Join(" ", Monster.Alive(GetTree()).Where(m => !m.Def.Boss).Select(m => $"{m.Def.Id} {m.Position} {m.Health:0}"))}");
                 break;
             case TargetsTrial g:
                 Grab(P.Owns("epee_fer") ? "epee_fer" : P.InHand!.Id);
@@ -133,6 +141,7 @@ public partial class Playtest
     private async Task ShootCrystal(Trial t)
     {
         _archer = true;
+        foreach (Monster m in Monster.Alive(GetTree()).Where(m => !m.Def.Boss)) m.QueueFree();
         var crystal = new Target(D.Site.Element.Tint()) { Position = D.Plan.On(t.Place(new Vector2(0, -1.5f)), 1.4f) };
         int hits = 0;
         crystal.Struck += _ => hits++;
@@ -146,6 +155,7 @@ public partial class Playtest
         P.LookAtPoint(crystal.GlobalPosition);
         await Loose(75);
         await Physics(40);
+        if (hits == 0) GD.Print($"        tir manqué : héros {D.ToLocal(P.GlobalPosition)}, cristal {crystal.Position}, en main {P.InHand?.Id}, flèches {P.Bag.CountOf("fleche")}, {string.Join(" ", W.GetChildren().OfType<Arrow>().Select(a => D.ToLocal(a.GlobalPosition)))}, ennemis {string.Join(" ", Monster.Alive(GetTree()).Select(m => m.Def.Id + m.Position))}");
         Check(hits > 0, "une flèche frappe un cristal");
         crystal.QueueFree();
         Grab("epee_fer");

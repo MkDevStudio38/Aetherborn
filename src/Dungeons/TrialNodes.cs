@@ -342,7 +342,7 @@ public partial class BlocksTrial : TrialNode
 public partial class WavesTrial : TrialNode
 {
     private int _wave = -1;
-    private double _pause;
+    private double _pause, _astray;
     private readonly List<Monster> _foes = [];
     public bool Raging => _wave >= 0 && !Solved;
 
@@ -373,11 +373,29 @@ public partial class WavesTrial : TrialNode
             if ((_pause -= delta) <= 0) Send();
             return;
         }
-        if (_foes.Any(m => IsInstanceValid(m) && !m.Dead)) return;
+        if (_foes.Any(m => IsInstanceValid(m) && !m.Dead)) { Gather(delta); return; }
         _foes.Clear();
         if (++_wave >= Trial.WaveCount) { Win(); return; }
         D.Say(_wave == Trial.WaveCount - 1 ? "La rune faiblit. Encore une vague !" : "D'autres arrivent.");
         _pause = 1.8;
+    }
+
+    /// <summary>Un ennemi égaré hors de la salle bloquerait l'épreuve : la rune le rappelle.</summary>
+    private void Gather(double delta)
+    {
+        bool strayed = false;
+        foreach (Monster m in _foes)
+        {
+            if (!IsInstanceValid(m) || m.Dead || Trial.Room.Distance(new Vector2(m.Position.X, m.Position.Z)) < 1 && MathF.Abs(m.Position.Y - Trial.Room.Floor) < 4) continue;
+            strayed = true;
+            if (_astray < 4) continue;
+            m.Position = D.Plan.On(Trial.Room.Center, 0.3f);
+            m.Velocity = Vector3.Zero;
+            m.ResetPhysicsInterpolation();
+            SpellFx.Blast(D, m.Heart, E.Tint(), 1.8f);
+            m.Wake();
+        }
+        _astray = strayed && _astray < 4 ? _astray + delta : 0;
     }
 
     private void Send()

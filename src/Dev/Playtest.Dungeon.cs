@@ -256,6 +256,10 @@ public partial class Playtest
         Check(!GetTree().Paused && P.Controllable && Shown().Contains(Story.Memories.Speaker), "puis une voix courtoise le félicite");
         Check(P.Skills.Points == 3, $"le gardien donne deux points ({P.Skills.Points})");
         await Frames(120);
+        // Un feu follet a pu suivre le bruit du combat jusque dans l'antre.
+        Mend();
+        await Slay(D.Plan.Lair, false);
+        Mend();
         Vector3 prize = D.ToGlobal(D.Plan.Reward), toLair = (D.ToGlobal(D.Plan.On(D.Plan.Lair.Center)) - prize) with { Y = 0 };
         bool there = await WalkTo(prize + toLair.Normalized() * 1.3f, 0.7f, 900);
         if (!there) GD.Print($"        coffre non rejoint : héros en {D.ToLocal(P.GlobalPosition)}, coffre en {D.Plan.Reward}, gardien en {D.Plan.Lair.Center} demi {D.Plan.Lair.Half}, piliers {string.Join(" ", D.Plan.Pillars)}");
