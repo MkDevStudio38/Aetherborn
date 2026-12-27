@@ -17,6 +17,7 @@ godot --headless --fixed-fps 60 -- --essai --village
 godot --headless --fixed-fps 60 -- --essai --foyers
 godot --headless --fixed-fps 60 -- --essai --metiers
 godot --headless --fixed-fps 60 -- --essai --bouclier
+godot --headless --fixed-fps 60 -- --essai --arc
 godot --headless --fixed-fps 60 -- --essai --savoirs
 godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --coffres

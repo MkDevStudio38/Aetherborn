@@ -17,7 +17,7 @@ public partial class Player : CharacterBody3D
     private World.World _world = null!;
     private GameEvents _events = null!;
     private Settings _settings = null!;
-    public Inventory Bag { get; } = new();
+    public Inventory Bag { get; } = new() { Limited = true };
 
     public float Health { get; private set; } = 100;
     public float Hunger { get; private set; } = 100;
@@ -144,9 +144,10 @@ public partial class Player : CharacterBody3D
     {
         if (!Controllable || Dead) return;
         if (e.IsActionPressed(Controls.Attack)) _attackAsked = true;
-        else if (e.IsActionPressed(Controls.Use)) { if (InHand?.Def.Consumable == true) Consume(Slot); else if (Shield != null) { } else if (InHand?.Def.Slot == EquipSlot.Shield) UseSlot(Slot); else AskCast(); }
+        else if (e.IsActionPressed(Controls.Use)) { if (Drawing) Relax(); else if (InHand?.Def.Consumable == true) Consume(Slot); else if (Shield != null) { } else if (InHand?.Def.Slot == EquipSlot.Shield) UseSlot(Slot); else AskCast(); }
         else if (e.IsActionPressed(Controls.Cast)) AskCast();
         else if (e.IsActionPressed(Controls.NextSpell)) NextSpell();
+        else if (e.IsActionPressed(Controls.NextArrow) && !Building) NextArrow();
         else if (e.IsActionPressed(Controls.Dodge)) AskDodge();
         else if (e.IsActionPressed(Controls.Smash)) AskSmash();
         else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
@@ -212,6 +213,7 @@ public partial class Player : CharacterBody3D
         float dt = (float)delta;
         _arm.Rotation = new Vector3(_pitch, 0, 0);
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom + (Riding ? 1.6f : 0), 1 - MathF.Exp(-dt * 8));
+        AimBow(dt);
         Embody(dt);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
         _body.Visible = Dead || _arm.GetHitLength() > 0.75f;
@@ -238,17 +240,17 @@ public partial class Player : CharacterBody3D
         Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
-        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && !Guarding && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
+        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && !Guarding && !Drawing && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
         _sinceSprint = sprint ? 0 : _sinceSprint + dt;
         if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
         else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
 
-        if (!Guarding && !Dodging && Climb(dt, input, dir, active)) { _coyote = 0; return; }
+        if (!Guarding && !Dodging && !Drawing && Climb(dt, input, dir, active)) { _coyote = 0; return; }
 
         float speed = _swimming ? SwimSpeed : sprint ? SprintSpeed : WalkSpeed;
         speed *= Pace;
         if (_swing >= 0 || _casting >= 0) speed *= 0.6f;
-        else if (Guarding) speed *= 0.55f;
+        else if (Guarding || Drawing) speed *= 0.55f;
         Vector3 v = Velocity;
         var flat = new Vector3(v.X, 0, v.Z).Lerp(dir * speed, 1 - MathF.Exp(-dt * (IsOnFloor() || _swimming ? 12 : 3.5f)));
         // Le large repousse doucement vers l'île.
@@ -283,7 +285,7 @@ public partial class Player : CharacterBody3D
         }
         Unbury();
 
-        bool aiming = _swing >= 0 || _casting >= 0 || Guarding;
+        bool aiming = _swing >= 0 || _casting >= 0 || Guarding || Shooting;
         Vector3 face = Dodging ? _dodgeWay : aiming ? -_yaw.Basis.Z : dir;
         if (face.LengthSquared() > 0.02f && !Dead)
             _body.Rotation = new Vector3(_body.Rotation.X, Mathf.LerpAngle(_body.Rotation.Y, MathF.Atan2(-face.X, -face.Z), 1 - MathF.Exp(-dt * (Dodging ? 40 : aiming ? 22 : 11))), 0);
@@ -330,6 +332,7 @@ public partial class Player : CharacterBody3D
 
     private void UpdateSwing(float dt)
     {
+        if (_swing < 0 && (Bow != null || Drawing)) { UpdateBow(dt); return; }
         if (_swing < 0)
         {
             // Le clic est mémorisé : même très bref, entre deux images, il compte.
@@ -470,7 +473,8 @@ public partial class Player : CharacterBody3D
     {
         int left = Bag.Add(id, count);
         if (count > left) _events.OnItemGained(id, count - left);
-        if (left > 0) _events.OnMessage("Ton sac est plein.");
+        // Un carquois plein ne se plaint pas à chaque flèche trouvée.
+        if (left > 0 && Catalog.Items[id].Carry == 0) _events.OnMessage("Ton sac est plein.");
     }
 
     public void Consume(int slot)
@@ -513,7 +517,7 @@ public partial class Player : CharacterBody3D
         Health = 0;
         Dismount();
         Dead = true;
-        _swing = _raised = -1;
+        _swing = _raised = _draw = -1;
         CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.75f).SetDelay(0.12f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
         Died?.Invoke();
         return parry;

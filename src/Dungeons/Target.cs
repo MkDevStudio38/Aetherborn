@@ -60,6 +60,9 @@ public partial class Target : Node3D
         Struck?.Invoke(this);
     }
 
+    /// <summary>Où viser : le cœur des cristaux qui attendent un coup.</summary>
+    public static IEnumerable<Vector3> Hearts(SceneTree tree) => Awaiting(tree).Select(t => t.GlobalPosition);
+
     private static List<Target> Awaiting(SceneTree tree) => [.. tree.GetNodesInGroup(Group).OfType<Target>().Where(t => t.Enabled && !t.IsQueuedForDeletion())];
 
     /// <summary>Frappe ce que touche un trait entre deux points. Vrai s'il a touché quelque chose.</summary>

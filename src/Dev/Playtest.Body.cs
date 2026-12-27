@@ -42,6 +42,10 @@ public partial class Playtest
         yield return new("bouclier", 2, 1, 0.8f, (h, _) => { h.Guard = 1; h.Drift = new(-1, 0); });
         yield return new("baton", 0, 1, 1, (h, _) => { h.Guard = 1; h.Staff = true; }, "baton_bois");
         yield return new("sort", 0, 1, 0.5f, (h, t) => h.Casting = t < 1 ? 0 : MathF.Min(1, (t - 1) / 0.5f));
+        yield return new("arc_tir", 0, 1, 1.3f, (h, t) => { h.Nock("fleche", 20); if (t is >= 1.8f and < 1.82f) h.Loose(); h.Draw = t is >= 1 and < 1.8f ? (t - 1) / 0.8f : -1; }, "arc");
+        yield return new("arc_marche", 1.4f, 2, 0.95f, (h, _) => h.Nock("fleche", 20), "arc");
+        yield return new("arc_vise_de_cote", 2.6f, 2, 0.75f, (h, _) => { h.Nock("fleche", 20); h.Draw = 1; h.Drift = new(1, 0); }, "arc");
+        yield return new("arc_alerte", 0, 1, 1, (h, _) => { h.Nock("fleche", 20); h.Alert = 1; }, "arc");
         yield return new("torche", 4.4f, 2, 0.62f);
         yield return new("fardeau", 1.4f, 1, 0.9f, (h, _) => h.Laden = true, null);
         yield return new("a_terre", 0, 1, 0.8f, (h, t) => h.Fallen = t >= 1);

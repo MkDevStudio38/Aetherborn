@@ -114,6 +114,7 @@ public partial class Playtest
                     await Physics(28);
                     if (k == 1) await Shot($"t{D.Site.Level}_{i}_{name}_encours");
                 }
+                if (node.Solved && !_archer) await ShootCrystal(t);
                 GD.Print($"        cristaux : {(Engine.GetPhysicsFrames() - (ulong)began) / 60f:0.0} s en marchant, {t.GlowTime} s accordées");
                 break;
         }
@@ -124,6 +125,30 @@ public partial class Playtest
         int awake = D.RunesAwake;
         await TouchRune(i);
         Check(D.RunesAwake == awake + 1, $"la rune {i + 1} s'éveille ({P.Near?.Prompt})");
+    }
+
+    private bool _archer;
+
+    /// <summary>Une flèche allume un cristal comme le ferait une lame.</summary>
+    private async Task ShootCrystal(Trial t)
+    {
+        _archer = true;
+        var crystal = new Target(D.Site.Element.Tint()) { Position = D.Plan.On(t.Place(new Vector2(0, -1.5f)), 1.4f) };
+        int hits = 0;
+        crystal.Struck += _ => hits++;
+        D.AddChild(crystal);
+        P.Bag.Add("arc", 1);
+        P.Bag.Add("fleche", 5);
+        Grab("arc");
+        Vector3 stand = InRoom(t, new Vector2(0, 3), 0.1f);
+        P.Teleport(stand, crystal.GlobalPosition - stand);
+        await Physics(20);
+        P.LookAtPoint(crystal.GlobalPosition);
+        await Hold(Controls.Attack, 75);
+        await Physics(40);
+        Check(hits > 0, "une flèche frappe un cristal");
+        crystal.QueueFree();
+        Grab("epee_fer");
     }
 
     private async Task EnterDungeon(DungeonSite site)

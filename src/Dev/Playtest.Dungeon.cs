@@ -191,6 +191,7 @@ public partial class Playtest
         {
             Room room = D.Plan.Rooms.First(r => r.Kind == RoomKind.Rune && r.Distance(new Vector2(D.Plan.Runes[i].At.X, D.Plan.Runes[i].At.Z)) < 0);
             Corridor way = D.Plan.Corridors.First(c => c.B == room);
+            Mend(); // Ici on suit le parcours ; la difficulté se juge avec --gardiens.
             P.Teleport(D.ToGlobal(D.Plan.On(way.At(-0.1f), 0.2f)), new Vector3(way.Direction.X, 0, way.Direction.Y));
             await Physics(5);
             Check(await Through(way), $"la salle de la rune {i + 1} se rejoint à pied");

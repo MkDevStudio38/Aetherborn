@@ -60,8 +60,8 @@ public partial class Monster : CharacterBody3D
 
     private static readonly Dictionary<MonsterKind, MonsterDef> Table = new()
     {
-        [MonsterKind.Goblin] = new("gobelin", "Gobelin", 42, 4.0f, 9, 1.7f, 0.55f, 0.7f) { Voice = "gobelin", Loot = [("tissu", 0.75f)] },
-        [MonsterKind.Skeleton] = new("squelette", "Squelette", 56, 3.5f, 12, 1.9f, 0.62f, 0.8f) { Height = 1.7f, Gold = (3, 7), Voice = "squelette", Loot = [("fer", 0.25f), ("tissu", 0.2f)] },
+        [MonsterKind.Goblin] = new("gobelin", "Gobelin", 42, 4.0f, 9, 1.7f, 0.55f, 0.7f) { Voice = "gobelin", Loot = [("tissu", 0.75f), ("fleche", 0.2f)] },
+        [MonsterKind.Skeleton] = new("squelette", "Squelette", 56, 3.5f, 12, 1.9f, 0.62f, 0.8f) { Height = 1.7f, Gold = (3, 7), Voice = "squelette", Loot = [("fer", 0.25f), ("tissu", 0.2f), ("fleche", 0.35f)] },
         [MonsterKind.Wisp] = new("feu_follet", "Feu follet", 30, 2.8f, 9, 11, 0.7f, 1.3f) { Height = 0.8f, Floats = true, Sight = 13, Gold = (2, 5), Voice = "follet", Loot = [("cristal", 0.45f)] },
         [MonsterKind.Chief] = new("chef_gobelin", "Chef gobelin", 135, 3.8f, 14, 2.2f, 0.72f, 0.75f) { Radius = 0.42f, Height = 1.8f, Sight = 17, Gold = (14, 24), Voice = "chef", Loot = [("tissu", 1f), ("fer", 0.6f)] },
         [MonsterKind.Guardian] = new("gardien", "Gardien", 340, 2.9f, 17, 3.3f, 0.85f, 0.9f) { Radius = 0.8f, Height = 3.1f, Boss = true, Sight = 12.5f, Gold = (25, 40), Voice = "gardien", Loot = [("cristal", 1f)] },
@@ -123,6 +123,8 @@ public partial class Monster : CharacterBody3D
     public event Action<Monster>? Roused;
     public bool Dead => _state == State.Dead;
     public bool Angry => _state is not (State.Wander or State.Dead or State.Down);
+    /// <summary>Se tient debout, la tête en haut : on peut la viser.</summary>
+    public bool Heady => _body != null && !Def.Boss;
     /// <summary>Il arme son coup : c'est le moment de lever sa garde.</summary>
     public bool Arming => _state == State.Windup;
     public Element Element => _element;
@@ -613,6 +615,7 @@ public partial class Monster : CharacterBody3D
     {
         if (Dead || Down) return;
         Alert();
+        _lost = -6;          // touché de loin, il cherche plus longtemps d'où cela vient
         if (_post != null) _stun = 1;
         if (Warded)
         {
