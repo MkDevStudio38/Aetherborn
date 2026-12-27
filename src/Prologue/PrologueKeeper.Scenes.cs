@@ -526,7 +526,7 @@ public partial class PrologueKeeper
         Sfx.Play("voix", 0.9f);
         await Say(Script.Sing);
         _calm = true;
-        Film(At(-0.6f, 1.5f, -13.6f), At(3.0f, 2.0f, -11.7f), At(-0.2f, 1.5f, -13.5f), At(3.0f, 1.9f, -11.7f), 6);
+        Film(At(0.7f, 1.3f, -14.6f), At(2.9f, 1.9f, -11.7f), At(1.0f, 1.35f, -14.2f), At(3.0f, 1.8f, -11.7f), 6);
         await Say(Script.Leave[0]);
         her.Yaw = MathF.Atan2(-(-2.6f - 0.3f), -(-14.2f + 12.9f));
         Film(At(-1.2f, 1.7f, -13.7f), At(0.3f, 1.55f, -12.9f), At(-1.0f, 1.7f, -13.6f), At(0.3f, 1.55f, -12.9f), 6);
@@ -720,7 +720,7 @@ public partial class PrologueKeeper
         Film(On(56, -7, 2.2f), On(64, 0, 1.6f), On(76, -8, 3.4f), On(88, 0, 1.6f), 4.2f);
         await Wait(1.4f);
         _view.Caption(Script.Ride[1]);
-        Color mist = new("8d99a9");
+        Color mist = new("5d6979");
         _view.Veil(mist, 1, 2.8f);
         await Wait(5.2f);
 

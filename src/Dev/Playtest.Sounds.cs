@@ -16,9 +16,9 @@ public partial class Playtest
     private async Task Noises(int seed)
     {
         MonsterKind[] kinds = Enum.GetValues<MonsterKind>();
-        string[] missing = [.. kinds.SelectMany(k => new[] { "alerte", "attaque", "touche", "mort" }.Select(w => $"{Monster.DefOf(k).Voice}_{w}")).Where(n => n != "follet_attaque")
+        string[] missing = [.. kinds.Where(k => Monster.DefOf(k).Clank == "").SelectMany(k => new[] { "alerte", "attaque", "touche", "mort" }.Select(w => $"{Monster.DefOf(k).Voice}_{w}")).Where(n => n != "follet_attaque")
             .Concat(Species.All.SelectMany(s => new[] { s.Sound, s.Yield?.Sound ?? "" })).Concat(Elements.All.Select(e => "sort_" + e.Id()))
-            .Concat(["loup_hurle", "crachat", "secousse", "elan", "coup", "blesse", "bouclier", "parade", "garde_brisee", "sort_impact", "pas_herbe", "pas_neige", "pas_pierre", "bois", "pierre", "terre", "ramasser", "manger", "coffre", "porte", "porte_bois", "equiper", "pieces", "enclume", "eau", "rune", "autel", "niveau", "fabriquer", "voix", "clic"])
+            .Concat(kinds.Select(k => Monster.DefOf(k).Clank)).Concat(["loup_hurle", "crachat", "secousse", "elan", "coup", "blesse", "bouclier", "parade", "garde_brisee", "sort_impact", "pas_herbe", "pas_neige", "pas_pierre", "bois", "pierre", "terre", "ramasser", "manger", "coffre", "porte", "porte_bois", "equiper", "pieces", "enclume", "eau", "rune", "autel", "niveau", "fabriquer", "voix", "clic"])
             .Where(n => n != "" && !Sfx.Has(n)).Distinct()];
         Check(missing.Length == 0, $"aucun bruitage ne manque {string.Join(", ", missing)}");
 

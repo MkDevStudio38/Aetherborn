@@ -164,6 +164,7 @@ public partial class Humanoid : Node3D
         if (Seated)
         {
             _torso.Position = V(0, 0.60f, 0);
+            _legR.Position = _seatR + V(0, 0.60f - _hips, 0); _legL.Position = _seatL + V(0, 0.60f - _hips, 0);
             _legR.Rotation = V(1.45f, -0.12f, 0); _legL.Rotation = V(1.45f, 0.12f, 0);
             _shinR.Rotation = _shinL.Rotation = V(-1.4f, 0, 0);
             _armR.Rotation = V(0.55f, 0, 0.12f); _armL.Rotation = V(0.55f, 0, -0.12f);
