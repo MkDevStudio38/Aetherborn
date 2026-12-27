@@ -158,9 +158,13 @@ public partial class Playtest
         Check(K.State.Home && K.Guest != null, "Aélis s'installe au premier village");
         if (K.Guest is { } her)
         {
-            Vector3 to = (home.Position - her.GlobalPosition).Normalized() * 1.9f;
-            P.Teleport(her.GlobalPosition + to + Vector3.Up * 0.2f, -to);
-            for (int k = 0; k < 4; k++) { P.LookAtPoint(her.GlobalPosition + Vector3.Up * 1.3f); await Physics(12); await Frames(4); }
+            // Un passant peut se trouver entre eux : on l'aborde alors par un autre côté.
+            for (int side = 0; side < 6 && P.Near != her.Talk; side++)
+            {
+                Vector3 to = ((home.Position - her.GlobalPosition) with { Y = 0 }).Normalized().Rotated(Vector3.Up, side * 1.05f) * 1.9f;
+                P.Teleport(her.GlobalPosition + to + Vector3.Up * 0.2f, -to);
+                for (int k = 0; k < 4; k++) { P.LookAtPoint(her.GlobalPosition + Vector3.Up * 1.3f); await Physics(12); await Frames(4); }
+            }
             await Press(Key.E);
             await Frames(15);
             await Shot("h15_village");
