@@ -127,7 +127,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 
 1. Changer le numéro dans `project.godot` et `export_presets.cfg`.
 2. Ajouter la version en tête de `NOUVEAUTES.md` : sa première phrase s'affiche dans le menu du jeu. L'exportation échoue si elle manque.
-3. Fusionner dans `main` : `.github/workflows/publier.yml` vérifie les règles, exporte et publie la version sur GitHub. Un numéro déjà publié n'est pas republié.
+3. Fusionner dans `main` : `.github/workflows/publier.yml` vérifie les règles, exporte et publie la version sur GitHub. Rien n'est publié si le numéro n'est pas plus grand que le dernier.
 
 ### Fonctionnement des mises à jour
 

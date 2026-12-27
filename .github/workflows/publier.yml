@@ -21,7 +21,12 @@ jobs:
         run: |
           version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)
           echo "numero=$version" >> "$GITHUB_OUTPUT"
-          if [ "$(gh release view "v$version" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "La version $version est déjà publiée."; else echo "neuve=oui" >> "$GITHUB_OUTPUT"; fi
+          derniere=$(gh release view --json tagName --jq .tagName 2>/dev/null | sed 's/^v//' || true)
+          if [ -n "$derniere" ] && [ "$(printf '%s\n' "$derniere" "$version" | sort -V | tail -1)" = "$derniere" ]; then
+            echo "::notice::Rien à publier : $version n'est pas plus récente que $derniere."
+          else
+            echo "neuve=oui" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-dotnet@v5
         if: steps.version.outputs.neuve
         with:
