@@ -22,7 +22,8 @@ public partial class Player
     private float _raised = -1, _lowered = 99, _broken, _sincePress = 99;
     private bool _precise, _held;
 
-    public ItemDef? Shield => Worn[EquipSlot.Shield];
+    /// <summary>Ce qui pare : le bouclier au bras, sinon l'arme en main si elle le permet.</summary>
+    public ItemDef? Shield => Worn[EquipSlot.Shield] ?? (InHand?.Def is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
     public bool Guarding => _raised >= 0;
     /// <summary>Un coup reçu maintenant serait paré parfaitement.</summary>
     public bool Precise => Guarding && _precise && _raised <= PerfectTime;
@@ -75,7 +76,7 @@ public partial class Player
             Effects.Floating(_world, at + Vector3.Up * 0.9f, "Garde brisée", new Color("ff8a6a"));
             Sfx.Play("garde_brisee");
         }
-        else Sfx.Play("bouclier", 0.8f);
+        else Sfx.Play(shield.Slot == EquipSlot.Shield ? "bouclier" : "bois", 0.8f);
         return Parry.Held;
     }
 }

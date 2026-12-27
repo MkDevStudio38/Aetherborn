@@ -117,8 +117,31 @@ public partial class Humanoid
         _shield!.Transform = new Transform3D(b, V(-0.075f, -0.15f, 0) - b * ShieldMeshes.Center);
     }
 
+    /// <summary>Pare avec l'arme tenue plutôt qu'avec un bouclier.</summary>
+    public bool Staff;
+
+    /// <summary>Bâton en travers devant la poitrine, tenu à deux mains.</summary>
+    private void PoseStaff()
+    {
+        if (Guard <= 0) return;
+        float k = Smooth(Guard);
+        // Chaque avant-bras part vers l'avant ; celui de droite tourne pour coucher le bâton vers la gauche.
+        static Basis Along(Vector3 arm, Vector3 front)
+        {
+            Vector3 y = -arm.Normalized(), z = -(front - y * front.Dot(y)).Normalized();
+            return new Basis(y.Cross(z), y, z);
+        }
+        Basis right = new Basis(Vector3.Back, 0.35f) * new Basis(Vector3.Right, 0.95f), left = new Basis(Vector3.Back, -0.3f) * new Basis(Vector3.Right, 1.15f);
+        _armR.Quaternion = _armR.Quaternion.Slerp(right.GetRotationQuaternion(), k);
+        _foreR.Quaternion = _foreR.Quaternion.Slerp((right.Inverse() * Along(V(-0.15f, 0.35f, -0.9f), V(-0.88f, 0.42f, 0))).GetRotationQuaternion(), k);
+        _armL.Quaternion = _armL.Quaternion.Slerp(left.GetRotationQuaternion(), k);
+        _foreL.Quaternion = _foreL.Quaternion.Slerp((left.Inverse() * Along(V(-0.1f, 0.75f, -0.65f), V(0.9f, 0, 0))).GetRotationQuaternion(), k);
+        _torso.Rotation += V(-0.05f * k, 0, 0);
+    }
+
     private void PoseGuard()
     {
+        if (Staff) { PoseStaff(); return; }
         const float Rise = 0.3f;
         // L'avant-bras passe en travers de la poitrine, face du bouclier vers l'avant.
         Basis upper = new Basis(Vector3.Back, -0.15f) * new Basis(Vector3.Right, 1.0f), across = new(Vector3.Back, Vector3.Left, Vector3.Down);

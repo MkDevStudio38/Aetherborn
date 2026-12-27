@@ -151,7 +151,7 @@ public partial class Humanoid : Node3D
             _foreR.Rotation = V(0.35f, 0, 0);
             _torso.Rotation += V(Swing is > 0.35f and < 0.8f ? -0.14f : 0.06f, MathF.Sin(Swing * MathF.PI) * 0.3f, 0);
         }
-        if (_shield != null) PoseGuard();
+        if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
         PoseSkin();

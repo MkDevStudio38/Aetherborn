@@ -94,6 +94,10 @@ public static class ItemMeshes
                  .Taper(V(0, 0.14f, 0), V(0, 0.82f, 0), 0.075f, 0.055f, 4, head, 0, 0.3f).Taper(V(0, 0.82f, 0), V(0, 1.0f, 0), 0.055f, 0, 4, head, 0, 0.3f)
                  .Blob(V(0, -0.17f, 0), Vector3.One * 0.05f, id == "epee" ? Stone : Gold, 0);
                 break;
+            case "baton_bois":
+                k.Use(Tex.Wood).Taper(V(0, -0.62f, 0), V(0.015f, 0.1f, 0), 0.034f, 0.036f, 10, new Color("8f6b47")).Taper(V(0.015f, 0.1f, 0), V(-0.005f, 0.86f, 0), 0.036f, 0.031f, 10, new Color("967250"))
+                 .Blob(V(0.03f, 0.42f, 0.01f), V(0.022f, 0.03f, 0.02f), new Color("6d4d3a"), 0.1f).Use(Tex.Leather).Taper(V(0.008f, -0.12f, 0), V(0.014f, 0.12f, 0), 0.042f, 0.042f, 10, new Color("5b3a28"));
+                break;
             case "baton":
                 k.Use(Tex.Wood).Taper(V(0, -0.55f, 0), V(0.02f, 0.62f, 0), 0.03f, 0.036f, 10, new Color("8a6446")).Use(Tex.Leather).Taper(V(0, -0.1f, 0), V(0, 0.12f, 0), 0.042f, 0.042f, 10, new Color("3b2a3f"));
                 for (int i = 0; i < 3; i++)

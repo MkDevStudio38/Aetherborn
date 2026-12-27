@@ -32,7 +32,7 @@ public sealed record ItemDef(string Id, string Name, string Info)
     public Element Element { get; init; }
     /// <summary>Part des dégâts absorbée, en pour cent.</summary>
     public float Armor { get; init; }
-    /// <summary>Bouclier : part d'un coup arrêtée une fois levé, en pour cent, et énergie dépensée par point de dégât.</summary>
+    /// <summary>Bouclier ou arme qui pare : part d'un coup arrêtée une fois levé, en pour cent, et énergie dépensée par point de dégât.</summary>
     public float Block { get; init; }
     public float Burden { get; init; }
     public float MoreHealth { get; init; }
@@ -108,6 +108,7 @@ public static class Catalog
             new("pioche_fer", "Pioche de fer", "Creuse plus large et brise les cristaux.") { MaxStack = 1, Tool = ToolKind.Pickaxe, Tier = 2, Damage = 10 },
             new("epee_fer", "Épée de fer", "Une vraie lame de héros.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 2, Damage = 26 },
             new("fiole_ether", "Fiole d'éther", "Un goût de foudre et de menthe.") { Ether = 60, MaxStack = 10 },
+            new("baton_bois", "Bâton de bois", "Une branche bien droite. Il cogne peu, mais il sait aussi parer.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 1, Damage = 8, Block = 40, Burden = 1.4f },
             new("baton", "Bâton d'éther", "En main, il amplifie tous les sorts.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 1, Damage = 9, SpellPower = 30 },
             new("lame_feu", "Lame de braise", "Elle ne refroidit jamais. Enflamme ses victimes.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 33, Element = Element.Fire },
             new("lame_eau", "Lame de givre", "Ralentit ceux qu'elle touche.") { MaxStack = 1, Tool = ToolKind.Sword, Tier = 3, Damage = 31, Element = Element.Water },
@@ -137,6 +138,7 @@ public static class Catalog
         new("hache", 1, ("bois", 3), ("pierre", 2), ("fibre", 2)) { Job = Job.Smith, Xp = 5 },
         new("pioche", 1, ("bois", 3), ("pierre", 3), ("fibre", 2)) { Job = Job.Smith, Xp = 5 },
         new("epee", 1, ("bois", 2), ("pierre", 4), ("fibre", 1)) { Job = Job.Smith, Xp = 5 },
+        new("baton_bois", 1, ("bois", 2)),
         new("torche", 1, ("bois", 2), ("fibre", 2)),
         new("boussole", 1, ("fer", 1), ("bois", 2), ("fibre", 2)) { Job = Job.Smith, Xp = 10 },
         new("salade", 1, ("baies", 2), ("champignon", 2)) { Job = Job.Cook, Xp = 8 },

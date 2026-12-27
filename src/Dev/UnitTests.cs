@@ -676,6 +676,8 @@ public static partial class UnitTests
         Check(MathF.Abs(hurt - 9) < 0.01f && MathF.Abs(cost - 22) < 0.01f && !broken && Shields.Hold(oak, 20, 100, true).Cost > cost, "le bouclier amortit un coup contre de l'énergie, davantage s'il est lourd");
         Check(Shields.Hold(steel, 20, 100, false) is var firm && firm.Hurt < hurt && firm.Cost < cost, "un meilleur bouclier arrête plus et fatigue moins");
         Check(Shields.Hold(oak, 20, 11, false) is { Broken: true } weak && weak.Hurt > hurt && weak.Hurt < 20 && Shields.Hold(oak, 20, 0, false).Hurt == 20, "à bout de souffle, la garde se brise et le coup passe en partie");
+        ItemDef staff = Catalog.Items["baton_bois"];
+        Check(staff is { Slot: EquipSlot.None, Block: > 0 } && Shields.Hold(staff, 20, 100, false) is var poor && poor.Hurt > hurt && poor.Cost > cost && Catalog.Recipes.Any(r => r.Result == staff.Id && r.Job == Job.None), "le bâton pare, moins bien que tout bouclier, et se retaille avec deux bouts de bois");
         Check(Shields.Items.All(i => i.Slot == EquipSlot.Shield && i.Block is > 0 and < 100 && i.Burden > 0), "chaque bouclier a ses valeurs");
         SaveData old = JsonSerializer.Deserialize<SaveData>("""{"Version":1,"Id":"a","Name":"Vieille partie","Seed":5,"Health":80,"Objective":10}""")!;
         Check(old.Ether == 100 && old.Dungeons.Count == 0 && old.Worn.Count == 0 && !new Skills(old).AnySpell, "une partie de la 0.2 se recharge");

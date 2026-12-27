@@ -193,6 +193,7 @@ public partial class Player : CharacterBody3D
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom, 1 - MathF.Exp(-dt * 8));
         _body.Swing = _swing < 0 ? -1 : _swing / SwingTime;
         _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
+        _body.Staff = Worn[EquipSlot.Shield] == null;
         _body.Guard = Mathf.MoveToward(_body.Guard, Guarding ? 1 : 0, dt * 9);
         (_body.Climbing, _body.ClimbPace) = (_climbing, _climbPace);
         _body.Animate(dt, new Vector2(Velocity.X, Velocity.Z).Length(), IsOnFloor() || _coyote > 0, _swimming);
