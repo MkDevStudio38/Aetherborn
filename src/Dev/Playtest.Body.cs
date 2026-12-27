@@ -1,6 +1,7 @@
 #if DEBUG
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Aetherborn.Core;
@@ -73,6 +74,7 @@ public partial class Playtest
             "aelis" => Story.Cast.Aelis,
             _ => Player.Face,
         };
+        if (OS.GetCmdlineUserArgs().Contains("--film")) { await Film(cam, mid, who); return; }
         foreach (Motion move in Motions().Where(m => Arg("pose") is not { } only || only.Split(',').Any(m.Name.StartsWith)))
         {
             var cast = new List<Humanoid>();
@@ -99,6 +101,49 @@ public partial class Playtest
             await Shot((Arg("qui") ?? "heros") + "_" + move.Name);
             foreach (Humanoid h in cast) h.QueueFree();
             await Frames(1);
+        }
+    }
+
+    /// <summary>Un seul héros enchaîne ses mouvements, vu de profil et de trois quarts : trente images par seconde, à assembler avec ffmpeg.</summary>
+    private async Task Film(Camera3D cam, Vector3 mid, Look who)
+    {
+        if (_shots == null) return;
+        var pair = new List<Humanoid>();
+        for (int i = 0; i < 2; i++)
+        {
+            var h = new Humanoid(who) { Position = mid + new Vector3(i == 0 ? -1.1f : 1.1f, -0.95f, 0), Rotation = new Vector3(0, i == 0 ? -MathF.PI / 2 : MathF.PI - 0.6f, 0) };
+            AddChild(h);
+            h.Wear(new Equipment());
+            pair.Add(h);
+        }
+        cam.Size = 2.7f;
+        cam.LookAtFromPosition(mid + new Vector3(0, 0, 12), mid, Vector3.Up);
+        cam.MakeCurrent();
+        (string Held, float Speed, float Time, Action<Humanoid, float>? Drive)[] scenes =
+        [
+            ("epee_fer", 0, 1.2f, null), ("epee_fer", 1.4f, 2.4f, null), ("epee_fer", 4.4f, 2.2f, null), ("epee_fer", 7.2f, 1.6f, null), ("epee_fer", 0, 0.8f, null),
+            ("epee_fer", 4.4f, 1.7f, (h, t) => h.Rise = t is < 0.6f or > 1.3f ? 0 : 6.6f - (t - 0.6f) * 18),
+            ("epee_fer", 0, 3, (h, t) => { h.Alert = 1; h.Blow = ((Blow[])[Blow.Slash, Blow.Backhand, Blow.Overhead, Blow.Thrust])[Math.Clamp((int)(t / 0.6f), 0, 3)]; h.Swing = t < 2.4f && t % 0.6f < 0.5f ? t % 0.6f / 0.5f : -1; }),
+            ("hache_fer", 0, 1.6f, (h, t) => { h.Alert = 0; h.Blow = Blow.Chop; h.Swing = t % 0.75f < 0.55f && t < 1.4f ? t % 0.75f / 0.55f : -1; }),
+            ("pain", 0, 1.7f, (h, t) => { if (t < 0.02f) h.Do(Gesture.Eat); }),
+        ];
+        RenderingServer.RenderLoopEnabled = true;
+        int image = 0;
+        foreach ((string held, float speed, float time, Action<Humanoid, float>? drive) in scenes)
+        {
+            foreach (Humanoid h in pair) { h.Hold(held); h.Swing = -1; }
+            for (int f = 0; f < time * 60; f++)
+            {
+                float t = f / 60f;
+                foreach (Humanoid h in pair)
+                {
+                    drive?.Invoke(h, t);
+                    h.Animate(1 / 60f, speed, h.Rise == 0, false);
+                }
+                if (f % 2 != 0) continue;
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SaveJpg(Path.Combine(_shots, $"film_{image++:0000}.jpg"), 0.92f);
+            }
         }
     }
 
