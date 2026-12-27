@@ -27,13 +27,14 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
 | N | Savoirs : ce qui s'apprend, auprès de qui, et par où aller |
 | J | Journal des quêtes |
+| M | Carte de l'île : clic pour poser un repère que montre la boussole, clic droit pour le retirer, molette pour zoomer |
 | B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
 | Avancer contre une paroi | Grimper |
 | F3 | Afficher les images par seconde |
 
-Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort.
+Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort. Seul le M de la carte suit sa lettre.
 
 ## Ce que contient cette étape
 
@@ -75,6 +76,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer, tirer à l'arc et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
+- Une carte de l'île, qui se colore là où l'on est passé et retient les lieux découverts. Un repère s'y pose d'un clic, et la boussole en donne la direction et la distance.
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
@@ -104,6 +106,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
 | `src/Treasures` | Emplacement, butin et camps gardés des coffres |
+| `src/Maps` | Carte de l'île : dessin, terres parcourues, lieux connus et repère |
 | `src/Homes` | Maison du joueur : pièces, règles, construction, meubles et clôtures |
 | `src/Quests` | Histoire, quêtes des habitants, annonces, camps et objets à trouver |
 | `src/Story` | Personnages de l'histoire, chanson, nom du démon et souvenirs des gardiens |
@@ -251,6 +254,13 @@ Le toit monte depuis ses bords : sa forme suit celle de la maison, quelle qu'ell
 Poser une fondation déblaie la terre qui dépasserait du plancher. On ne bâtit pas près d'un village, d'un donjon, du château ou de l'eau. Démonter une pièce rend tous ses matériaux.
 Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient à travers ses murs. Une seule flamme, la plus proche, éclaire vraiment.
 `--essai --maison` bâtit, meuble et habite une maison, `--essai --galerie-maison --images=dossier` photographie trois exemples, et `--essai --mesure-maison` en mesure le coût.
+
+### Fonctionnement de la carte
+
+`Atlas` peint l'île à partir de la graine, une fois par partie et en arrière-plan. L'alpha de l'image contient un croquis, que `carte.gdshader` montre là où le héros n'est pas passé.
+`AtlasKeeper.Marks` dit quels lieux sont connus : découverts, vus de près, ou déjà montrés par la boussole. Ajouter un lieu = une ligne à cet endroit, et un symbole dans `MapView.Symbol`.
+La sauvegarde (`MapState`) ne retient que les cases parcourues et le repère. Un repère s'efface quand le héros y arrive, après s'en être éloigné.
+`--essai --carte` vérifie tout, et photographie la carte avec `--images=dossier`.
 
 ### Fonctionnement de la musique
 
