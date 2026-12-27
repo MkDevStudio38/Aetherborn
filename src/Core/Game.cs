@@ -90,6 +90,7 @@ public partial class Game : Node
     /// <summary>Range la mémoire avant que le moteur ne s'arrête : un nettoyage en cours à cet instant ferait planter la fermeture.</summary>
     public override void _ExitTree()
     {
+        Updater.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
@@ -656,8 +657,6 @@ public partial class Game : Node
         _save!.PlaySeconds += delta;
         if ((_autoSave -= delta) <= 0 && !Player.Dead) { _autoSave = AutoSaveEvery; Save(); }
     }
-
-    public override void _ExitTree() => Updater.Dispose();
 
     public override void _Notification(int what)
     {
