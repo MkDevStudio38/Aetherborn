@@ -177,6 +177,9 @@ public partial class Player : CharacterBody3D
 
     // ----- Boucle -----
 
+    /// <summary>Bruit des pas selon le sol.</summary>
+    private string Ground => World.World.Indoors(Position) || _world.DepthBelowSurface(Position) > 3 ? "pas_pierre" : _world.Gen.BiomeAt(Position.X, Position.Z) == Biome.Tundra ? "pas_neige" : "pas_herbe";
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
@@ -269,7 +272,7 @@ public partial class Player : CharacterBody3D
             if (_fallSpeed > 13) TakeDamage((_fallSpeed - 13) * 6.5f, Vector3.Zero);
             else if (_fallSpeed > 5) Sfx.Play("terre", 0.35f);
         }
-        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play("terre", 0.12f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
+        if (IsOnFloor() && flat.Length() > 1.5f && (_stepTimer -= dt * flat.Length()) <= 0) { _stepTimer = 2.3f; Sfx.Play(Ground, 0.16f); if (sprint) Effects.Dust(_world, Position, _world.Gen.SurfaceTint(Position), 3); }
         // Coincé dans la roche (éboulement, reprise de partie) : on ressort à l'air libre.
         if (_world.DensityAt(Position + Vector3.Up * 0.9f) > 1.2f)
             for (int i = 0; i < 60 && _world.DensityAt(Position + Vector3.Up * 0.9f) > -0.4f; i++) Position += Vector3.Up * 0.5f;

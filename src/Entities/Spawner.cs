@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Aetherborn.Core;
 using Aetherborn.Magic;
 using Aetherborn.World;
@@ -33,6 +34,8 @@ public partial class Spawner : Node3D
             if (away > 75 || faded) g.QueueFree(); else alive++;
         }
         if (World.World.Indoors(_player.GlobalPosition)) return;
+        // Un loup qui rôde hurle de temps en temps : on sait que la meute est dans les parages, et de quel côté.
+        if (_sky.IsNight && GD.Randf() < 0.12f && GetChildren().OfType<Monster>().FirstOrDefault(m => m.Kind is MonsterKind.Wolf or MonsterKind.WhiteWolf && !m.Angry && !m.Dead) is { } wolf) wolf.Howl();
         bool under = _world.DepthBelowSurface(_player.GlobalPosition) > 6;
         int max = under ? 4 : _sky.IsNight ? 7 : 4;
         if (alive >= max) return;
@@ -59,7 +62,7 @@ public partial class Spawner : Node3D
 
     public Monster Spawn(Vector3 at, MonsterKind kind = MonsterKind.Goblin, int level = 1)
     {
-        Element nature = kind == MonsterKind.Wisp ? Elements.All[GD.Randi() % 4] : Element.None;
+        Element nature = kind is MonsterKind.Wisp or MonsterKind.Beast ? Elements.All[GD.Randi() % 4] : Element.None;
         var g = new Monster(kind, nature, level) { Position = kind == MonsterKind.Wisp ? at + Vector3.Up * 1.1f : at };
         g.Setup(_world, _player, _events);
         g.Roused += Introduce;

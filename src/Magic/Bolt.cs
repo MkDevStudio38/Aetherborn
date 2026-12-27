@@ -87,7 +87,7 @@ public partial class Bolt : Node3D
         if (_radius > 0)
         {
             SpellFx.Explosion(parent, at, _radius);
-            Sfx.Play("sort_impact");
+            Sfx.At("sort_impact", at);
             foreach (Monster m in Monster.Alive(GetTree()))
             {
                 float d = m.Heart.DistanceTo(at) - m.Def.Radius;
@@ -102,7 +102,7 @@ public partial class Bolt : Node3D
         {
             SpellFx.Sparks(parent, at, _element.Tint(), 14);
             SpellFx.Blast(parent, at, _element.Tint(), 0.6f, 0.25f);
-            Sfx.Play("sort_impact", 0.4f);
+            Sfx.At("sort_impact", at, 0.4f);
         }
         QueueFree();
     }

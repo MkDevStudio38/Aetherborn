@@ -213,7 +213,7 @@ public partial class Critter : CharacterBody3D
         if ((_call -= dt) <= 0)
         {
             _call = 18 + GD.Randf() * 40;
-            if (Def.Sound != "" && dist < 22) Sfx.Play(Def.Sound, 0.35f * (1 - dist / 24));
+            Call(0.5f);
         }
         if (dist > 55) return;             // trop loin pour que la démarche se voie
         float speed = new Vector2(Velocity.X, Velocity.Z).Length();
@@ -271,14 +271,20 @@ public partial class Critter : CharacterBody3D
         b.Follows = !b.Follows;
         (_going, _pause) = (false, 1);
         if (!b.Follows) b.Home = [GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z];
-        Sfx.Play(Def.Sound, 0.5f);
+        Call(0.7f);
         _farm.Tell(b.Follows ? $"{b.Name} te suit." : _farm.State.Troughs.Any(t => t.Serves(b.Home[0], b.Home[2])) ? $"{b.Name} s'installe près de la mangeoire." : $"{b.Name} reste ici. Pose une mangeoire à côté pour qu'on n'ait plus à lui porter à manger.");
+    }
+
+    /// <summary>Son cri, d'où elle se trouve. Un petit a la voix plus aiguë.</summary>
+    private void Call(float volume)
+    {
+        if (Def.Sound != "") Sfx.At(Def.Sound, Heart, volume, 1 + 0.45f * (1 - Growth), 30);
     }
 
     private void Munch()
     {
         _chew = 2;
-        Sfx.Play("manger", 0.6f);
+        Sfx.At("manger", Heart, 0.6f);
         Hearts(1);
     }
 
@@ -316,16 +322,16 @@ public partial class Critter : CharacterBody3D
         Trust = 0;
         if (Tame != null) Tame.Follows = false;
         Velocity += push with { Y = 0 } * 3;
-        Sfx.Play("coup", 0.8f);
+        Sfx.At("coup", Heart, 0.8f);
         Effects.Burst(_world, GlobalPosition + Vector3.Up * Def.Height * 0.5f, new Color("9c3030"), 6);
         // Le reste du groupe détale aussi.
         foreach (Critter c in All(GetTree())) if (c != this && c.Tame == null && c.Def == Def && c.GlobalPosition.DistanceTo(GlobalPosition) < 12) { c._alarm = 4; c._think = 0; }
-        if (Health > 0) return;
+        if (Health > 0) { Call(0.8f); return; }
         Dead = true;
         _farm.Hunted();
         CollisionMask = 0;
         if (_point != null) _point.Enabled = false;
-        Sfx.Play(Def.Sound, 0.6f);
+        Call(0.8f);
         if (Growth >= 1) _player.Gain("viande", Def.Meat);
         if (Def.Id == "mouton" && Growth >= 1 && (Tame == null || Tame.Ready >= 0.6)) _player.Gain("laine", 2);
         _farm.Lost(this);
