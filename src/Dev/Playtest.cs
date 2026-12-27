@@ -103,6 +103,8 @@ public partial class Playtest : Node
             else if (OS.GetCmdlineUserArgs().Contains("--musique")) await Listening(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--bruits")) await Noises(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--vent")) await Wind(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--galerie-flore")) await FloraGallery(seed);
+            else if (OS.GetCmdlineUserArgs().Contains("--mesure-flore")) await FloraCost(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie")) await Gallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--mesure")) await Measure(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--donjon")) await Delve(seed, int.Parse(Arg("numero") ?? "0"));

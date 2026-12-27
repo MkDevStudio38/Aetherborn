@@ -19,6 +19,35 @@ public static class PropMeshes
     private static readonly ShaderMaterial Grassy = Make(Cutout, 9f, 0);
     private static readonly ShaderMaterial Glowing = Make(Solid, 0, 0.65f);
 
+    /// <summary>Cristaux et roche qui les porte.</summary>
+    public static readonly ShaderMaterial Gems = Make(GD.Load<Shader>("res://shaders/cristal.gdshader"), 0, 0.8f);
+
+    private static readonly Texture2D FloraSheet = GD.Load<Texture2D>("res://assets/textures/flore.png");
+    private static readonly Dictionary<PropType, ShaderMaterial> Small = new()
+    {
+        [PropType.TallGrass] = Plant(9, 0), [PropType.Flowers] = Plant(9, 0), [PropType.Fern] = Plant(4, 0),
+        [PropType.RedMushroom] = Plant(0, 0, 0.7f), [PropType.CaveMushroom] = Plant(0, 1.6f, 0.4f),
+    };
+    /// <summary>Champignon tenu en main ou posé sur un étal.</summary>
+    public static readonly ShaderMaterial Caps = Plant(0, 0, 0.7f);
+
+    private static ShaderMaterial Plant(float sway, float glow, float sheen = -1)
+    {
+        ShaderMaterial m = Make(GD.Load<Shader>(sheen < 0 ? "res://shaders/flore.gdshader" : "res://shaders/flore_pleine.gdshader"), sway, glow);
+        m.SetShaderParameter("sheet", FloraSheet);
+        if (sheen >= 0) m.SetShaderParameter("sheen", sheen);
+        return m;
+    }
+
+    /// <summary>Plante basse qui rapetisse au loin au lieu de disparaître d'un coup.</summary>
+    public static bool Fades(PropType type) => Small.ContainsKey(type);
+
+    /// <summary>Règle jusqu'où se voient les plantes basses.</summary>
+    public static void SetReach(Func<PropType, float> reach)
+    {
+        foreach ((PropType type, ShaderMaterial m) in Small) m.SetShaderParameter("reach", reach(type));
+    }
+
     private static ShaderMaterial Make(Shader shader, float sway, float glow)
     {
         var m = new ShaderMaterial { Shader = shader };
@@ -149,47 +178,62 @@ public static class PropMeshes
                 return k.Build(Matte);
             case PropType.BerryBush:
                 k.Foliage(V(0, 0.45f, 0), V(0.72f, 0.55f, 0.68f), new Color("40552e"), Cards(14), Span(0.55f)).Use(Tex.Plain);
-                for (int i = 0; i < 11; i++)
+                for (int i = 0; i < 20; i++)
                 {
-                    float a = i * 2.4f, y = 0.35f + 0.055f * i, r = 0.84f * MathF.Sqrt(MathF.Max(0.05f, 1f - MathF.Pow((y - 0.45f) / 0.58f, 2)));
-                    k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r), Vector3.One * 0.085f, new Color("a3203a"), 0, 1);
+                    float a = i * 2.4f, y = 0.3f + 0.032f * i, r = 0.84f * MathF.Sqrt(MathF.Max(0.05f, 1f - MathF.Pow((y - 0.45f) / 0.58f, 2)));
+                    k.Blob(V(MathF.Cos(a) * r, y, MathF.Sin(a) * r), Vector3.One * (0.045f + 0.006f * (i % 3)), new Color(i % 4 == 0 ? "8c1a30" : "a3203a"), 0, Detailed ? 1 : 0);
                 }
                 return k.Build(Windy);
             case PropType.Bush:
                 k.Foliage(V(0, 0.42f, 0), V(0.72f, 0.5f, 0.66f), new Color("4c6032"), Cards(13), Span(0.55f)).Foliage(V(0.5f, 0.32f, 0.2f), V(0.42f, 0.35f, 0.4f), new Color("586d3a"), Cards(6), Span(0.42f));
                 return k.Build(Windy);
             case PropType.Fern:
-                k.Use(Tex.Frond);
-                for (int i = 0; i < 8; i++)
+                k.Use(Flora.Fern);
+                int fronds = Detailed ? 11 : 8;
+                for (int i = 0; i < fronds; i++)
                 {
-                    float a = i * MathF.Tau / 8, h = 0.42f + 0.12f * (i % 2);
-                    Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a)), side = V(-d.Z, 0, d.X) * 0.2f;
-                    Color c = new(i % 2 == 0 ? "465f31" : "526b38");
-                    k.Card(V(0, -0.05f, 0), d * 0.42f + V(0, h, 0), side, Vector3.Up + d * 0.2f, c.Darkened(0.3f), c, 1, 0.5f).Card(d * 0.42f + V(0, h, 0), d * 0.9f + V(0, h * 0.72f, 0), side, Vector3.Up + d * 0.5f, c, c.Lightened(0.15f), 0.5f, 0);
+                    // Une rosette : les frondes du cœur se dressent, celles du bord retombent.
+                    float a = i * 2.39996f, age = (i + 0.5f) / fronds, reach = 0.62f + 0.4f * age, high = 0.56f - 0.3f * age + 0.05f * (i % 3);
+                    Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a));
+                    Color c = new Color("4f6d2c").Lerp(new Color("6f9040"), 1 - age);
+                    k.Frond(d * 0.02f + V(0, -0.03f, 0), d * reach * 0.38f + V(0, high * 1.3f, 0), d * reach + V(0, high * 0.35f, 0), 0.2f + 0.03f * (i % 2), 0.28f, Detailed ? 5 : 4, c.Darkened(0.35f), c);
                 }
-                return k.Build(Windy);
+                return k.Build(Small[type]);
             case PropType.TallGrass:
-                // Presque blanc : la teinte vient du sol, par exemplaire.
-                Tuft(k, new Color(0.74f, 0.74f, 0.68f), Colors.White, Detailed ? 6 : 4, 0.42f, 0.62f);
-                return k.Build(Grassy);
+                // Presque neutre : la teinte vient du sol, par exemplaire.
+                Sward(k, Detailed ? 24 : 12, 1.0f, 0.46f, new Color(0.62f, 0.72f, 0.52f), new Color(0.88f, 1, 0.76f));
+                return k.Build(Small[type]);
             case PropType.Flowers:
-                Tuft(k, new Color("55672f"), new Color("7e8f4a"), 3, 0.2f, 0.42f);
-                Color[] petals = [new("f3d34a"), new("e8759a"), new("f4f1e6"), new("b58be0")];
-                for (int i = 0; i < 5; i++)
+                Sward(k, Detailed ? 7 : 4, 0.6f, 0.34f, new Color("47592a"), new Color("8fa550"), Flora.Leafy);
+                Color stalk = new("6f8640");
+                for (int i = 0; i < 11; i++)
                 {
-                    float a = i * 2.4f;
-                    Vector3 p = V(MathF.Cos(a) * 0.27f, 0.36f + 0.05f * i, MathF.Sin(a) * 0.27f), n = V(MathF.Cos(a) * 0.5f, 1, MathF.Sin(a) * 0.5f).Normalized();
-                    Vector3 u = n.Cross(Vector3.Forward).Normalized() * 0.1f, w = n.Cross(u);
-                    Color c = petals[i % petals.Length];
-                    k.Use(Tex.Plain).Taper(V(p.X * 0.6f, 0, p.Z * 0.6f), p, 0.012f, 0.01f, 3, new Color("61743a")).Use(Tex.Flower).Card(p - w, p + w, u, Vector3.Up, c, c);
+                    float a = i * 2.4f, r = 0.68f * MathF.Sqrt((i + 0.6f) / 11), h = 0.27f + 0.05f * (i * 5 % 4);
+                    Vector3 foot = V(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), lean = V(MathF.Cos(a * 1.7f), 0, MathF.Sin(a * 1.7f)), head = foot + lean * 0.06f + V(0, h, 0);
+                    if (i % 4 == 2)
+                    {
+                        k.Use(Flora.Spike);
+                        foreach (float turn in (ReadOnlySpan<float>)[a, a + MathF.PI / 2]) k.Card(foot + V(0, -0.03f, 0), head + V(0, 0.16f, 0), V(MathF.Cos(turn), 0, MathF.Sin(turn)) * 0.21f, Vector3.Up, Colors.White, Colors.White);
+                        continue;
+                    }
+                    bool red = i % 4 == 3;
+                    k.Use(Flora.Plain).Taper(foot + V(0, -0.05f, 0), head, 0.007f, 0.005f, 3, stalk.Darkened(0.3f), 0, 1, stalk);
+                    k.Use(red ? Flora.Poppy : Flora.Daisy).Dish(head, Vector3.Up + lean * 0.55f, red ? 0.066f : 0.056f, red ? 0.032f : 0.008f, Colors.White);
                 }
-                return k.Build(Grassy);
+                return k.Build(Small[type]);
             case PropType.RedMushroom:
-                Shroom(k, new Color("8a2c1d"), new Color("cfc3a8"));
-                return k.Build(Matte);
+                Amanita(k, V(0, 0, 0), 0.155f, 0.24f, 0.45f, V(0.02f, 0, 0.01f));
+                Amanita(k, V(0.2f, 0, 0.1f), 0.1f, 0.17f, 0.8f, V(0.03f, 0, 0.02f));
+                Amanita(k, V(-0.07f, 0, 0.21f), 0.055f, 0.08f, 1.15f, V(-0.01f, 0, 0.01f));
+                return k.Build(Small[type]);
             case PropType.CaveMushroom:
-                Shroom(k, new Color("5fd0c0"), new Color("a7d8cf"));
-                return k.Build(Glowing);
+                for (int i = 0; i < 9; i++)
+                {
+                    float a = i * 2.4f, r = 0.052f * i, h = 0.36f - 0.026f * i + 0.05f * (i % 3), size = 0.085f - 0.0045f * i;
+                    Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a));
+                    LampCap(k, d * r, h, size, d * 0.09f);
+                }
+                return k.Build(Small[type]);
             case PropType.CoalOre:
                 Boulder(k, new Color("62646c"));
                 Nuggets(k, new Color("22232a"));
@@ -199,11 +243,17 @@ public static class PropMeshes
                 Nuggets(k, new Color("b0663a"));
                 return k.Build(Matte);
             case PropType.Crystal:
-                k.Facets().Taper(V(0, -0.3f, 0), V(0.1f, 1.7f, 0), 0.3f, 0.02f, 6, new Color("6fd9ec"))
-                 .Taper(V(0.3f, -0.3f, 0.1f), V(0.85f, 1.0f, 0.3f), 0.2f, 0.01f, 6, new Color("8be6f2"))
-                 .Taper(V(-0.3f, -0.3f, 0), V(-0.75f, 1.1f, -0.2f), 0.2f, 0.01f, 6, new Color("58bfe0"))
-                 .Taper(V(0, -0.3f, -0.3f), V(0.1f, 0.8f, -0.75f), 0.17f, 0.01f, 6, new Color("7fdcf0"));
-                return k.Build(Glowing);
+                // Le socle, puis une gerbe de quartz : un grand au centre, les autres de plus en plus couchés.
+                k.Use(Tex.Rock).Blob(V(0, -0.06f, 0), V(0.72f, 0.3f, 0.66f), new Color("5c5b63"), 0.16f, 2, 9).Blob(V(0.5f, -0.05f, 0.35f), V(0.3f, 0.2f, 0.28f), new Color("55545c"), 0.2f, 1, 7);
+                Color deep = new("2f86ad"), pale = new("a4ecf8");
+                k.Gem(V(0, -0.1f, 0), V(0.1f, 1.75f, 0.04f), 0.22f, deep, pale);
+                for (int i = 0; i < 11; i++)
+                {
+                    float a = i * 2.39996f, out_ = 0.35f + 0.055f * i, h = 1.25f - 0.09f * i + 0.12f * (i % 3);
+                    Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a));
+                    k.Gem(d * 0.16f + V(0, -0.05f, 0), d * (0.16f + out_) + V(0, h, 0), 0.15f - 0.008f * i, deep.Lightened(0.04f * (i % 3)), pale.Darkened(0.05f * (i % 4)));
+                }
+                return k.Build(Gems);
         }
         throw new ArgumentOutOfRangeException(nameof(type));
     }
@@ -268,25 +318,48 @@ public static class PropMeshes
         }
     }
 
-    /// <summary>Touffe d'herbe : cartes croisées, éclairées comme le sol pour s'y fondre.</summary>
-    private static void Tuft(MeshKit k, Color root, Color tip, int cards, float spread, float height)
+    /// <summary>Carré d'herbe : des touffes tournées en tous sens, éclairées comme le sol pour s'y fondre.</summary>
+    private static void Sward(MeshKit k, int cards, float spread, float height, Color root, Color tip, Flora? only = null)
     {
-        k.Use(Tex.Tuft);
         for (int i = 0; i < cards; i++)
         {
-            float a = i * MathF.PI / cards + 0.3f, b = i * 2.4f, h = height * (0.85f + 0.15f * (i % 3));
-            Vector3 at = V(MathF.Cos(b), 0, MathF.Sin(b)) * spread * (i == 0 ? 0 : 0.8f) + Vector3.Down * 0.1f;
-            k.Card(at, at + V(MathF.Cos(b) * 0.1f, h, MathF.Sin(b) * 0.1f), V(MathF.Cos(a), 0, MathF.Sin(a)) * height * 0.75f, Vector3.Up, root, tip);
+            float b = i * 2.39996f, a = i * 1.9f + 0.3f, r = spread * MathF.Sqrt((i + 0.35f) / cards), h = height * (0.8f + 0.14f * (i * 5 % 4)) * (1.1f - 0.3f * r / spread);
+            Vector3 d = V(MathF.Cos(b), 0, MathF.Sin(b));
+            k.Use(only ?? (i % 3 == 1 ? Flora.Seeded : Flora.Meadow));
+            if (only == null && i % 3 == 1) h *= 1.25f;
+            // Le haut de la case « prairie » est vide : on ne le dessine pas, un pixel transparent coûte autant qu'un autre.
+            float top = only == null && i % 3 != 1 ? 0.24f : 0;
+            k.Card(d * r + V(0, -0.05f, 0), d * (r + 0.06f) + V(0, h * (1 - top), 0), V(MathF.Cos(a), 0, MathF.Sin(a)) * height * 0.6f, Vector3.Up, root, tip, 1, top);
         }
     }
 
-    private static void Shroom(MeshKit k, Color cap, Color stem)
+    /// <summary>Amanite. <paramref name="dome"/> : 0,45 pour un chapeau étalé, plus de 1 pour un jeune encore fermé.</summary>
+    public static void Amanita(MeshKit k, Vector3 at, float radius, float height, float dome, Vector3 lean)
     {
-        foreach ((Vector3 p, float s) in new[] { (V(0, 0, 0), 0.62f), (V(0.16f, 0, 0.07f), 0.38f), (V(-0.1f, 0, 0.13f), 0.27f) })
+        int sides = Detailed ? 18 : 12;
+        float stalk = radius * (dome > 1 ? 0.42f : 0.17f), rise = radius * dome;
+        k.Use(Flora.Stem).Lathe(at, [new(stalk * 0.85f, height + rise * 0.3f), new(stalk, height * 0.6f), new(stalk * 1.15f, height * 0.25f), new(stalk * 1.9f, height * 0.06f), new(stalk * 1.6f, -0.06f)], sides / 2 + 1, Colors.White, new Color(0.8f, 0.78f, 0.72f), lean);
+        // L'anneau, puis les lamelles et le chapeau.
+        if (dome < 1) k.Lathe(at + lean * 0.4f, [new(stalk * 0.95f, height * 0.74f), new(stalk * 1.7f, height * 0.68f), new(stalk * 2.1f, height * 0.58f)], sides / 2 + 1, Colors.White, new Color(0.9f, 0.88f, 0.8f));
+        Vector3 top = at + lean + V(0, height, 0);
+        k.Use(Flora.Gills).Lathe(top, [new(stalk * 0.7f, rise * 0.22f), new(radius * 0.6f, rise * 0.1f), new(radius * 0.96f, -rise * 0.06f)], sides, new Color(0.8f, 0.78f, 0.7f), Colors.White, default, true);
+        var cap = new Vector2[Detailed ? 9 : 7];
+        for (int i = 0; i < cap.Length; i++)
         {
-            k.Taper(p + V(0, -0.1f, 0), p + V(0, 0.3f * s, 0), 0.07f * s, 0.055f * s, 7, stem).Taper(p + V(0, 0.27f * s, 0), p + V(0, 0.3f * s, 0), 0.23f * s, 0.24f * s, 10, stem.Darkened(0.15f))
-             .Blob(p + V(0, 0.3f * s, 0), V(0.25f, 0.17f, 0.25f) * s, cap, 0.05f, 2);
-            for (int i = 0; i < 5; i++) k.Blob(p + V(MathF.Cos(i * 2.4f) * 0.15f, 0.445f - 0.012f * i, MathF.Sin(i * 2.4f) * 0.15f) * s, V(0.035f, 0.02f, 0.035f) * s, stem, 0, 0);
+            float a = i / (cap.Length - 1f) * 1.68f;
+            cap[i] = new Vector2(MathF.Sin(a) * radius, MathF.Cos(a) * rise);
         }
+        k.Use(Flora.Cap).Lathe(top, cap, sides, Colors.White, Colors.White);
+    }
+
+    /// <summary>Champignon luisant : pied grêle, chapeau en cloche dont le bord éclaire.</summary>
+    private static void LampCap(MeshKit k, Vector3 at, float height, float radius, Vector3 lean)
+    {
+        // L'opacité dit ce qui ne luit pas (voir prop.gdshaderinc).
+        Color dim = new(0.16f, 0.42f, 0.44f, 0.75f), rim = new(0.42f, 0.95f, 0.86f, 0.1f), foot = new(0.55f, 0.62f, 0.56f, 0.95f);
+        k.Use(Flora.Stem).Lathe(at, [new(radius * 0.13f, height), new(radius * 0.15f, height * 0.5f), new(radius * 0.26f, -0.05f)], 6, new Color(0.6f, 0.95f, 0.88f, 0.45f), foot, lean);
+        Vector3 top = at + lean + V(0, height, 0);
+        k.Use(Flora.Gills).Lathe(top, [new(radius * 0.12f, radius * 0.45f), new(radius * 0.94f, -radius * 0.28f)], 9, rim, rim, default, true);
+        k.Use(Flora.Bell).Lathe(top, [new(0, radius * 0.95f), new(radius * 0.42f, radius * 0.8f), new(radius * 0.74f, radius * 0.38f), new(radius * 0.92f, -radius * 0.1f), new(radius * 1.04f, -radius * 0.32f)], 9, dim, rim);
     }
 }
