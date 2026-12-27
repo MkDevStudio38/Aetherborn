@@ -22,8 +22,11 @@ public partial class Humanoid
     private void BuildBreed()
     {
         if (_look.Breed == Breed.Skeleton) BuildSkeleton(); else BuildGuardian();
-        _foreR.AddChild(_held = new MeshInstance3D { Position = V(0, -0.28f, 0), Rotation = V(-1.75f, 0, 0) });
-        _foreL.AddChild(_offhand = new MeshInstance3D { Position = V(0, -0.28f, -0.02f), Rotation = V(-1.3f, 0, 0) });
+        // Pieds et mains ne font qu'un avec l'os qui les porte.
+        (_handR, _handL) = (Joint(_foreR, V(0, -0.24f, 0), null), Joint(_foreL, V(0, -0.24f, 0), null));
+        (_footR, _footL) = (Joint(_shinR, V(0, -0.37f, 0), null), Joint(_shinL, V(0, -0.37f, 0), null));
+        _handR.AddChild(_held = new MeshInstance3D { Position = V(0, -0.04f, 0), Rotation = V(-1.75f, 0, 0) });
+        _handL.AddChild(_offhand = new MeshInstance3D { Position = V(0, -0.04f, -0.02f), Rotation = V(-1.3f, 0, 0) });
     }
 
     private static readonly System.Collections.Generic.Dictionary<string, Mesh> SkeletonParts = [];
@@ -47,11 +50,12 @@ public partial class Humanoid
     {
         _torso = BoneJoint(this, V(0, 0.86f, 0), "torso");
         _torso.AddChild(new MeshInstance3D { Mesh = SkeletonParts["pagne"], MaterialOverride = SkinOf("squelette", null, _look.Skin) });
-        _head = BoneJoint(_torso, V(0, 0.615f, 0), "head");
+        _chest = Joint(_torso, Vector3.Zero, null);
+        _head = BoneJoint(_chest, V(0, 0.615f, 0), "head");
         // Lueur de l'élément au fond des orbites.
         Shine(_head, k => k.Blob(V(0.030f, 0.127f, -0.066f), Vector3.One * 0.0085f, _look.Glow.Lightened(0.3f), 0).Blob(V(-0.030f, 0.127f, -0.066f), Vector3.One * 0.0085f, _look.Glow.Lightened(0.3f), 0));
-        _armR = BoneJoint(_torso, V(0.19f, 0.515f, 0), "arm");
-        _armL = BoneJoint(_torso, V(-0.19f, 0.515f, 0), "arm", true);
+        _armR = BoneJoint(_chest, V(0.19f, 0.515f, 0), "arm");
+        _armL = BoneJoint(_chest, V(-0.19f, 0.515f, 0), "arm", true);
         _foreR = BoneJoint(_armR, V(0, -0.28f, 0), "fore", true);
         _foreL = BoneJoint(_armL, V(0, -0.28f, 0), "fore");
         _legR = BoneJoint(this, V(0.088f, 0.84f, 0), "leg");
@@ -75,7 +79,8 @@ public partial class Humanoid
                 k.Taper(V(x, y, 0.2f), V(x * 1.9f, y + 0.3f, 0.52f - i / 3 * 0.12f), 0.06f, 0, 5, glow, 0, 1, glow.Lightened(0.5f));
             }
         });
-        _head = Joint(_torso, V(0, 0.66f, -0.06f), k => k.Use(Tex.Rock).Blob(V(0, 0.13f, 0), V(0.21f, 0.21f, 0.2f), light, 0.16f, 3, 9).Blob(V(0, 0.2f, -0.07f), V(0.17f, 0.055f, 0.12f), dark, 0.16f, 3, 9)
+        _chest = Joint(_torso, Vector3.Zero, null);
+        _head = Joint(_chest, V(0, 0.66f, -0.06f), k => k.Use(Tex.Rock).Blob(V(0, 0.13f, 0), V(0.21f, 0.21f, 0.2f), light, 0.16f, 3, 9).Blob(V(0, 0.2f, -0.07f), V(0.17f, 0.055f, 0.12f), dark, 0.16f, 3, 9)
             .Taper(V(0.12f, 0.22f, 0), V(0.3f, 0.42f, 0.05f), 0.06f, 0, 8, dark).Taper(V(-0.12f, 0.22f, 0), V(-0.3f, 0.42f, 0.05f), 0.06f, 0, 8, dark));
         Shine(_head, k => k.Blob(V(0.065f, 0.135f, -0.15f), V(0.026f, 0.012f, 0.02f), glow.Lightened(0.4f), 0).Blob(V(-0.065f, 0.135f, -0.15f), V(0.026f, 0.012f, 0.02f), glow.Lightened(0.4f), 0));
         Node3D Limb(Node3D parent, Vector3 at, float upper, float lower, float w, bool foot, out Node3D end)
@@ -87,8 +92,8 @@ public partial class Humanoid
             Shine(end, k => k.Blob(V(0, 0.015f, 0), V(w * 0.86f, 0.06f, w * 0.86f), glow, 0.18f, 2, 6));
             return top;
         }
-        _armR = Limb(_torso, V(0.43f, 0.5f, 0), 0.3f, 0.27f, 0.12f, false, out _foreR);
-        _armL = Limb(_torso, V(-0.43f, 0.5f, 0), 0.3f, 0.27f, 0.12f, false, out _foreL);
+        _armR = Limb(_chest, V(0.43f, 0.5f, 0), 0.3f, 0.27f, 0.12f, false, out _foreR);
+        _armL = Limb(_chest, V(-0.43f, 0.5f, 0), 0.3f, 0.27f, 0.12f, false, out _foreL);
         _legR = Limb(this, V(0.17f, 0.84f, 0), 0.41f, 0.37f, 0.13f, true, out _shinR);
         _legL = Limb(this, V(-0.17f, 0.84f, 0), 0.41f, 0.37f, 0.13f, true, out _shinL);
     }
@@ -127,17 +132,14 @@ public partial class Humanoid
         if (Guard <= 0) return;
         float k = Smooth(Guard);
         // Chaque avant-bras part vers l'avant ; celui de droite tourne pour coucher le bâton vers la gauche.
-        static Basis Along(Vector3 arm, Vector3 front)
-        {
-            Vector3 y = -arm.Normalized(), z = -(front - y * front.Dot(y)).Normalized();
-            return new Basis(y.Cross(z), y, z);
-        }
         Basis right = new Basis(Vector3.Back, 0.35f) * new Basis(Vector3.Right, 0.95f), left = new Basis(Vector3.Back, -0.3f) * new Basis(Vector3.Right, 1.15f);
         _armR.Quaternion = _armR.Quaternion.Slerp(right.GetRotationQuaternion(), k);
         _foreR.Quaternion = _foreR.Quaternion.Slerp((right.Inverse() * Along(V(-0.15f, 0.35f, -0.9f), V(-0.88f, 0.42f, 0))).GetRotationQuaternion(), k);
         _armL.Quaternion = _armL.Quaternion.Slerp(left.GetRotationQuaternion(), k);
         _foreL.Quaternion = _foreL.Quaternion.Slerp((left.Inverse() * Along(V(-0.1f, 0.75f, -0.65f), V(0.9f, 0, 0))).GetRotationQuaternion(), k);
-        _torso.Rotation += V(-0.05f * k, 0, 0);
+        _handR.Quaternion = _handR.Quaternion.Slerp(Quaternion.Identity, k);
+        _handL.Quaternion = _handL.Quaternion.Slerp(Quaternion.Identity, k);
+        _chest.Rotation += V(-0.05f * k, 0, 0);
     }
 
     private void PoseGuard()
@@ -151,7 +153,8 @@ public partial class Humanoid
         if (Guard <= 0) return;
         _armL.Quaternion = _armL.Quaternion.Slerp(upper.GetRotationQuaternion(), k);
         _foreL.Quaternion = _foreL.Quaternion.Slerp((upper.Inverse() * new Basis(Vector3.Back, Rise) * across).GetRotationQuaternion(), k);
-        _torso.Rotation += V(-0.06f * k, -0.18f * k, 0);
+        _handL.Quaternion = _handL.Quaternion.Slerp(Quaternion.Identity, k);
+        _chest.Rotation += V(-0.06f * k, -0.18f * k, 0);
         _head.Rotation += V(0, 0.18f * k, 0);
     }
 
@@ -163,6 +166,8 @@ public partial class Humanoid
         float k = MathF.Sin(MathF.Min(Casting * 1.6f, 1) * MathF.PI / 2) * (Casting > 0.75f ? (1 - Casting) * 4 : 1);
         _armL.Rotation = _armL.Rotation.Lerp(V(1.65f, 0.1f, 0.12f), k);
         _foreL.Rotation = _foreL.Rotation.Lerp(V(0.05f, 0, 0), k);
-        _torso.Rotation += V(0, -0.35f * k, 0);
+        _handL.Rotation = _handL.Rotation.Lerp(V(0.9f, 0, 0), k);
+        _chest.Rotation += V(0, -0.35f * k, 0);
+        _head.Rotation += V(0, 0.3f * k, 0);
     }
 }

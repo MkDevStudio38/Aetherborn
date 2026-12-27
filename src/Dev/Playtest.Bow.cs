@@ -162,6 +162,7 @@ public partial class Playtest
         foreach (Farm.Critter c in Farm.Critter.All(GetTree()).ToArray()) F.Dismiss(c);
         Vector3 glade = P.GlobalPosition + north * 11;
         var prey = new Farm.Critter("cerf", 0, null) { Position = glade with { Y = W.Gen.Height(glade.X, glade.Z) + 0.1f }, ProcessMode = ProcessModeEnum.Disabled };
+        prey.Setup(W, P, F);
         W.AddChild(prey);
         float alive = prey.Health;
         await Loose(58, () => prey.Heart);

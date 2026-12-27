@@ -10,7 +10,6 @@ public partial class Humanoid
     public bool Rides;
     /// <summary>De combien le bassin descend en selle.</summary>
     public const float Mounted = 0.42f;
-    private Vector3 _seatR, _seatL;
 
     private void PoseRide()
     {
@@ -23,6 +22,7 @@ public partial class Humanoid
         _shinR.Rotation = _shinL.Rotation = V(-0.95f, 0, 0);
         _armR.Rotation = V(0.75f, 0, -0.05f); _armL.Rotation = V(0.75f, 0, 0.05f);
         _foreR.Rotation = _foreL.Rotation = V(0.75f, 0, 0);
+        _footR.Rotation = _footL.Rotation = V(0.1f, 0, 0);
     }
 
     /// <summary>Teinte tout le corps et ses habits : une ombre dans une armure.</summary>
