@@ -28,7 +28,7 @@ public partial class Humanoid
     private Vector3 _seatR, _seatL, _hipRest;
     private float _thigh, _calf, _ankle, _size = 1;
     /// <summary>Avancement du cycle, de 0 à 1 : le pied droit se pose à 0, le gauche à 0,5.</summary>
-    private float _cycle, _moving, _hipYaw, _air, _swim, _guarded, _squat, _squatSpeed, _fall;
+    private float _cycle, _moving, _hipYaw, _air, _swim, _guarded, _squat, _squatSpeed, _fall, _pace, _up;
     private Vector2 _way = new(0, 1), _velocity, _lean;
     private float _yawBefore, _spin;
     private bool _started;
@@ -94,6 +94,7 @@ public partial class Humanoid
         _jolt = _jolt.LimitLength(0.6f);
         _squat = Math.Clamp(_squat + _squatSpeed * dt, -0.05f, 0.42f);
         _squatSpeed += (-_squat * 150 - _squatSpeed * 19) * dt;
+        if (!grounded) _up = Mathf.Lerp(_up, Math.Clamp(Rise / 6, -1, 1), _air <= 0 ? 1 : Damp(20, dt));       // gardé à l'atterrissage, le temps du fondu
         _air = Mathf.MoveToward(_air, grounded || swimming ? 0 : 1, dt * (grounded ? 9 : 7));
         _swim = Mathf.MoveToward(_swim, swimming ? 1 : 0, dt * 4);
         _guarded = Mathf.Lerp(_guarded, MathF.Max(Alert, Guard), Damp(7, dt));
@@ -104,10 +105,15 @@ public partial class Humanoid
         float moving = Ease(0.05f, 0.9f, pace);
         if (_moving < 0.05f && moving > 0.1f) _cycle = _cycle is > 0.05f and < 0.55f ? 0.18f : 0.68f;        // un pied quitte le sol tout de suite
         _moving = Mathf.Lerp(_moving, moving, Damp(moving > _moving ? 18 : 9, dt));
+        // L'allure change en deux ou trois dixièmes de seconde, même quand la vitesse tombe d'un coup.
+        _pace = _moving < 0.05f ? pace : Mathf.Lerp(_pace, pace, Damp(pace > _pace ? 14 : 8, dt));
+        float stepping = pace;
+        pace = _pace;
         float m = _moving, run = Ease(2.0f, 4.2f, pace), sprint = Ease(5.0f, 7.2f, pace), aside = MathF.Abs(way.X);
         float length = MathF.Max(0.5f, 0.6f + 0.55f * pace - 0.0157f * pace * pace) * (1 - 0.18f * aside - 0.12f * MathF.Max(0, -way.Y));
         float planted = Mathf.Lerp(Mathf.Lerp(0.62f, 0.33f, run), 0.25f, sprint);
-        _cycle = (_cycle + dt * pace / length) % 1;
+        // En l'air la foulée attend : la jambe partie devant se posera la première.
+        if (grounded || swimming) _cycle = (_cycle + dt * MathF.Max(stepping, pace * 0.6f * m) / length) % 1;
 
         // En crabe, le bassin tourne vers la marche et le buste reste de face.
         float heading = MathF.Atan2(way.X, way.Y);
@@ -119,7 +125,9 @@ public partial class Humanoid
         float still = 1 - m, breath = MathF.Sin(_life * 1.9f), shift = MathF.Sin(_life * 0.55f) + 0.35f * MathF.Sin(_life * 0.23f + 1);
         float calm = still * (1 - _guarded);
         Vector3 hips = _hipRest;
-        hips.Y += (-0.020f * still - 0.055f * _guarded - Mathf.Lerp(0.030f, 0.062f, run) * m + Wave(2 * (_cycle - mid)) * Mathf.Lerp(0.017f, -0.040f, run) * m + breath * 0.003f * still) * _size;
+        // Sous une robe longue, les pas restent petits et les genoux droits : la jupe est raide.
+        float free = _look.Gown == null ? 1 : 0.4f;
+        hips.Y += (-0.020f * still * free - 0.055f * _guarded * free - Mathf.Lerp(0.030f, 0.062f, run) * m * free + Wave(2 * (_cycle - mid)) * Mathf.Lerp(0.017f, -0.040f, run) * m + breath * 0.003f * still) * _size;
         hips.Y -= _squat * _size;
         hips += new Vector3(Wave(_cycle - mid) * Mathf.Lerp(0.024f, 0.012f, run) * m + shift * 0.040f * calm, 0, 0) * _size;
         if (_guarded > 0) hips += new Vector3(MathF.Sin(_life * 2.3f) * 0.012f, MathF.Cos(_life * 4.6f) * 0.006f, 0) * _guarded * still;
@@ -157,7 +165,7 @@ public partial class Humanoid
             Vector3 walk = pelvic * V(side * wide, 0, 0) + to * x + V(0, y, 0);
             // À l'arrêt : un pied un peu en avant, ouvert ; en garde, plus écarté et plus fendu.
             Vector3 stand = V(side * Mathf.Lerp(0.130f, 0.160f, _guarded), 0, side * Mathf.Lerp(0.065f, 0.17f, _guarded) - 0.01f);
-            return (stand.Lerp(walk, m) * _size, tilt * m, Mathf.Lerp(-side * Mathf.Lerp(0.26f, 0.32f, _guarded), turned - side * 0.06f, m));
+            return (stand.Lerp(walk, m) * free * _size, tilt * m * free, free * Mathf.Lerp(-side * Mathf.Lerp(0.26f, 0.32f, _guarded), turned - side * 0.06f, m));
         }
         (Vector3 at, float pitch, float toe) right = Place(1, _cycle), left = Place(-1, (_cycle + 0.5f) % 1);
         bool touching = _air <= 0 && !swimming && !Rides && m > 0.3f;
@@ -171,7 +179,7 @@ public partial class Humanoid
         if (_air > 0)
         {
             // Au décollage une jambe pousse encore ; en l'air elles se regroupent ; avant le sol elles se tendent vers lui.
-            float up = Math.Clamp(Rise / 6, -1, 1), tuck = 1 - up * up, stretch = MathF.Max(0, -up), k = Smooth(_air);
+            float up = _up, tuck = 1 - up * up, stretch = MathF.Max(0, -up), k = Smooth(_air);
             Vector3 lead = to * (0.10f + 0.22f * m), trail = to * (-0.12f - 0.30f * m);
             bool first = _cycle is > 0.25f and < 0.75f;                 // la jambe déjà levée passe devant
             Vector3 high = lead + V(0, 0.16f + 0.22f * tuck + 0.12f * MathF.Max(0, up) - 0.16f * stretch, 0), low = trail + V(0, 0.02f + 0.20f * tuck + 0.02f * stretch, 0);
@@ -225,7 +233,7 @@ public partial class Humanoid
         if (_air > 0)
         {
             // Les bras montent à l'élan, puis s'écartent pour l'équilibre.
-            float k = Smooth(_air), up = Math.Clamp(Rise / 6, -1, 1), drop = MathF.Max(0, -up), flail = Rise < -9 ? MathF.Sin(_life * 13) * 0.35f : 0;
+            float k = Smooth(_air), up = _up, drop = MathF.Max(0, -up), flail = Rise < -9 ? MathF.Sin(_life * 13) * 0.35f : 0;
             Lean(_armR, V(0.35f + 0.55f * up + flail, 0, 0.45f + 0.55f * drop), k); Lean(_armL, V(0.55f + 0.65f * up - flail, 0, -0.50f - 0.65f * drop), k);
             Lean(_foreR, V(0.75f - 0.25f * drop, 0.2f, 0), k); Lean(_foreL, V(0.85f - 0.35f * drop, -0.2f, 0), k);
         }
@@ -240,6 +248,13 @@ public partial class Humanoid
             _handL.Rotation = V(-0.10f, 0, 0);
         }
     }
+
+    /// <summary>Chevilles dans le monde, la droite puis la gauche.</summary>
+    public (Vector3 Right, Vector3 Left) Feet => (_footR.GlobalPosition, _footL.GlobalPosition);
+    /// <summary>Hauteur de la cheville au-dessus de la semelle, pied à plat.</summary>
+    public float Ankle => _ankle * Scale.Y;
+    /// <summary>Orientation de toutes les articulations : deux images voisines ne doivent jamais s'écarter beaucoup.</summary>
+    public Quaternion[] Stance => [_torso.Quaternion, _chest.Quaternion, _head.Quaternion, _armR.Quaternion, _foreR.Quaternion, _armL.Quaternion, _foreL.Quaternion, _legR.Quaternion, _shinR.Quaternion, _legL.Quaternion, _shinL.Quaternion];
 
     private static Vector2 Turned(Vector2 v, float yaw)
     {

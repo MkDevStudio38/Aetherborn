@@ -7,16 +7,15 @@ uniform float curl = 0.0;       // cambrure vers l'arrière, en radians du haut 
 uniform float trail = 0.0;      // traîne de côté
 uniform float flap = 0.2;       // ampleur des ondes
 uniform float beat = 0.0;       // avancement des ondes : il vient du jeu, leur cadence suit la course
+uniform float size = 1.08;      // longueur de l'étoffe
 global uniform vec3 ambient_sky;
 
 varying vec3 ambient;
 
-const float LONG = 1.08;
-
 void vertex() {
-	float s = clamp(-VERTEX.y, 0.0, LONG), v = s / LONG;
+	float s = clamp(-VERTEX.y, 0.0, size), v = s / size;
 	// Arc de cercle : la longueur de l'étoffe ne change pas.
-	float a = curl * v, k = max(abs(curl), 0.001) / LONG;
+	float a = curl * v, k = max(abs(curl), 0.001) / size;
 	vec3 down = vec3(0.0, -sin(a) / k, (1.0 - cos(a)) / k * 1.0);
 	vec3 off = vec3(0.0, down.y + s, down.z);
 	float wave = sin(beat * 2.0 - s * 5.5 + VERTEX.x * 3.0) * 0.055 + sin(beat * 3.3 - s * 9.0 - VERTEX.x * 6.0) * 0.022;
