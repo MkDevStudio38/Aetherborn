@@ -6,7 +6,7 @@ using Godot;
 
 namespace Aetherborn.Items;
 
-public enum ToolKind { None, Axe, Pickaxe, Sword, Hoe }
+public enum ToolKind { None, Axe, Pickaxe, Sword, Hoe, Bow }
 
 public enum EquipSlot { None, Head, Chest, Feet, Neck, Shield }
 
@@ -35,6 +35,14 @@ public sealed record ItemDef(string Id, string Name, string Info)
     /// <summary>Bouclier ou arme qui pare : part d'un coup arrêtée une fois levé, en pour cent, et énergie dépensée par point de dégât.</summary>
     public float Block { get; init; }
     public float Burden { get; init; }
+    /// <summary>Arc : secondes pour le bander à fond.</summary>
+    public float DrawTime { get; init; }
+    /// <summary>Se tire à l'arc. Ses dégâts s'ajoutent à ceux de l'arc.</summary>
+    public bool Ammo { get; init; }
+    /// <summary>Chance de la retrouver entière après avoir touché ; nulle, elle ne sert qu'une fois.</summary>
+    public float Keep { get; init; }
+    /// <summary>Nombre que le héros peut porter en tout ; 0 : tant qu'il a de la place.</summary>
+    public int Carry { get; init; }
     public float MoreHealth { get; init; }
     public float MoreEther { get; init; }
     /// <summary>Puissance des sorts en plus, en pour cent. Limitée à <see cref="Element"/> s'il est précisé.</summary>
@@ -47,7 +55,9 @@ public sealed record ItemDef(string Id, string Name, string Info)
         get
         {
             var l = new List<string>();
-            if (Tool != ToolKind.None) l.Add($"{Damage:0} dégâts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
+            if (Tool == ToolKind.Bow) l.Add($"{Damage:0} dégâts, plus ceux de la flèche");
+            else if (Ammo) l.Add($"+{Damage:0} dégâts{(Element == Element.None ? "" : ", enflamme sa cible")}, {Carry} au plus dans le carquois");
+            else if (Tool != ToolKind.None) l.Add($"{Damage:0} dégâts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
             if (Block > 0) l.Add($"Pare {Block:0} % des coups de face");
             if (Armor > 0) l.Add($"Armure {Armor:0} %");
             if (MoreHealth > 0) l.Add($"+{MoreHealth:0} vie");
@@ -126,6 +136,7 @@ public static class Catalog
             Amulet(Element.Fire, "Une braise y dort."), Amulet(Element.Water, "Froide, même au soleil."),
             Amulet(Element.Earth, "Pèse plus lourd qu'elle n'en a l'air."), Amulet(Element.Air, "Elle bourdonne avant l'orage."),
             .. Shields.Items,
+            .. Archery.Items,
             .. Works.Items,
             .. Farm.Goods.Items,
             .. Spoils.Items,
@@ -154,6 +165,7 @@ public static class Catalog
         new("baton", 1, ("bois", 4), ("cristal", 3), ("fibre", 3)) { Job = Job.Alchemist, Xp = 20 },
         new("fiole_ether", 1, ("cristal", 1), ("champignon", 2)) { Job = Job.Alchemist, Xp = 12 },
         .. Shields.Recipes,
+        .. Archery.Recipes,
         .. Works.Recipes,
         .. Farm.Goods.Recipes,
         .. Spoils.Recipes,

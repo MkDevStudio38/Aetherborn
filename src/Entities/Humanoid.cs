@@ -83,6 +83,7 @@ public partial class Humanoid : Node3D
 
     public void Hold(string? item)
     {
+        if (TakeBow(item)) return;
         _held.Mesh = item == null ? null : ItemMeshes.Get(item == "torche" ? "torche_tenue" : item);
         bool tool = item == "marteau" || item != null && Items.Catalog.Items[item].Tool != Items.ToolKind.None;
         // Tranchant de la hache et pointe de la pioche vers l'avant.
@@ -131,7 +132,7 @@ public partial class Humanoid : Node3D
         _torso.Rotation += V(0, shift * 0.05f + _glance * 0.15f, shift * 0.025f);
         _torso.Scale = V(1 + breath * 0.5f, 1, 1 + breath);
         _head.Rotation = V(0.09f * _blend + breath + Nod, s * 0.06f * _blend + _glance, -shift * 0.03f);
-        _armL.Rotation = _offhand.Mesh != null ? V(1.15f + s * 0.08f, 0.1f, -0.1f) : V(s * stride * 0.85f + shift * 0.05f, 0, -0.1f - breath * 1.6f);
+        _armL.Rotation = _offhand.Mesh != null && !Archer ? V(1.15f + s * 0.08f, 0.1f, -0.1f) : V(s * stride * 0.85f + shift * 0.05f, 0, -0.1f - breath * 1.6f);
         _foreL.Rotation = V(0.3f + 0.5f * _blend, 0, 0);
         _armR.Rotation = V(-s * stride * 0.85f - shift * 0.05f, 0, 0.1f + breath * 1.6f);
         _foreR.Rotation = V(0.35f + 0.5f * _blend, 0, 0);
@@ -186,6 +187,7 @@ public partial class Humanoid : Node3D
         if (_shield != null || Staff) PoseGuard();
         if (Casting > 0) PoseCasting();
         if (_cape != null) _cape.Rotation = V(-0.08f - 0.5f * _blend + s * 0.05f * _blend - (grounded ? 0 : 0.35f), MathF.Sin(_life * 1.1f) * 0.05f, MathF.Sin(_life * 1.7f) * 0.05f) + V(-0.07f - MathF.Sin(_life * 2.3f) * 0.05f - MathF.Sin(_life * 5.3f) * 0.02f, 0, 0);
+        if (Archer) PoseBow(dt);
         PoseSkin();
     }
 

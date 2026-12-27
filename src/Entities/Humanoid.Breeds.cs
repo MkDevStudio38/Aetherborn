@@ -100,6 +100,7 @@ public partial class Humanoid
         _helmet.Mesh = worn[EquipSlot.Head]?.Id is { } helmet ? ItemMeshes.Get(helmet + "#porte") : null;
         if (_shield == null) { _foreL.AddChild(_shield = new MeshInstance3D()); RollShield(0); }
         _shield.Mesh = worn[EquipSlot.Shield]?.Id is { } shield ? ItemMeshes.Get(shield) : null;
+        _shield.Visible = !Archer;
         ShowLayer("plastron", worn[EquipSlot.Chest]?.Id);
         ShowLayer("bottes", worn[EquipSlot.Feet]?.Id);
     }

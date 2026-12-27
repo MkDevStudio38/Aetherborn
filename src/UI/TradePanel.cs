@@ -99,7 +99,7 @@ public partial class TradePanel : Control
                 {
                     bool rich = gold >= w.Price;
                     _list.AddChild(Row(w.Item, w.Lot, left > 0 ? $"Reste {left}" : "Épuisé, reviens demain", Price(w.Price, rich),
-                        Deal("Acheter", left > 0 && rich, () => _stall.Buy(_player.Bag, w), () => _events.OnItemGained(w.Item, w.Lot))));
+                        Deal("Acheter", left > 0 && rich, () => _stall.Buy(_player.Bag, w), () => _events.OnItemGained(w.Item, w.Lot), w.Item)));
                 }
                 break;
             case Tab.Sell:
@@ -136,14 +136,14 @@ public partial class TradePanel : Control
         return first;
     }
 
-    private Button Deal(string text, bool can, Func<Deal> act, Action? done = null)
+    private Button Deal(string text, bool can, Func<Deal> act, Action? done = null, string? wanted = null)
     {
         var b = new Button { Text = text, Disabled = !can, CustomMinimumSize = new Vector2(text == "Tout" ? 62 : 104, 42), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         b.Pressed += () =>
         {
             Deal result = act();
             if (result == Villages.Deal.Done) { Sfx.Play("pieces", 0.7f); done?.Invoke(); _events.OnFeat("commerce"); }
-            Refresh(result switch { Villages.Deal.NoRoom => "Ton sac est plein.", Villages.Deal.NoCoin => "Il te manque des pièces.", Villages.Deal.NoPurse => "Le marchand n'a plus assez d'or.", _ => " " });
+            Refresh(result switch { Villages.Deal.NoRoom => wanted == null ? "Ton sac est plein." : _player.Bag.Refusal(wanted), Villages.Deal.NoCoin => "Il te manque des pièces.", Villages.Deal.NoPurse => "Le marchand n'a plus assez d'or.", _ => " " });
         };
         return b;
     }

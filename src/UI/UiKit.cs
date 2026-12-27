@@ -127,7 +127,7 @@ public static class UiKit
         foreach (ItemDef item in Catalog.Items.Values)
         {
             ArrayMesh mesh = ItemMeshes.Get(item.Id);
-            bool slender = item.Tool != ToolKind.None || item.Id == "torche";
+            bool slender = item.Tool != ToolKind.None || item.Ammo || item.Id == "torche";
             Basis pose = slender ? new Basis(Vector3.Back, -0.75f) * new Basis(Vector3.Up, 0.15f) : new Basis(Vector3.Right, 0.5f) * new Basis(Vector3.Up, -0.5f);
             Aabb box = new Transform3D(pose, Vector3.Zero) * mesh.GetAabb();
             float scale = 0.86f / MathF.Max(box.Size.X, box.Size.Y) * (slender ? 1.12f : 1f);

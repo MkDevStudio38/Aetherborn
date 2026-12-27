@@ -92,6 +92,7 @@ public sealed class Objectives
         new("Récolte ton champ quand il est mûr", "feat", "moisson", 1),
         new("Apprivoise un animal en lui offrant trois fois à manger", "feat", "apprivoise", 1),
         new("Bâtis ta maison et passes-y la nuit dans ton lit", "feat", "nuit", 1),
+        new("Un trappeur campe dans la nature : apprends à tirer à l'arc", "learn", "archerie", 1),
     ];
 
     private readonly GameEvents _events;
