@@ -245,7 +245,7 @@ public partial class Playtest
                     if (g.Depth == null) thing.Y = W.Gen.Height(thing.X, thing.Z);
                     await Reach(thing);
                     await Shot(shot);
-                    string prompt = P.Near?.Prompt ?? "rien";
+                    string prompt = P.Near?.Prompt ?? $"rien, à {P.GlobalPosition.DistanceTo(thing):0.0} m, vie {P.Health:0}, au sol {P.IsOnFloor()}, libre {P.Controllable}";
                     await Press(Key.E);
                     Check(Q.Journal.Reached(a, i), $"{g.Text} ({prompt})");
                     await Frames(12);

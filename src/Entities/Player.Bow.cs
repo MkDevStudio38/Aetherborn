@@ -140,7 +140,7 @@ public partial class Player
     {
         _focus = Mathf.Lerp(_focus, Drawing ? 1 : 0, 1 - MathF.Exp(-dt * 7));
         if (_focus < 0.002f) _focus = 0;
-        Camera.Fov = Mathf.Lerp(RestFov, AimFov, _focus);
+        Camera.Fov = Mathf.Lerp(RestFov + _wide, AimFov, _focus);
         _body.Draw = Tension;
         _body.Aim = _pitch;
         if (Bow != null) _body.Nock(Nocked?.Id, Nocked is { } a ? Bag.CountOf(a.Id) : 0);

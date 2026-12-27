@@ -115,22 +115,23 @@ public partial class Humanoid
     /// <param name="reach">1 : la main droite tient la corde ; 0 : elle va chercher la flèche suivante au carquois.</param>
     private void Sight(float pull, bool drawn, float reach)
     {
-        const float Side = 0.95f, Hips = 0.3f;
-        float lean = Math.Clamp(Aim, -0.9f, 0.9f);
+        // En selle, les jambes restent au cheval : seul le buste se tourne vers la cible, et de moins en moins de profil quand elle est à droite.
+        float twist = Rides ? Twist : 0, side = 0.95f - Math.Clamp(-twist * 0.6f, 0, 0.8f), lean = Math.Clamp(Aim, -0.9f, 0.9f);
+        var face = new Quaternion(Vector3.Up, twist);
         // Le bassin accompagne un peu, la poitrine fait le reste.
-        _torso.Quaternion = (_torso.Quaternion.Normalized() * new Quaternion(Vector3.Up, -Hips)).Normalized();
-        Quaternion turn = (new Quaternion(Vector3.Right, lean * 0.45f) * new Quaternion(Vector3.Up, -Side)).Normalized();
+        _torso.Quaternion = (_torso.Quaternion.Normalized() * new Quaternion(Vector3.Up, Rides ? 0 : -0.3f)).Normalized();
+        Quaternion turn = (face * new Quaternion(Vector3.Right, lean * 0.45f) * new Quaternion(Vector3.Up, -side)).Normalized();
         Vector3 swell = _chest.Scale;
         _chest.Basis = new Basis((_torso.Quaternion.Inverse() * turn).Normalized()).Scaled(swell);
-        _head.Quaternion = (turn.Inverse() * new Quaternion(Vector3.Right, lean * 0.8f)).Normalized();
-        Vector3 way = V(0, MathF.Sin(lean), -MathF.Cos(lean));
+        _head.Quaternion = (turn.Inverse() * face * new Quaternion(Vector3.Right, lean * 0.8f)).Normalized();
+        Vector3 way = face * V(0, MathF.Sin(lean), -MathF.Cos(lean));
         Transform3D body = Within(_chest), inside = body.AffineInverse();
         // La flèche passe sous l'œil droit : la main droite vient toucher le menton.
-        Vector3 cheek = body * _head.Position + V(0.035f, 0.045f, -0.085f), grip = cheek + way * (Brace + Pull);
-        Grasp(false, inside * grip, inside.Basis * V(-1, -0.6f, 0));
-        Vector3 cord = drawn ? grip - way * (Brace + Pull * pull) : cheek + V(0.05f, 0, 0.08f);
+        Vector3 cheek = body * _head.Position + face * V(0.035f, 0.045f, -0.085f), grip = cheek + way * (Brace + Pull);
+        Grasp(false, inside * grip, inside.Basis * (face * V(-1, -0.6f, 0)));
+        Vector3 cord = drawn ? grip - way * (Brace + Pull * pull) : cheek + face * V(0.05f, 0, 0.08f);
         Vector3 quiver = _chest.Transform.AffineInverse() * (_quiver!.Transform * V(0, 0.52f, 0));
-        Grasp(true, (inside * cord).Lerp(quiver, 1 - reach), inside.Basis * V(1, 0.15f, 0.7f));
+        Grasp(true, (inside * cord).Lerp(quiver, 1 - reach), inside.Basis * (face * V(1, 0.15f, 0.7f)));
     }
 
     /// <summary>Oriente l'arc, plie ses branches et tend la corde.</summary>
@@ -138,7 +139,7 @@ public partial class Humanoid
     {
         Quaternion fore = Within(_handL).Basis.GetRotationQuaternion();
         // Au repos, il pend au bout du bras, à l'horizontale, l'arrière écarté de la cape ; en joue, il est droit, à peine incliné.
-        Quaternion carried = new Quaternion(Vector3.Up, -0.38f) * new Quaternion(Vector3.Right, -1.45f), level = fore.Inverse() * (new Quaternion(Vector3.Right, Math.Clamp(Aim, -0.9f, 0.9f)) * new Quaternion(Vector3.Back, -0.12f));
+        Quaternion carried = new Quaternion(Vector3.Up, -0.38f) * new Quaternion(Vector3.Right, -1.45f), level = fore.Inverse() * (new Quaternion(Vector3.Up, Rides ? Twist : 0) * new Quaternion(Vector3.Right, Math.Clamp(Aim, -0.9f, 0.9f)) * new Quaternion(Vector3.Back, -0.12f));
         _bow!.Quaternion = carried.Normalized().Slerp(level.Normalized(), k);
         float shiver = MathF.Sin(_loosed * 90) * _twang * 0.03f, bend = Bend * _pulled + shiver * 0.5f;
         _limbUp.Rotation = V(bend, 0, 0);

@@ -18,8 +18,8 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 | G | Porter un coup puissant, une fois la technique apprise |
 | A | Lancer le sort choisi |
 | R | Changer de sort |
-| T | Changer de flèche, un arc en main |
 | H | Siffler Tonnerre, le cheval, une fois retrouvé. En selle : Maj pour galoper, Espace pour sauter, E pour descendre |
+| T | Changer de flèche, un arc en main |
 | E | Moissonner, nourrir ou emmener une bête, ramasser, ouvrir un coffre ou une porte, parler, commercer, dormir |
 | Tab | Sac, équipement et fabrication |
 | C | Compétences |
@@ -69,7 +69,7 @@ Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour
 - Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
 - Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
 - Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
-- Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer et lancer des sorts en selle.
+- Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer, tirer à l'arc et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.

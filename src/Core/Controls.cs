@@ -10,7 +10,7 @@ public static class Controls
     public const string Forward = "avancer", Back = "reculer", Left = "gauche", Right = "droite", Jump = "sauter", Sprint = "courir",
         Attack = "frapper", Use = "utiliser", Interact = "ramasser", Bag = "inventaire", Torch = "torche", Pause = "pause", Stats = "mesures",
         Cast = "sort", NextSpell = "sort_suivant", Skills = "competences", Quests = "quetes", Jobs = "metiers", Recipes = "recettes", Build = "construire", Matter = "matiere",
-        Lore = "savoirs", Dodge = "esquiver", Smash = "coup_puissant", Whistle = "siffler", NextArrow = "fleche_suivante";
+        Lore = "savoirs", Dodge = "esquiver", Smash = "coup_puissant", NextArrow = "fleche_suivante", Whistle = "siffler";
 
     public static void Register()
     {

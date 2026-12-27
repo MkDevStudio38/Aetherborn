@@ -42,7 +42,7 @@ public partial class Humanoid
         // Les mains tiennent les rênes, au-dessus du garrot ; celle de la torche la garde haute.
         float reins = 0.62f + 0.30f * rush + 0.10f * give, elbow = 0.85f - 0.28f * rush - 0.12f * give;
         _armR.Rotation = V(reins, 0, -0.05f); _foreR.Rotation = V(elbow, 0, 0); _handR.Rotation = V(0.05f, 0, 0);
-        if (_offhand.Mesh != null) return;
+        if (_offhand.Mesh != null && !Archer) return;
         _armL.Rotation = V(reins, 0, 0.05f); _foreL.Rotation = V(elbow, 0, 0); _handL.Rotation = V(0.05f, 0, 0);
     }
 

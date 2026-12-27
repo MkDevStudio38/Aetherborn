@@ -41,7 +41,7 @@ public partial class Playtest
 
     private async Task Riding(int seed)
     {
-        await Load(new SaveData { Name = "Monture", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1)] });
+        await Load(new SaveData { Name = "Monture", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1), new(1, "arc", 1), new(9, "fleche", 24)] });
         Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
         await Physics(30);
         await Press(Key.H);
@@ -123,6 +123,29 @@ public partial class Playtest
         Check(!IsInstanceValid(foe) || foe.Health < before, "au galop, il bouscule un gobelin");
         if (IsInstanceValid(foe)) foe.QueueFree();
 
+        // Tirer à l'arc depuis la selle : devant, de chaque côté, puis au galop.
+        await Physics(60);
+        Grab("arc");
+        int hits = 0;
+        foreach (float turn in new[] { 0f, 1.3f, -1.3f })
+        {
+            Vector3 mark = P.GlobalPosition + way.Rotated(Vector3.Up, turn) * 8;
+            Monster boar = Target(MonsterKind.Boar, mark);
+            float life = boar.Health;
+            await Loose(58, () => boar.Heart);
+            await Physics(40);
+            if (boar.Health < life) hits++; else GD.Print($"        manqué, visée à {Mathf.RadToDeg(turn):0}°");
+            boar.QueueFree();
+            await Physics(2);
+        }
+        Check(hits >= 2 && P.Riding, $"il tire à l'arc depuis la selle ({hits} sur 3 ; un arbre peut en arrêter une)");
+        int quiver = P.Bag.CountOf("fleche");
+        Input.ActionPress(Controls.Forward); Input.ActionPress(Controls.Sprint);
+        await Physics(40);
+        await Loose(58, () => P.GlobalPosition + way.Rotated(Vector3.Up, 0.2f) * 30 + Vector3.Up);
+        Check(P.Bag.CountOf("fleche") == quiver - 1 && P.RideSpeed > 5, $"et au galop, sans ralentir ({P.RideSpeed:0.0} m/s)");
+        Release();
+
         // Descendre, s'éloigner, siffler.
         await Physics(60);
         await Press(Key.E);
@@ -171,7 +194,7 @@ public partial class Playtest
     /// <summary>Cheval et cavalier vus de côté, à chaque allure. --essai --galerie-monture --images=dossier.</summary>
     private async Task RidingGallery(int seed)
     {
-        await Load(new SaveData { Name = "Galerie", Seed = seed, Clock = 0.42, Inventory = [new(0, "epee_fer", 1), new(1, "bouclier_fer", 1)], Mount = new MountState { Mine = true, At = [0, 40, 0] } });
+        await Load(new SaveData { Name = "Galerie", Seed = seed, Clock = 0.42, Inventory = [new(0, "epee_fer", 1), new(1, "bouclier_fer", 1), new(2, "arc", 1), new(9, "fleche", 24)], Mount = new MountState { Mine = true, At = [0, 40, 0] } });
         Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
         await Physics(30);
         (Vector3 start, Vector3 way) = Runway(P.GlobalPosition);
@@ -210,6 +233,18 @@ public partial class Playtest
         await Physics(30);
         Input.ActionPress(Controls.Attack); await Physics(8); await Film("frappe", 5, 1.5f, 1.8f); Input.ActionRelease(Controls.Attack);
         await Physics(50);
+        Grab("arc");
+        foreach ((string name, float turn) in new[] { ("arc_devant", 0f), ("arc_gauche", 1.4f), ("arc_droite", -1.4f), ("arc_haut", 0.7f) })
+        {
+            P.LookAtPoint(P.GlobalPosition + way.Rotated(Vector3.Up, turn) * 12 + Vector3.Up * (name == "arc_haut" ? 7 : 2));
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
+            Input.ActionPress(Controls.Attack);
+            await Physics(60);
+            await Film(name, turn < 0 ? 4.5f : -4.5f, 2, 2);
+            Input.ActionRelease(Controls.Attack);
+            await Physics(50);
+        }
+        await Film("arc_repos", -5, 1, 1.8f);
     }
 
     private async Task Mounted()
