@@ -52,6 +52,8 @@ public sealed class SaveData
     /// <summary>Tonnerre : retrouvé ou non, et où il attend.</summary>
     public Riding.MountState Mount { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
+    /// <summary>Terres parcourues, et repère posé sur la carte.</summary>
+    public Maps.MapState Map { get; set; } = new();
     /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
     public List<string> Memories { get; set; } = [];
 

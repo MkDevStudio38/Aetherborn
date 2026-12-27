@@ -226,6 +226,7 @@ public partial class World : Node3D
     private void Run<T>(Func<T> work, Action<T> apply)
     {
         _running++;
+        System.Threading.Interlocked.Increment(ref _busy);
         Task.Run(() =>
         {
             try
@@ -237,8 +238,15 @@ public partial class World : Node3D
             {
                 _finished.Enqueue(() => { _running--; GD.PushError($"Génération du monde : {e}"); });
             }
+            finally { System.Threading.Interlocked.Decrement(ref _busy); }
         });
     }
+
+    /// <summary>Calculs encore en cours en arrière-plan.</summary>
+    private int _busy;
+
+    /// <summary>Le jeu ne se ferme pas pendant qu'un calcul tourne encore : il planterait parfois en s'éteignant.</summary>
+    public override void _ExitTree() => System.Threading.SpinWait.SpinUntil(() => System.Threading.Volatile.Read(ref _busy) == 0, 3000);
 
     private void StartColumn((int X, int Z) key)
     {

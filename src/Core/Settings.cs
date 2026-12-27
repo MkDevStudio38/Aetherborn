@@ -12,6 +12,8 @@ public sealed class Settings
     public bool Fullscreen, InvertY;
     /// <summary>Baisse la finesse de l'image 3D quand la carte graphique ne suit plus.</summary>
     public bool AutoScale = true;
+    /// <summary>Télécharge les nouvelles versions sans attendre. Sinon, le menu les signale seulement.</summary>
+    public bool AutoUpdate = true;
     public bool Shadows => Quality > 0;
 
     public static Settings Load()
@@ -28,6 +30,7 @@ public sealed class Settings
         s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
         s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
+        s.AutoUpdate = (bool)c.GetValue("jeu", "maj_auto", s.AutoUpdate);
         s.Volume = (float)c.GetValue("son", "volume", s.Volume);
         s.MusicVolume = Math.Clamp((float)c.GetValue("son", "musique", s.MusicVolume), 0f, 1f);
         return s;
@@ -42,6 +45,7 @@ public sealed class Settings
         c.SetValue("video", "plein_ecran", Fullscreen);
         c.SetValue("jeu", "souris", Sensitivity);
         c.SetValue("jeu", "inverser_y", InvertY);
+        c.SetValue("jeu", "maj_auto", AutoUpdate);
         c.SetValue("son", "volume", Volume);
         c.SetValue("son", "musique", MusicVolume);
         c.Save(File);
