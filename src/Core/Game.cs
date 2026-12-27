@@ -145,6 +145,7 @@ public partial class Game : Node
         if (Farm != null) Farm.WildCount = Settings.Quality > 0 ? 9 : 6;
         if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
+        if (World != null && Keeper != null) Keeper.Sight = World.ViewDistance;
     }
 
     // ----- Partie -----
@@ -165,7 +166,7 @@ public partial class Game : Node
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
         Spawner.Setup(World, Player, Sky, events, save);
         AddChild(Spawner);
-        Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable };
+        Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable, Sight = World.ViewDistance };
         AddChild(Keeper);
         Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text), (who, words) => _hud?.Say(who, words));
         AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 });

@@ -428,6 +428,8 @@ public partial class World : Node3D
         }
         // La distance se mesure depuis le centre du secteur : une plante qui rapetisse au loin garde son secteur affiché jusqu'au bout.
         float range = Reach(type) + (PropMeshes.Fades(type) ? SectorSize * 0.71f : 0);
+        // Sous terre, la torche ne porte pas si loin ; et depuis la surface, on ne voit que le fond des entrées proches.
+        if (items[0].Key.Cave && _detail == 0) range = MathF.Min(range, 34);
         var view = new MultiMeshInstance3D
         {
             Multimesh = mm, Position = origin,

@@ -314,4 +314,7 @@ En qualité légère, le sol perd son relief et les arbres ont moins de feuilles
 
 ## Fluidité
 
-En jeu : Échap, Options, « Chercher ce qui ralentit le jeu ». La mesure dure une vingtaine de secondes et affiche ce que coûte chaque partie de l'image.
+En jeu : Échap, Options, « Chercher ce qui ralentit le jeu ». La mesure dure une trentaine de secondes et affiche ce que coûte chaque partie de l'image.
+
+`--essai --bilan --qualite=0`, avec affichage et `--disable-vsync`, mesure le temps, les triangles et les appels au départ, en forêt et dans un village. `--detail` masque chaque famille d'objets tour à tour, `--images=dossier` photographie les lieux.
+Un pixel transparent coûte autant qu'un pixel visible : une carte de feuillage se taille au plus près de son dessin (`MeshKit.Cut`).

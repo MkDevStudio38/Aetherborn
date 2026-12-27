@@ -24,7 +24,10 @@ public partial class DungeonKeeper : Node3D
     private ColorRect _veil = null!;
     private Label _title = null!;
     private readonly List<Interactable> _doors = [];
-    private readonly List<MeshInstance3D> _beacons = [];
+    private readonly List<MeshInstance3D> _beacons = [], _gates = [];
+    private float _sight;
+    /// <summary>Distance d'affichage. Une porte plus lointaine se perd dans la brume : seule sa colonne de lumière reste.</summary>
+    public float Sight { set { _sight = value + 12; foreach (MeshInstance3D g in _gates) g.VisibilityRangeEnd = _sight; } }
     private DungeonPointer _pointer = null!;
 
     /// <summary>Dit ce qu'il faut encore apprendre pour entrer, selon le donjon et s'il a déjà été visité ; rien si la porte s'ouvre.</summary>
@@ -67,10 +70,14 @@ public partial class DungeonKeeper : Node3D
         Biome biome = _world.Gen.BiomeAt(site.Position.X, site.Position.Z);
         var gate = new Node3D { Position = site.Position, Rotation = new Vector3(0, site.Yaw, 0) };
         AddChild(gate);
-        gate.AddChild(new MeshInstance3D { Mesh = DungeonArt.Gate(site.Element, biome) });
+        var stones = new MeshInstance3D { Mesh = DungeonArt.Gate(site.Element, biome) };
+        gate.AddChild(stones);
         MeshInstance3D veil = DungeonArt.Portal(site.Element.Tint());
         gate.AddChild(veil);
-        gate.AddChild(new MeshInstance3D { Mesh = DungeonArt.Sign(site.Element, 0.3f), Position = new Vector3(0, 3.35f, 0.42f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var sign = new MeshInstance3D { Mesh = DungeonArt.Sign(site.Element, 0.3f), Position = new Vector3(0, 3.35f, 0.42f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        gate.AddChild(sign);
+        _gates.AddRange([stones, sign]);
+        stones.VisibilityRangeEnd = sign.VisibilityRangeEnd = _sight;
         MultiMeshInstance3D fires = DungeonArt.Flames([.. DungeonArt.GateFlames.Select(f => (f, site.Element.Tint(), 0.8f))]);
         gate.AddChild(fires);
         // Les effets animés s'arrêtent au loin.

@@ -171,8 +171,8 @@ public sealed class MeshKit
             foreach (float s in (ReadOnlySpan<float>)[-1, 1])
             {
                 Vector3 wing = side * s * half + up * fold * half, n = (up - side * s * fold * 1.6f).Normalized();
-                float u = 0.5f + 0.5f * s;
-                Vert p = new(a, n, c0, new(0.5f, 1 - t0)), q = new(b, n, c1, new(0.5f, 1 - t1)), r = new(a + wing, n, c0, new(u, 1 - t0)), w = new(b + wing, n, c1, new(u, 1 - t1));
+                float w0 = FrondHalf(t0), w1 = FrondHalf(t1);
+                Vert p = new(a, n, c0, new(0.5f, 1 - t0)), q = new(b, n, c1, new(0.5f, 1 - t1)), r = new(a + wing * w0 * 2, n, c0, new(0.5f + w0 * s, 1 - t0)), w = new(b + wing * w1 * 2, n, c1, new(0.5f + w1 * s, 1 - t1));
                 Tri(p, q, r);
                 Tri(q, w, r);
             }
@@ -321,6 +321,36 @@ public sealed class MeshKit
         return this;
     }
 
+    /// <summary>Carte taillée au plus près du dessin : un pixel transparent coûte autant à calculer qu'un autre.</summary>
+    /// <param name="shape">Hauteur dans la case, puis demi-largeur (0,5 = toute la case), du pied vers la pointe.</param>
+    public MeshKit Cut(Vector3 root, Vector3 tip, Vector3 side, Vector3 normal, Color rootColor, Color tipColor, params (float V, float Half)[] shape)
+    {
+        normal = normal.Normalized();
+        (Vert L, Vert R) At((float V, float Half) p)
+        {
+            float t = (p.V - shape[0].V) / (shape[^1].V - shape[0].V);
+            Vector3 mid = root.Lerp(tip, t), out_ = side * p.Half * 2;
+            Color c = rootColor.Lerp(tipColor, t);
+            return (new(mid - out_, normal, c, new(0.5f - p.Half, p.V)), new(mid + out_, normal, c, new(0.5f + p.Half, p.V)));
+        }
+        for (int i = 0; i + 1 < shape.Length; i++)
+        {
+            (Vert a, Vert b) = At(shape[i]);
+            (Vert d, Vert c) = At(shape[i + 1]);
+            Tri(a, b, c);
+            Tri(a, c, d);
+        }
+        return this;
+    }
+
+    /// <summary>Contour d'une fronde de fougère, du pied à la pointe.</summary>
+    private static float FrondHalf(float t)
+    {
+        ReadOnlySpan<float> half = [0.25f, 0.40f, 0.42f, 0.33f, 0.11f];
+        int i = Math.Min((int)(t * 4), 3);
+        return Mathf.Lerp(half[i], half[i + 1], t * 4 - i);
+    }
+
     /// <summary>Pan d'étoffe qui tombe en plis depuis les épaules, avec son envers.</summary>
     public MeshKit Drape(float top, float bottom, float length, Color color)
     {
@@ -373,7 +403,8 @@ public sealed class MeshKit
             Vector3 u = n.Cross(MathF.Abs(n.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized().Rotated(n, Rnd(MathF.PI)), w = n.Cross(u);
             float s = size * (1 + Rnd(0.28f));
             Color c = (dir.Y > 0 ? color.Lightened(dir.Y * 0.1f) : color.Darkened(-dir.Y * 0.42f)).Lerp(new Color("8a8440"), 0.1f + Rnd(0.1f));
-            Card(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c);
+            // Un bouquet est rond : ses quatre coins vides sont coupés.
+            Cut(at - w * s, at + w * s, u * s, dir + Vector3.Up * 0.25f, c, c, (1, 0.22f), (0.72f, 0.5f), (0.28f, 0.5f), (0, 0.22f));
         }
         return this;
     }

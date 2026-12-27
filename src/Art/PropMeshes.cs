@@ -123,7 +123,7 @@ public static class PropMeshes
                     {
                         float a = (j + 0.5f * (i % 2)) * MathF.Tau / boughs + i * 0.3f;
                         Vector3 d = V(MathF.Cos(a), 0, MathF.Sin(a)), side = V(-d.Z, 0, d.X) * r * 0.52f;
-                        k.Card(V(0, y + 0.35f, 0) + d * 0.05f, V(0, y - 0.42f - 0.25f * (1 - f), 0) + d * r, side, d + Vector3.Up * 1.1f, inner, outer, 0, 1);
+                        k.Cut(V(0, y + 0.35f, 0) + d * 0.05f, V(0, y - 0.42f - 0.25f * (1 - f), 0) + d * r, side, d + Vector3.Up * 1.1f, inner, outer, (0, 0.37f), (0.25f, 0.5f), (0.4f, 0.49f), (1, 0.2f));
                     }
                 }
                 k.Card(V(-0.02f, 6.75f, 0), V(0, 5.6f, 0), V(0.3f, 0, 0), Vector3.Up, PineGreen.Lightened(0.2f), PineGreen, 1, 0).Card(V(0, 6.75f, 0), V(0, 5.6f, 0), V(0, 0, 0.3f), Vector3.Up, PineGreen.Lightened(0.2f), PineGreen, 1, 0);
@@ -201,7 +201,7 @@ public static class PropMeshes
                 return k.Build(Small[type]);
             case PropType.TallGrass:
                 // Presque neutre : la teinte vient du sol, par exemplaire.
-                Sward(k, Detailed ? 24 : 12, 1.0f, 0.46f, new Color(0.62f, 0.72f, 0.52f), new Color(0.88f, 1, 0.76f));
+                Sward(k, Detailed ? 24 : 10, 1.0f, 0.46f, new Color(0.62f, 0.72f, 0.52f), new Color(0.88f, 1, 0.76f));
                 return k.Build(Small[type]);
             case PropType.Flowers:
                 Sward(k, Detailed ? 7 : 4, 0.6f, 0.34f, new Color("47592a"), new Color("8fa550"), Flora.Leafy);
@@ -327,23 +327,25 @@ public static class PropMeshes
             Vector3 d = V(MathF.Cos(b), 0, MathF.Sin(b));
             k.Use(only ?? (i % 3 == 1 ? Flora.Seeded : Flora.Meadow));
             if (only == null && i % 3 == 1) h *= 1.25f;
-            // Le haut de la case « prairie » est vide : on ne le dessine pas, un pixel transparent coûte autant qu'un autre.
-            float top = only == null && i % 3 != 1 ? 0.24f : 0;
-            k.Card(d * r + V(0, -0.05f, 0), d * (r + 0.06f) + V(0, h * (1 - top), 0), V(MathF.Cos(a), 0, MathF.Sin(a)) * height * 0.6f, Vector3.Up, root, tip, 1, top);
+            Vector3 foot = d * r + V(0, -0.05f, 0), side = V(MathF.Cos(a), 0, MathF.Sin(a)) * height * 0.6f;
+            // Le haut des cases est vide, ou n'a que des épis : on taille au plus près.
+            if (only != null) k.Card(foot, d * (r + 0.06f) + V(0, h, 0), side, Vector3.Up, root, tip);
+            else if (i % 3 == 1) k.Cut(foot, d * (r + 0.06f) + V(0, h, 0), side, Vector3.Up, root, tip, (1, 0.5f), (0.24f, 0.5f), (0.23f, 0.18f), (0, 0.18f));
+            else k.Card(foot, d * (r + 0.06f) + V(0, h * 0.76f, 0), side, Vector3.Up, root, tip, 1, 0.24f);
         }
     }
 
     /// <summary>Amanite. <paramref name="dome"/> : 0,45 pour un chapeau étalé, plus de 1 pour un jeune encore fermé.</summary>
     public static void Amanita(MeshKit k, Vector3 at, float radius, float height, float dome, Vector3 lean)
     {
-        int sides = Detailed ? 18 : 12;
+        int sides = Detailed ? 18 : 10;
         float stalk = radius * (dome > 1 ? 0.42f : 0.17f), rise = radius * dome;
         k.Use(Flora.Stem).Lathe(at, [new(stalk * 0.85f, height + rise * 0.3f), new(stalk, height * 0.6f), new(stalk * 1.15f, height * 0.25f), new(stalk * 1.9f, height * 0.06f), new(stalk * 1.6f, -0.06f)], sides / 2 + 1, Colors.White, new Color(0.8f, 0.78f, 0.72f), lean);
         // L'anneau, puis les lamelles et le chapeau.
         if (dome < 1) k.Lathe(at + lean * 0.4f, [new(stalk * 0.95f, height * 0.74f), new(stalk * 1.7f, height * 0.68f), new(stalk * 2.1f, height * 0.58f)], sides / 2 + 1, Colors.White, new Color(0.9f, 0.88f, 0.8f));
         Vector3 top = at + lean + V(0, height, 0);
         k.Use(Flora.Gills).Lathe(top, [new(stalk * 0.7f, rise * 0.22f), new(radius * 0.6f, rise * 0.1f), new(radius * 0.96f, -rise * 0.06f)], sides, new Color(0.8f, 0.78f, 0.7f), Colors.White, default, true);
-        var cap = new Vector2[Detailed ? 9 : 7];
+        var cap = new Vector2[Detailed ? 9 : 6];
         for (int i = 0; i < cap.Length; i++)
         {
             float a = i / (cap.Length - 1f) * 1.68f;
