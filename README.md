@@ -8,6 +8,9 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 1. Décompresse l'archive de ton système.
 2. Lance `Aetherborn.exe` (Windows) ou `Aetherborn.x86_64` (Linux).
 
+Le jeu se met ensuite à jour tout seul. Au lancement, il cherche une version plus récente, télécharge en arrière-plan les seuls morceaux qui ont changé, puis s'installe quand on relance le jeu.
+Une option coupe le téléchargement automatique. Les parties sont enregistrées ailleurs que dans le dossier du jeu : une mise à jour n'y touche pas.
+
 | Touche (clavier AZERTY) | Action |
 | --- | --- |
 | Z Q S D | Se déplacer |
@@ -116,8 +119,22 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Items` | Objets, recettes, sac, équipement, dépouilles |
 | `src/Art` | Modèles 3D construits par code |
 | `src/UI` | Menus et affichage en jeu |
+| `src/Updates` | Mise à jour automatique : recherche, téléchargement, installation |
 | `src/Core` | Déroulement de la partie, sauvegardes, options, sons |
 | `src/Dev` | Essais automatisés, absents de la version distribuée |
+
+### Publier une version
+
+1. Changer le numéro dans `project.godot` et `export_presets.cfg`.
+2. Ajouter la version en tête de `NOUVEAUTES.md` : sa première phrase s'affiche dans le menu du jeu. L'exportation échoue si elle manque.
+3. Fusionner dans `main` : `.github/workflows/publier.yml` vérifie les règles, exporte et publie la version sur GitHub. Un numéro déjà publié n'est pas republié.
+
+### Fonctionnement des mises à jour
+
+`src/Updates/Chunks.cs` découpe chaque fichier selon son contenu, en morceaux d'environ 40 Ko. Une version publiée comprend la liste des morceaux et un paquet qui les contient tous, comprimés.
+Le jeu lit `version.json`, compare la liste avec ses propres fichiers et ne demande que les morceaux absents. Il reconstitue la nouvelle version dans un dossier `maj`, à côté de lui, puis vérifie l'empreinte de chaque fichier.
+Un programme ne peut pas se remplacer lui-même sous Windows : au lancement suivant, la nouvelle version démarre sans affichage depuis `maj`, attend que l'ancienne se ferme, échange les fichiers (`Workshop.cs`) et relance le jeu. En cas d'erreur, l'ancienne version est remise en place, et le jeu propose le téléchargement à la main.
+`-- --depot=http://127.0.0.1:8765/releases` fait lire les versions ailleurs, pour un essai.
 
 ### Fonctionnement des donjons
 

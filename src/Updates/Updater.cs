@@ -99,7 +99,8 @@ public sealed class Updater : IDisposable
             Workshop.Tidy(Installed, Current);
             using var store = new Store(Arg("depot") ?? Store.Home);
             Next = store.Latest(_stop.Token);
-            if (Next == null || !Release.Newer(Next.Version, Current)) { _state = UpdateState.Current; return; }
+            if (Next == null) { _state = UpdateState.Off; return; }      // rien de publié
+            if (!Release.Newer(Next.Version, Current)) { _state = UpdateState.Current; return; }
             if (Workshop.Failed(Installed) == Next.Version) { _state = UpdateState.Failed; return; }
             if (!Writable()) { _state = UpdateState.Locked; return; }
             _state = UpdateState.Available;
