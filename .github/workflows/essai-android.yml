@@ -7,6 +7,7 @@ permissions:
   contents: read
 env:
   GODOT: 4.7.2-stable
+  ANDROID_AVD_HOME: /tmp/avd
 jobs:
   simuler:
     runs-on: ubuntu-24.04
@@ -20,6 +21,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p $ANDROID_AVD_HOME
           (yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "emulator" "system-images;android-34;default;x86_64" > /tmp/sdk.log 2>&1; echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n essai -k "system-images;android-34;default;x86_64" --force) &
           base=https://github.com/godotengine/godot/releases/download/$GODOT
           curl -sSfL --retry 3 -o /tmp/godot.zip "$base/Godot_v${GODOT}_mono_linux_x86_64.zip"
@@ -40,7 +42,8 @@ jobs:
         run: |
           export PATH=$PATH:$ANDROID_HOME/platform-tools
           nohup $ANDROID_HOME/emulator/emulator -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 -cores 4 > /tmp/emu.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 25; ls $ANDROID_AVD_HOME; tail -20 /tmp/emu.log; pgrep -f qemu-system || exit 1
+          timeout 200 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm size 720x1600; adb shell wm density 280
           adb install build/Aetherborn-essai.apk
