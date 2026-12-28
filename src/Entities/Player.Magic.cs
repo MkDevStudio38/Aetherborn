@@ -42,14 +42,14 @@ public partial class Player
 
     public float SpellPower(Element e)
     {
-        float gear = Worn.Sum(d => d.Element == Element.None || d.Element == e ? d.SpellPower : 0) + (InHand?.Def is { SpellPower: > 0 } staff ? staff.SpellPower : 0);
+        float gear = Worn.Sum(d => d.Element == Element.None || d.Element == e ? d.SpellPower : 0) + (Tool is { SpellPower: > 0 } staff ? staff.SpellPower : 0);
         return (1 + 0.25f * Skills.Mastery(e)) * (1 + gear / 100);
     }
 
     private void SetupMagic(SaveData save)
     {
         Skills = new Skills(save);
-        Worn.Load(save.Worn);
+        Worn.Load(save.Worn, save.WornWear);
         Worn.Changed += () => { _body?.Wear(Worn); Clamp(); };
         Ether = Math.Clamp(save.Ether, 0, MaxEther);
         Spell = Elements.All.FirstOrDefault(e => e.Id() == save.Spell && Skills.Knows(e));
@@ -67,6 +67,7 @@ public partial class Player
         s.Ether = Ether;
         s.Spell = Spell.Id();
         s.Worn = Worn.Save();
+        s.WornWear = Worn.SaveWear();
         Skills.WriteTo(s);
     }
 
@@ -145,6 +146,7 @@ public partial class Player
             Ether -= CostOf(Spell);
             _sinceCast = 0;
             Release(Spells.Of(Spell));
+            if (Tool is { SpellPower: > 0 }) StrainHand();
             _events.OnFeat("sort");
         }
         if (_casting >= CastTime) _casting = -1;

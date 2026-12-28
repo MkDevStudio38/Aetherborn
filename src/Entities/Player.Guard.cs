@@ -23,7 +23,7 @@ public partial class Player
     private bool _precise, _held;
 
     /// <summary>Ce qui pare : le bouclier au bras, sinon l'arme en main si elle le permet. L'arc occupe les deux mains.</summary>
-    public ItemDef? Shield => Bow != null ? null : Worn[EquipSlot.Shield] ?? (InHand?.Def is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
+    public ItemDef? Shield => Bow != null ? null : (Worn.Piece(EquipSlot.Shield) is { Broken: false } s ? s.Def : null) ?? (Tool is { Block: > 0, Slot: EquipSlot.None } staff ? staff : null);
     public bool Guarding => _raised >= 0;
     /// <summary>Un coup reçu maintenant serait paré parfaitement.</summary>
     public bool Precise => Guarding && _precise && _raised <= PerfectTime;
@@ -82,6 +82,7 @@ public partial class Player
             Sfx.Play("garde_brisee");
         }
         else Sfx.Play(shield.Slot == EquipSlot.Shield ? "bouclier" : "bois", 0.8f);
+        Strain(shield.Slot == EquipSlot.Shield ? Worn.Piece(EquipSlot.Shield) : InHand, heavy ? 2 : 1);
         Parried?.Invoke(Parry.Held);
         return Parry.Held;
     }

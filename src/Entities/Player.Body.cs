@@ -28,7 +28,7 @@ public partial class Player
         if (!Riding) Roll();
         Sit(dt);
         _body.Casting = _casting < 0 ? 0 : _casting / CastTime;
-        _body.Staff = Worn[EquipSlot.Shield] == null;
+        _body.Staff = Shield?.Slot != EquipSlot.Shield;
         _body.Guard = Mathf.MoveToward(_body.Guard, Guarding ? 1 : 0, dt * 9);
         (_body.Climbing, _body.ClimbPace, _body.Fallen, _body.Rise) = (_climbing, _climbPace, Dead, Velocity.Y);
 

@@ -18,6 +18,8 @@ public sealed record Barter(string Result, int Count, params (string Item, int C
 public static class Market
 {
     public const string Coin = "or";
+    /// <summary>Valeur, pour une réparation, d'une pièce unique que personne ne vend.</summary>
+    public const int Keepsake = 300;
     /// <summary>Un étal se regarnit après ce nombre de jours de jeu.</summary>
     public const double RestockDays = 1;
 
@@ -170,10 +172,28 @@ public sealed class Stall(Merchant kind, VillageSite site, StallState state)
         return Deal.Done;
     }
 
+    /// <summary>Ce que le marchand donne pour un lot de ce sac : un objet usé vaut moins.</summary>
+    public int Pays(Inventory bag, Ware w) => Math.Max(1, (int)(Market.Offer(kind, w) * Upkeep.Resale(bag.Oldest(w.Item))));
+
+    /// <summary>Prix du forgeron pour remettre un objet à neuf.</summary>
+    public static int Fee(ItemStack s) => Upkeep.Price(s, Market.Of(s.Id)?.Price ?? Market.Keepsake);
+
+    public Deal Repair(Inventory bag, ItemStack s)
+    {
+        int price = Fee(s);
+        if (kind != Merchant.Smith || price == 0) return Deal.NoGoods;
+        if (!bag.Remove(Market.Coin, price)) return Deal.NoCoin;
+        s.Wear = 0;
+        state.Purse += price;
+        bag.Touch();
+        List();
+        return Deal.Done;
+    }
+
     /// <summary>Vend un lot au marchand, dans la limite de sa bourse.</summary>
     public Deal Sell(Inventory bag, Ware w)
     {
-        int price = Market.Offer(kind, w);
+        int price = Pays(bag, w);
         if (!Market.Wants(kind, w.Item) || bag.CountOf(w.Item) < w.Lot) return Deal.NoGoods;
         if (price > state.Purse) return Deal.NoPurse;
         if (!bag.Exchange([(w.Item, w.Lot)], Market.Coin, price)) return Deal.NoRoom;

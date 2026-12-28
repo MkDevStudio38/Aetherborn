@@ -34,6 +34,7 @@ public static partial class UnitTests
         Worlds();
         Terrain();
         Bags();
+        Wearing();
         Saves();
         Dungeons();
         Places();

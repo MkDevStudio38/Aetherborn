@@ -40,6 +40,8 @@ public sealed class SaveData
     public List<string> Spells { get; set; } = [];
     public string Spell { get; set; } = "";
     public Dictionary<string, string> Worn { get; set; } = [];
+    /// <summary>Usure de l'équipement porté. Absente avant la 0.27 : tout y est neuf.</summary>
+    public Dictionary<string, int> WornWear { get; set; } = [];
     public Dictionary<int, DungeonState> Dungeons { get; set; } = [];
     public Dictionary<int, Villages.VillageState> Villages { get; set; } = [];
     public Quests.QuestLog Quests { get; set; } = new();

@@ -62,6 +62,7 @@ public partial class Player
         {
             // Une corde détendue par le clic droit attend un nouveau clic.
             if (!asked || _bowRest > 0) { _attackAsked = asked && held; return; }
+            if (InHand!.Broken) { TellBroken(InHand); Sfx.Play("clic"); return; }
             if (Nocked == null) { _events.OnMessage(NoArrow); Sfx.Play("clic"); return; }
             if (Stamina < BowCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
             _draw = 0;
@@ -98,6 +99,7 @@ public partial class Player
     private void Shoot(ItemDef bow, ItemDef arrow, float power)
     {
         Bag.Remove(arrow.Id, 1);
+        StrainHand();
         _body.Loose();
         Sfx.Play("arc_tire", 0.6f + 0.4f * power);
         Vector3 from = Bowhand, way = Sight() - from;

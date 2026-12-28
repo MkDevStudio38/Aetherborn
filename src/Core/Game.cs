@@ -182,6 +182,7 @@ public partial class Game : Node
         Objectives = new Objectives(events, save.Objective, save.Achievements);
         Player = new Player { ProcessMode = ProcessModeEnum.Pausable };
         Player.Setup(World, events, Settings, save);
+        Player.Spared = () => Prelude;
         AddChild(Player);
         Spawner = new Spawner { ProcessMode = ProcessModeEnum.Pausable };
         Spawner.Setup(World, Player, Sky, events, save);

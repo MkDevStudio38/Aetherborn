@@ -340,6 +340,7 @@ public partial class FarmKeeper : Node3D
         // Une bête apprivoisée ne craint que l'épée, et jamais en plein combat.
         if (prey.Tame != null && (tool?.Tool != ToolKind.Sword || Monster.Alive(GetTree()).Any(m => m.Angry && m.GlobalPosition.DistanceTo(_player.GlobalPosition) < 16))) return false;
         prey.Hit(damage, forward);
+        _player.StrainHand();
         return true;
     }
 
@@ -355,6 +356,7 @@ public partial class FarmKeeper : Node3D
         }
         Vector2 slope = SlopeAt(a.X, a.Z);
         State.Plots.Add(new Plot { X = a.X, Z = a.Z, Y = Surface(a.X, a.Z), SlopeX = slope.X, SlopeZ = slope.Y });
+        _player.StrainHand();
         Sfx.Play("terre");
         Effects.Burst(_world, a.At, new Color("6a4a30"), 10);
         _stale = true;

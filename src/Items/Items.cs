@@ -48,6 +48,8 @@ public sealed record ItemDef(string Id, string Name, string Info)
     /// <summary>Puissance des sorts en plus, en pour cent. Limitée à <see cref="Element"/> s'il est précisé.</summary>
     public float SpellPower { get; init; }
     public float MoreSpeed { get; init; }
+    /// <summary>Coups supportés avant d'être hors d'usage ; 0 : ne s'use pas.</summary>
+    public int Endurance => Upkeep.Uses(Id);
 
     /// <summary>Résumé chiffré, pour les infobulles.</summary>
     public string Stats
@@ -64,6 +66,7 @@ public sealed record ItemDef(string Id, string Name, string Info)
             if (MoreEther > 0) l.Add($"+{MoreEther:0} éther");
             if (SpellPower > 0) l.Add($"+{SpellPower:0} % de puissance des sorts{(Element == Element.None ? "" : $" de {Element.Name().ToLower()}")}");
             if (MoreSpeed > 0) l.Add($"+{MoreSpeed:0} % de vitesse");
+            if (Endurance > 0) l.Add($"solidité {Endurance}");
             if (Heal > 0) l.Add($"Rend {Heal:0} vie");
             if (Food > 0) l.Add($"Calme la faim de {Food:0}");
             if (Ether > 0) l.Add($"Rend {Ether:0} éther");

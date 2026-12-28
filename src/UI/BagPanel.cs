@@ -16,7 +16,12 @@ public partial class BagPanel : Control
     private readonly SlotView[] _slots = new SlotView[Inventory.Size];
     private readonly List<Action> _recipeRefresh = [];
     private readonly WornView[] _worn = new WornView[Equipment.Slots.Length];
-    private Label _sum = null!;
+    private Label _sum = null!, _title = null!;
+    // À droite : la fabrication, ou la réparation de ce qui est abîmé.
+    private bool _mending;
+    private Button _swap = null!;
+    private ScrollContainer _craft = null!, _mend = null!;
+    private VBoxContainer _repairs = null!;
     /// <summary>Ouvre le livre des recettes.</summary>
     public Action Browse { get; set; } = () => { };
 
@@ -45,7 +50,10 @@ public partial class BagPanel : Control
         bag.With(gear, grid, UiKit.Label("Barre d'action", 16, UiKit.Muted), bar, trash);
 
         var craft = UiKit.Column(12);
-        craft.AddChild(UiKit.Label("Fabrication", 24, UiKit.Gold, true));
+        _title = UiKit.Label("", 24, UiKit.Gold, true);
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _swap = UiKit.Button("", () => { _mending = !_mending; Refresh(); });
+        craft.AddChild(UiKit.Row().With(_title, _swap));
         var list = UiKit.Column(8);
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foreach (Recipe r in Catalog.Recipes.Where(r => r.Bench == Crafts.Bench.None))
@@ -55,7 +63,11 @@ public partial class BagPanel : Control
             list.AddChild(view);
         }
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 386), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        craft.With(scroll.With(list), UiKit.Button("", () => Browse()).Keyed(b => b.Text = Controls.OnPad ? "Voir toutes les recettes" : $"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]"));
+        _repairs = UiKit.Column(8);
+        _repairs.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _mend = new ScrollContainer { CustomMinimumSize = scroll.CustomMinimumSize, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        _craft = scroll;
+        craft.With(scroll.With(list), _mend.With(_repairs), UiKit.Button("", () => Browse()).Keyed(b => b.Text = Controls.OnPad ? "Voir toutes les recettes" : $"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]"));
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));
@@ -65,7 +77,7 @@ public partial class BagPanel : Control
 
         player.Bag.Changed += Refresh;
         player.Worn.Changed += Refresh;
-        VisibilityChanged += Refresh;
+        VisibilityChanged += () => { _mending = false; Refresh(); };
         Visible = false;
     }
 
@@ -79,6 +91,23 @@ public partial class BagPanel : Control
         float power = Elements.All.Max(_player.SpellPower);
         _sum.Text = $"Vie {_player.MaxHealth:0}, éther {_player.MaxEther:0}\nArmure {_player.Armor:0} %, magie {power * 100:0} %";
         foreach (Action a in _recipeRefresh) a();
+        ShowRepairs();
+    }
+
+    private void ShowRepairs()
+    {
+        List<ItemStack> damaged = _player.Damaged;
+        int worse = damaged.Count(s => s.Solid < 0.5f);          // une simple éraflure ne réclame rien
+        _title.Text = _mending ? "Réparation" : "Fabrication";
+        _swap.Text = _mending ? "Fabriquer des objets" : worse > 0 ? $"Réparation ({worse})" : "Réparation";
+        (_craft.Visible, _mend.Visible) = (!_mending, _mending);
+        foreach (Node n in _repairs.GetChildren()) { _repairs.RemoveChild(n); n.QueueFree(); }
+        if (!_mending) return;
+        foreach (ItemStack s in damaged) _repairs.AddChild(new RepairView(_player, s));
+        Label note = UiKit.Label(damaged.Count == 0 ? "Tout ton équipement est en parfait état." : "Moins un objet est abîmé, moins il faut de matériaux. Un forgeron répare aussi, contre de l'or.", 15, UiKit.Muted);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        note.CustomMinimumSize = new Vector2(440, 0);
+        _repairs.AddChild(note);
     }
 }
 
@@ -89,6 +118,7 @@ public partial class WornView : PanelContainer, IPadSlot
     public void UseItem() => _player.TakeOff(_slot);
 
     private readonly EquipSlot _slot;
+    private readonly WearBar _wear = new();
     private readonly Player _player = null!;
     private readonly TextureRect _icon = new() { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
 
@@ -98,14 +128,18 @@ public partial class WornView : PanelContainer, IPadSlot
         (_slot, _player) = (slot, player);
         CustomMinimumSize = new Vector2(58, 58);
         AddChild(_icon);
+        AddChild(_wear);
     }
 
     public void Refresh()
     {
-        ItemDef? d = _player.Worn[_slot];
+        ItemStack? piece = _player.Worn.Piece(_slot);
+        ItemDef? d = piece?.Def;
+        _icon.Modulate = WearBar.Tint(piece);
+        _wear.Show(piece);
         _icon.Texture = d == null ? null : UiKit.Icon(d.Id);
         AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Ink, 0.78f), d == null ? UiKit.Line : UiKit.Gold.Darkened(0.25f), 6));
-        TooltipText = d == null ? "Clic droit sur un équipement du sac pour le porter" : $"{d.Name}\n{d.Info}\n{d.Stats}\nClic droit pour le retirer";
+        TooltipText = d == null ? "Clic droit sur un équipement du sac pour le porter" : $"{d.Name}\n{d.Info}\n{d.Stats}\n{WearBar.State(piece!)}".TrimEnd() + "\nClic droit pour le retirer";
     }
 
     public override void _GuiInput(InputEvent e)
