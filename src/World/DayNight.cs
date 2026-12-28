@@ -132,7 +132,9 @@ public partial class DayNight : Node3D
         Color ambient = new Color("4a5c8c").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
         _daylight = new Color("3a4664").Lerp(Colors.White, day).Lerp(new Color("ffc09a"), dusk * 0.6f).Lerp(new Color("c99a68"), Underground);
         _env.AmbientLightColor = ambient.Lerp(new Color("2a2f42"), Underground);
-        _env.AmbientLightEnergy = Rich.On ? 0.95f * (1 - Underground * 0.8f) : 0.82f;
+        _env.AmbientLightEnergy = Rich.On ? 0.95f : 0.82f;
+        // Rendu ultra : dehors, le ciel éclaire ; sous terre, une lueur sourde le remplace.
+        if (Rich.On) (_env.AmbientLightSkyContribution, _env.TonemapExposure) = (1 - Underground, _indoor.HasValue ? 0.85f : Mathf.Lerp(Mathf.Lerp(1.25f, 0.85f, day), 1.9f, Underground));   // l'œil s'habitue au noir
         Color linear = ambient.SrgbToLinear();
         float k = 0.82f * (1f - 0.55f * Underground);
         RenderingServer.GlobalShaderParameterSet("ambient_sky", new Vector3(linear.R, linear.G, linear.B) * k + new Vector3(0.012f, 0.014f, 0.022f));
