@@ -39,7 +39,7 @@ public sealed partial class QuestBook
         return all;
     }
 
-    private static Goal Hold(Teller t, Vector3 p, string monster, int count, string text, int step) => t.At(p, GoalKind.Hold, monster, text) with { Count = count, Step = step };
+    private static Goal Hold(Teller t, Vector3 p, string monster, int count, string text, int step) => t.At(p, GoalKind.Hold, monster, text) with { Count = count, Step = step, Level = Math.Min(3, 1 + t.Rank) };
 
     private static Quest[] Embers(Teller t, Func<int, bool, Vector3> spot)
     {
@@ -71,7 +71,7 @@ public sealed partial class QuestBook
                 t.At(ridge, GoalKind.Find, "page", "Trouve le signe des hauteurs", "« Je suis la meute, pas l'inverse. Ils reviennent toujours au même creux. Je vais les y attendre. S'il reste de la soupe, gardez-m'en. »")),
             t.Make("givre3", "Le creux aux loups", $"Elle les attend au creux, {t.Way(den)}. Seule. Avec un arc, et beaucoup d'opinions. Je ne te demande pas de la ramener, personne n'y est jamais arrivé. Va seulement faire en sorte que douze contre une, ça devienne moins de douze contre deux.",
                 "Elle est rentrée ! Elle dit qu'elle avait la situation en main. Elle a aussi mangé toute la soupe, dormi un jour entier, et laissé ceci pour toi. « Pour l'autre fou », a-t-elle dit. C'est un compliment.", 90, Pack(("lame_eau", 1)),
-                Hold(t, den, "loup", 6, "Tiens le creux contre la meute", 0),
+                Hold(t, den, "loup", 5, "Tiens le creux contre la meute", 0),
                 t.At(den, GoalKind.Find, "insigne", "Ramasse le signe de la chasseresse", "Une flèche plantée, et un mot autour : « Pas mal. J'en avais sept. Tu peux dire à la maison que j'arrive. »") with { Step = 1 }),
         ];
     }

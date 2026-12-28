@@ -126,7 +126,7 @@ public sealed class Objectives
     /// <summary>Savoirs que les objectifs font apprendre, dans l'ordre.</summary>
     public static IEnumerable<string> Path => Steps.Where(s => s.Kind == "learn").Select(s => s.Target);
 
-    public string Text => Index >= Steps.Length ? "Explore l'île librement"
+    public string Text => Index >= Steps.Length ? "Explore librement"
         : Core.Controls.Fill(Steps[Index].Text) + (Steps[Index].Count > 1 ? $"  {Math.Min(Done(Steps[Index]), Steps[Index].Count)}/{Steps[Index].Count}" : "");
 
     private void Report(string kind, string target, int n)

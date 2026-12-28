@@ -101,7 +101,7 @@ public partial class VoyageKeeper : Node3D
         Show(ring, runes.Build(glow), glow).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         ring.AddChild(HarbourArt.CircleBody());
         _runes.Add(glow);
-        var touch = new Interactable("", () => Touch(site)) { Reach = 2.6f };
+        var touch = new Interactable("", () => Touch(site)) { Reach = 3.4f };
         ring.AddChild(touch);
         _stones.Add(touch);
         Relight(site.Island);

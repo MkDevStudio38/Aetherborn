@@ -54,7 +54,7 @@ public partial class Playtest
         AtlasKeeper map = Game.Atlas!;
         await Physics(30);
         await PressMap();
-        Check(!P.Controllable && Sheet.IsVisibleInTree() && Shown().Contains("Carte de l'île"), "la touche M ouvre la carte");
+        Check(!P.Controllable && Sheet.IsVisibleInTree() && Shown().Contains(W.Gen.Isles.Length > 0 ? "Carte des îles" : "Carte de l'île"), "la touche M ouvre la carte");
         ulong t = Time.GetTicksMsec();
         while (map.Sheet == null && Time.GetTicksMsec() - t < 60000) await Frames(1);
         await Frames(20);

@@ -32,31 +32,13 @@ public static partial class UnitTests
     public static void Run(Game game)
     {
         if (OS.GetCmdlineUserArgs().Contains("--iles")) { Isles(); Tell(Layout.Archipelago); game.GetTree().Quit(_failed == 0 ? 0 : 1); return; }
-        Worlds();
-        Isles();
-        Terrain();
-        Bags();
-        Saves();
-        Dungeons();
-        Places();
-        Rooms();
-        Trading();
-        Tell(Layout.Single);
-        Tell(Layout.Archipelago);
-        Bowmanship();
-        Strongholds();
-        Trades();
-        Husbandry();
-        Chests();
-        Heroes();
-        Prowlers();
-        Homesteads();
-        Feast();
-        Tunes();
-        Charts();
-        Fluidity();
-        Updating();
-        Handling();
+        // --part=1/4 : un quart des vérifications, pour les lancer côte à côte.
+        Action[] all =
+        [
+            Worlds, Isles, Terrain, Bags, Saves, Dungeons, Places, Rooms, Trading, () => Tell(Layout.Single), () => Tell(Layout.Archipelago), Bowmanship, Strongholds, Trades, Husbandry, Chests, Heroes, Prowlers, Homesteads, Feast, Tunes, Charts, Fluidity, Updating, Handling,
+        ];
+        int[] part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..].Split('/').Select(int.Parse).ToArray() ?? [1, 1];
+        for (int i = part[0] - 1; i < all.Length; i += part[1]) all[i]();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
     }

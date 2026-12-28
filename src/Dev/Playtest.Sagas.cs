@@ -13,7 +13,7 @@ using Godot;
 
 namespace Aetherborn.Dev;
 
-/// <summary>--essai --recits --numero=0..4 [--choix=1] : joue un long récit en entier. Le n° 4 est la tablée, tous les autres étant finis.</summary>
+/// <summary>--essai --recits --numero=0..5 [--choix=1] : joue un long récit en entier. Le n° 4 est la tablée, tous les autres étant finis ; le n° 5, la passeuse, demande --archipel.</summary>
 public partial class Playtest
 {
     private async Task Chronicle(int seed, int number)
@@ -21,7 +21,7 @@ public partial class Playtest
         var save = new SaveData { Name = "Récits", Seed = seed, Clock = 0.36, Inventory = [new(0, "epee_acier", 1), new(8, "or", 10)], Worn = new() { ["Head"] = "casque_fer", ["Chest"] = "plastron_fer", ["Feet"] = "bottes_fer" } };
         save.Quests.Done.Add("histoire:1");
         int pick = int.Parse(Arg("choix") ?? "0");
-        string[] ids = [SagaBook.Hero, SagaBook.Guard, SagaBook.Ballad, SagaBook.Table, SagaBook.Feast];
+        string[] ids = [SagaBook.Hero, SagaBook.Guard, SagaBook.Ballad, SagaBook.Table, SagaBook.Feast, SagaBook.Sea];
         if (number == 4)
             foreach (string id in ids.Take(4))
                 for (int i = 1; i <= 4; i++) save.Quests.Done.Add(SagaBook.Id(id, i));

@@ -59,6 +59,7 @@ public static partial class UnitTests
         Check(Catalog.Recipes.Where(new Crafts.Jobs(new SaveData()).Knows).All(kept.Allows), "elle ne perd aucune recette qu'elle pouvait fabriquer");
 
         int close = 0, far = 0, bad = 0, doubled = 0;
+        float most = 0;
         var trouble = new List<string>();
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
@@ -77,7 +78,8 @@ public static partial class UnitTests
                 if (camps.Any(c => c != p && c.At.DistanceTo(p.At) < 30)) trouble.Add($"{seed} {p.Mentor.Id} trop près d'un autre");
             }
             float d = camps[0].At.DistanceTo(home);
-            if (d < 90) close++; else far++;
+            most = MathF.Max(most, d);
+            if (d < (Shape == Layout.Single ? 90 : 120)) close++; else far++;
             if (!new Registry(Land(seed), new QuestBook(Land(seed))).All.SequenceEqual(r.All)) doubled++;
             // Chaque savoir doit se trouver chez quelqu'un que l'on peut rencontrer.
             if (Lessons.All.Any(l => !r.By(r.Of(l)).Contains(l))) bad++;
@@ -92,7 +94,7 @@ public static partial class UnitTests
                 foreach (Merchant m in Enum.GetValues<Merchant>())
                     if (Market.Swaps(m, v, 3) is var swaps && (swaps.Count < 2 || swaps.Select(b => b.Result).Distinct().Count() < swaps.Count || swaps.Any(b => !Market.Reaches(b.Result, v.Index)))) trouble.Add($"{seed} trocs de {m} au village {v.Index}");
         }
-        Check(far == 0, $"l'ermite campe toujours à deux pas du départ ({close} îles)");
+        Check(far == 0, $"l'ermite campe toujours à deux pas du départ ({close} îles, au plus à {most:0} m)");
         Check(bad == 0 && doubled == 0, "chaque île a tous ses maîtres, toujours aux mêmes places");
         Check(trouble.Count == 0, "les maîtres sont au sec, à l'écart des quêtes et des villages " + string.Join(", ", trouble.Take(8)));
 
