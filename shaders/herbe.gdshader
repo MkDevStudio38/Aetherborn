@@ -21,14 +21,14 @@ void vertex() {
 	VERTEX += (push * basis) / dot(basis[1], basis[1]);
 	high = UV.y;
 	float dry = fract(chance * 7.3 + UV.x * 3.1);
-	tone = mix(pow(COLOR.rgb, vec3(2.2)) * 1.0 * vec3(0.90, 1.0, 0.72), vec3(0.22, 0.17, 0.05), smoothstep(0.82, 1.0, dry) * 0.6) * mix(0.8, 1.25, fract(chance * 3.7 + UV.x));
+	tone = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * 1.0 * vec3(0.90, 1.0, 0.72), vec3(0.22, 0.17, 0.05), smoothstep(0.82, 1.0, dry) * 0.6) * mix(0.8, 1.25, fract(chance * 3.7 + UV.x));
 }
 
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = tone * mix(0.55, 1.25, high);
-	AO = mix(0.35, 1.0, high);
+	AO = mix(0.35, 1.0, clamp(high, 0.0, 1.0));
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.1;
-	BACKLIGHT = tone * vec3(0.55, 0.65, 0.2) * high;
+	BACKLIGHT = tone * vec3(0.55, 0.65, 0.2) * max(high, 0.0);
 }

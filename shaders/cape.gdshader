@@ -37,7 +37,7 @@ void fragment() {
 	vec3 c = COLOR.rgb * (0.28 + texture(sheet, UV).rgb * 1.2);
 	ALBEDO = c;
 #ifdef RICH
-	ALBEDO = pow(c, vec3(2.2));
+	ALBEDO = pow(max(c, vec3(0.0)), vec3(2.2));
 	ROUGHNESS = 0.9;
 	RIM = 0.5; RIM_TINT = 0.8;
 #else

@@ -377,6 +377,7 @@ Un fichier témoin est posé avant la relance et retiré après quelques seconde
 Avec ce rendu, une teinte rangée dans les sommets doit passer par `real()`, sinon elle pâlit.
 L'herbe (`Meadow`) se sème sur le maillage du sol, en deux couches : clairsemée jusqu'à 66 m, dense autour du héros. `World.Bare` dit où elle ne pousse pas. Les arbres viennent de `RichTrees`, et leur ombre de leur version lointaine.
 Pour essayer : `godot --rendering-method forward_plus --rendering-driver vulkan -- --essai --visite --biomes=Plains --qualite=2 --images=dossier`. `--vite` attend moins d'images avant chaque photo, `--vues=nom,nom` n'en garde que certaines.
+Un point au calcul impossible (exposant d'une valeur négative, division par zéro) devient un grand halo qui clignote quand la caméra tourne. `--essai --halos`, avec le même rendu, les cherche en tournant sur place (`--tours`, `--heure`, `--lieu=village`, `rivage` ou `donjon`). Au bord d'un triangle, une teinte ou une coordonnée peut déborder de ses bornes : toujours la borner avant `pow`.
 
 ### Fonctionnement du terrain
 

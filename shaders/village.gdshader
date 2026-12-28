@@ -46,7 +46,7 @@ void fragment() {
 #ifdef RICH
 	ALBEDO = real(c);
 	EMISSION = glow * (0.55 + t) * 1.6;
-	AO = COLOR.a;
+	AO = clamp(COLOR.a, 0.0, 1.0);
 	ROUGHNESS = 0.85;
 	NORMAL = relief(NORMAL, VERTEX, dot(t, vec3(0.33)), 0.05);
 #else

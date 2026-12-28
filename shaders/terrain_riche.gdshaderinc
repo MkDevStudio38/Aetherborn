@@ -38,7 +38,8 @@ void fragment() {
 	vec3 bend = vec3(0.0);
 	float total = 0.0, top = 0.0;
 	vec4 col = vec4(0.0), rel = vec4(0.0);
-	vec4 m = matter / max(dot(matter, vec4(1.0)), 0.001);
+	vec4 m = max(matter, vec4(0.0));
+	m /= max(dot(m, vec4(1.0)), 0.001);
 	for (int i = 0; i < 4; i++) {
 		if (m[i] < 0.1) continue;
 		float layer = i == 3 && snow > 0.5 ? 4.0 : float(i);
@@ -51,6 +52,7 @@ void fragment() {
 		float k = pow(m[i] * (0.35 + c.a), 4.0);
 		col += c * k; rel += r * k; bend += b * k; total += k;
 	}
+	total = max(total, 1e-6);
 	col /= total; rel /= total; bend /= total;
 	float dist = length(VERTEX);
 	float grassy = m.r;
@@ -61,11 +63,12 @@ void fragment() {
 	shade += grassy * (air.x - 0.35) * 0.1;
 	// Sous les brins, le sol reste sombre et uni.
 	shade = mix(shade, vec3(0.8), grassy * 0.5);
-	ALBEDO = pow(COLOR.rgb * max(shade, vec3(0.05)), vec3(2.2)) * tone;
+	// Au bord d'un triangle lointain, une teinte peut déborder sous zéro : son exposant n'aurait pas de valeur, et ce seul point ferait un grand halo.
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)) * max(shade, vec3(0.05)), vec3(2.2)) * tone;
 	vec3 wn = normalize(n + bend * mix(1.5, 0.7, grassy) * (1.0 - smoothstep(60.0, 220.0, dist) * 0.7));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ROUGHNESS = clamp(rel.b, 0.35, 1.0);
 	SPECULAR = 0.35;
-	AO = COLOR.a * mix(1.0, rel.a, 0.8);
+	AO = clamp(COLOR.a, 0.0, 1.0) * mix(1.0, rel.a, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
 }

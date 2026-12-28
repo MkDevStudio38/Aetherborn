@@ -34,7 +34,7 @@ void fragment() {
 	float core = smoothstep(0.35, 1.0, body) * (1.0 - h * 0.8);
 	ALBEDO = mix(COLOR.rgb * tint.rgb, vec3(1.0, 0.95, 0.8), core * 0.6) * shape * 1.25;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
-	ALBEDO = pow(ALBEDO, vec3(2.8)) * 1.15;           // additionnée en lumière réelle, la flamme pâlirait
+	ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(2.8)) * 1.15;           // additionnée en lumière réelle, la flamme pâlirait
 #endif
 	ALPHA = shape;
 }

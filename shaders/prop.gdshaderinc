@@ -94,8 +94,8 @@ void fragment() {
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.08;
 #ifndef FLORE
-	AO = COLOR.a;
-	BACKLIGHT *= COLOR.a;
+	AO = clamp(COLOR.a, 0.0, 1.0);
+	BACKLIGHT *= clamp(COLOR.a, 0.0, 1.0);
 #endif
 #else
 	NORMAL = relief(NORMAL, VERTEX, dot(t.rgb, vec3(0.33)), 0.035);

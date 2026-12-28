@@ -2,7 +2,7 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
-## 0.30.0
+## 0.30.1
 
 Une qualité « Ultra » arrive dans les options pour les ordinateurs dotés d'une vraie carte graphique : herbe en brins, arbres à ramure, sol en relief, ombres douces, brume dans la lumière et eau transparente. Le jeu se relance pour l'afficher, et revient de lui-même à la qualité haute si la carte ne suit pas. Les autres qualités ne changent pas.
 
