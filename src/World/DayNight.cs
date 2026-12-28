@@ -1,4 +1,5 @@
 using System;
+using Aetherborn.Art;
 using Aetherborn.Core;
 using Godot;
 
@@ -46,6 +47,7 @@ public partial class DayNight : Node3D
             TonemapMode = Godot.Environment.ToneMapper.Linear, FogSunScatter = 0.18f,
             GlowIntensity = 0.5f, GlowBloom = 0.04f, GlowHdrThreshold = 0.95f,
         };
+        if (Rich.On) Enrich();
         AddChild(new WorldEnvironment { Environment = _env });
         _sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader"), RenderPriority = -100 };
         _sky.SetShaderParameter("vapour", GD.Load<Texture2D>("res://assets/textures/ciel.png"));
@@ -54,8 +56,32 @@ public partial class DayNight : Node3D
             Mesh = new SphereMesh { Radius = 400, Height = 800, RadialSegments = 32, Rings = 16 }, MaterialOverride = _sky,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 16000, SortingOffset = -1000,
         };
+        if (Rich.On) { _dome.QueueFree(); _dome = new MeshInstance3D(); _sky = _heaven!; }
         AddChild(_dome);
         AddChild(_ambience = new Ambience());
+    }
+
+    private ShaderMaterial? _heaven;
+
+    /// <summary>Lumière du rendu riche : le ciel éclaire le décor, les creux s'assombrissent, l'air se voit.</summary>
+    private void Enrich()
+    {
+        _heaven = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky_riche.gdshader") };
+        _heaven.SetShaderParameter("vapour", GD.Load<Texture2D>("res://assets/textures/ciel.png"));
+        _env.BackgroundMode = Godot.Environment.BGMode.Sky;
+        _env.Sky = new Sky { SkyMaterial = _heaven, RadianceSize = Sky.RadianceSizeEnum.Size128, ProcessMode = Sky.ProcessModeEnum.Incremental };
+        _env.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
+        _env.ReflectedLightSource = Godot.Environment.ReflectionSource.Sky;
+        _env.TonemapMode = Godot.Environment.ToneMapper.Aces;
+        (_env.TonemapExposure, _env.TonemapWhite) = (0.85f, 6f);
+        (_env.SsaoEnabled, _env.SsaoRadius, _env.SsaoIntensity, _env.SsaoPower, _env.SsaoLightAffect) = (true, 1.4f, 2.6f, 1.5f, 0.12f);
+        (_env.SsilEnabled, _env.SsilRadius, _env.SsilIntensity) = (true, 4f, 0.8f);
+        (_env.VolumetricFogEnabled, _env.VolumetricFogDensity, _env.VolumetricFogLength, _env.VolumetricFogAnisotropy, _env.VolumetricFogAmbientInject, _env.VolumetricFogSkyAffect) = (true, 0.0018f, 160, 0.72f, 0.1f, 0.35f);
+        (_env.FogAerialPerspective, _env.FogDensity) = (0.6f, 0.9f);
+        (_env.GlowIntensity, _env.GlowBloom, _env.GlowHdrThreshold, _env.GlowBlendMode) = (0.55f, 0.02f, 1.1f, Godot.Environment.GlowBlendModeEnum.Softlight);
+        (_env.AdjustmentEnabled, _env.AdjustmentSaturation, _env.AdjustmentContrast) = (true, 0.94f, 1.03f);
+        _sun.LightAngularDistance = 0.5f;
+        (_sun.ShadowBias, _sun.ShadowNormalBias, _sun.ShadowBlur) = (0.05f, 1.2f, 1.1f);
     }
 
     public void ApplySettings(Settings s, int viewDistance)
@@ -65,6 +91,7 @@ public partial class DayNight : Node3D
         _viewDistance = viewDistance;
         _sun.ShadowEnabled = s.Shadows;
         _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 55 : 130;
+        if (Rich.On) (_sun.DirectionalShadowMode, _sun.DirectionalShadowMaxDistance, _sun.ShadowEnabled, _env.GlowEnabled) = (DirectionalLight3D.ShadowMode.Parallel4Splits, 190, true, true);
     }
 
     /// <summary>Masque ou montre le ciel dessiné, pour mesurer ce qu'il coûte.</summary>
@@ -93,6 +120,7 @@ public partial class DayNight : Node3D
         _sun.LightColor = moon ? new Color("9db4e8") : new Color("fff1d6").Lerp(new Color("ff9d5c"), dusk * 0.8f);
         _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open * (_sun.ShadowEnabled ? 0.74f : 1f);   // avec ombres, Godot ajoute le soleil dans une passe à part, plus claire
 
+        if (Rich.On) (_sun.LightEnergy, _env.AmbientLightEnergy) = (_sun.LightEnergy * 4.2f, 1f);
         Color top = NightTop.Lerp(DayTop, day).Lerp(DuskTop, dusk * 0.5f), horizon = NightHorizon.Lerp(DayHorizon, day).Lerp(DuskHorizon, dusk * 0.75f);
         _sky.SetShaderParameter("top", top);
         _sky.SetShaderParameter("horizon", horizon);
@@ -105,11 +133,12 @@ public partial class DayNight : Node3D
         Color ambient = new Color("4a5c8c").Lerp(new Color("b3c3d2"), day).Lerp(new Color("b99a96"), dusk * 0.4f);
         _daylight = new Color("3a4664").Lerp(Colors.White, day).Lerp(new Color("ffc09a"), dusk * 0.6f).Lerp(new Color("c99a68"), Underground);
         _env.AmbientLightColor = ambient.Lerp(new Color("2a2f42"), Underground);
-        _env.AmbientLightEnergy = 0.82f;
+        _env.AmbientLightEnergy = Rich.On ? 0.95f * (1 - Underground * 0.8f) : 0.82f;
         Color linear = ambient.SrgbToLinear();
         float k = 0.82f * (1f - 0.55f * Underground);
         RenderingServer.GlobalShaderParameterSet("ambient_sky", new Vector3(linear.R, linear.G, linear.B) * k + new Vector3(0.012f, 0.014f, 0.022f));
 
+        if (Rich.On) (_env.AmbientLightSource, _env.BackgroundMode) = _indoor.HasValue ? (Godot.Environment.AmbientSource.Color, Godot.Environment.BGMode.Color) : (Godot.Environment.AmbientSource.Sky, Godot.Environment.BGMode.Sky);
         if (_indoor is { } glow)
         {
             RenderingServer.GlobalShaderParameterSet("ambient_sky", glow);

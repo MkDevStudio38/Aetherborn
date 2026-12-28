@@ -1,0 +1,64 @@
+// Sol du rendu riche : projection sur trois faces, relief et rugosité tirés des photos, carreaux décalés pour casser la répétition.
+uniform sampler2DArray relief_map : filter_linear_mipmap_anisotropic, repeat_enable;
+
+float soft_noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + vec2(1), vec2(127.1, 311.7)))) * 43758.5);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+// Deux copies décalées de la même photo, fondues selon un bruit lent.
+void sheet_at(vec2 uv, vec2 dx, vec2 dy, float layer, float pick, out vec4 col, out vec4 rel) {
+	float l = pick * 8.0, i = floor(l), k = smoothstep(0.25, 0.75, fract(l));
+	vec2 oa = sin(vec2(3.0, 7.0) * i), ob = sin(vec2(3.0, 7.0) * (i + 1.0));
+	col = mix(textureGrad(ground, vec3(uv + oa, layer), dx, dy), textureGrad(ground, vec3(uv + ob, layer), dx, dy), k);
+	rel = mix(textureGrad(relief_map, vec3(uv + oa, layer), dx, dy), textureGrad(relief_map, vec3(uv + ob, layer), dx, dy), k);
+}
+
+void fragment() {
+#ifdef DISTANT
+	if (textureLod(loaded_mask, world_pos.xz / 16.0 / mask_columns, 0.0).r > 0.5) discard;
+#endif
+	vec3 n = normalize(world_normal);
+	vec3 p = world_pos * 0.36;
+	vec3 px = dFdx(p), py = dFdy(p);
+	vec3 w = pow(abs(n), vec3(6.0));
+	w /= w.x + w.y + w.z;
+	float snow = COLOR.b > COLOR.r ? smoothstep(0.45, 0.62, COLOR.b) : 0.0;
+	float pick = soft_noise(world_pos.xz * 0.11 + world_pos.y * 0.05);
+	vec4 best = vec4(0.5), best_r = vec4(0.5, 0.5, 0.9, 1.0);
+	vec3 bend = vec3(0.0);
+	float total = 0.0, top = 0.0;
+	vec4 col = vec4(0.0), rel = vec4(0.0);
+	vec4 m = matter / max(dot(matter, vec4(1.0)), 0.001);
+	for (int i = 0; i < 4; i++) {
+		if (m[i] < 0.04) continue;
+		float layer = i == 3 && snow > 0.5 ? 4.0 : float(i);
+		vec4 c = vec4(0.0), r = vec4(0.0), cc, rr;
+		vec3 b = vec3(0.0);
+		if (w.y > 0.03) { sheet_at(p.xz, px.xz, py.xz, layer, pick, cc, rr); c += cc * w.y; r += rr * w.y; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, 0.0, t.y) * w.y; }
+		if (w.x > 0.03) { sheet_at(p.zy, px.zy, py.zy, layer, pick, cc, rr); c += cc * w.x; r += rr * w.x; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(0.0, t.y, t.x) * w.x; }
+		if (w.z > 0.03) { sheet_at(p.xy, px.xy, py.xy, layer, pick, cc, rr); c += cc * w.z; r += rr * w.z; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, t.y, 0.0) * w.z; }
+		// La matière la plus haute l'emporte.
+		float k = pow(m[i] * (0.35 + c.a), 4.0);
+		col += c * k; rel += r * k; bend += b * k; total += k;
+	}
+	col /= total; rel /= total; bend /= total;
+	float dist = length(VERTEX);
+	float grassy = m.r;
+	vec3 shade = 1.0 + (col.rgb - 0.5) * 2.0;
+	// Grandes nuances : prairie plus sèche ou plus grasse, roche plus sombre par endroits.
+	float broad = soft_noise(world_pos.xz * 0.035) * 0.6 + soft_noise(world_pos.xz * 0.16 + 9.0) * 0.4;
+	vec3 tone = mix(vec3(0.86, 0.9, 0.84), vec3(1.14, 1.08, 0.98), broad);
+	shade += grassy * (air.x - 0.35) * 0.1;
+	// Sous les brins, le sol reste sombre et uni.
+	shade = mix(shade, vec3(0.8), grassy * 0.5);
+	ALBEDO = pow(COLOR.rgb * max(shade, vec3(0.05)), vec3(2.2)) * tone;
+	vec3 wn = normalize(n + bend * mix(1.5, 0.7, grassy) * (1.0 - smoothstep(60.0, 220.0, dist) * 0.7));
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	ROUGHNESS = clamp(rel.b, 0.35, 1.0);
+	SPECULAR = 0.35;
+	AO = COLOR.a * mix(1.0, rel.a, 0.8);
+	AO_LIGHT_AFFECT = 0.25;
+}

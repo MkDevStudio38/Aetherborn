@@ -100,6 +100,12 @@ public partial class World : Node3D
         _farMat.SetShaderParameter("mask_columns", (float)MaskSide);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
         var ground = GD.Load<TextureLayered>("res://assets/textures/sol.png");
+        if (Rich.On)
+        {
+            var relief = GD.Load<TextureLayered>("res://assets/textures/sol_relief.png");
+            _nearMat.SetShaderParameter("relief_map", relief);
+            _farMat.SetShaderParameter("relief_map", relief);
+        }
         _nearMat.SetShaderParameter("ground", ground);
         _farMat.SetShaderParameter("ground", ground);
         _waterMat.SetShaderParameter("ripples", GD.Load<Texture2D>("res://assets/textures/eau.png"));
@@ -109,6 +115,7 @@ public partial class World : Node3D
     public void ApplySettings(Settings s)
     {
         (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
+        if (Rich.On) _viewDistance = 560;
         _detail = s.Quality;
         PropMeshes.Detailed = s.Quality > 0;
         PropMeshes.SetReach(Reach);
@@ -287,6 +294,7 @@ public partial class World : Node3D
         c.Mesh = m;
         c.View.Mesh = BuildArrayMesh(m, _nearMat);
         c.DeepView.Mesh = BuildArrayMesh(m.Deep!, _nearMat);
+        if (Rich.On) Meadow.Cover(c.View, m);
         c.Shape?.SetFaces(m.CollisionFaces());
         c.DeepShape?.SetFaces(m.Deep!.CollisionFaces());
         _visibilityTimer = 0;

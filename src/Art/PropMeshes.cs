@@ -64,7 +64,7 @@ public static class PropMeshes
     public static ArrayMesh Get(PropType type, bool far = false)
     {
         if (!Cache.TryGetValue((type, far, Detailed), out ArrayMesh? mesh))
-            Cache[(type, far, Detailed)] = mesh = far ? BuildFar(type) : BuildNear(type);
+            Cache[(type, far, Detailed)] = mesh = Rich.On && RichTrees.Build(type, far, Windy) is { } rich ? rich : far ? BuildFar(type) : BuildNear(type);
         return mesh;
     }
 

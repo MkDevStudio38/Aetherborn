@@ -82,7 +82,8 @@ public sealed class Settings
     {
         if (Mobile) viewport.GetWindow().ContentScaleFactor = MathF.Min(Interface, WidestInterface);
         viewport.Scaling3DScale = RenderScale;
-        viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+        if (Art.Rich.On) viewport.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;
+        viewport.Msaa3D = OS.GetCmdlineUserArgs().Contains("--vite") ? Viewport.Msaa.Disabled : Quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
         // En qualité légère, les corps et les bêtes passent plus tôt à leurs versions simplifiées.
         viewport.MeshLodThreshold = Quality == 0 ? 2.5f : 1;
         RenderingServer.DirectionalShadowAtlasSetSize(Quality == 2 ? 4096 : 2048, false);

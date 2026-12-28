@@ -1,10 +1,16 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+render_mode cull_back, diffuse_burley;
+#define RICH
+#else
 render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled;
+#endif
 // Bâtiments et mobilier des villages. La teinte vient des sommets, la matière de la planche village.png.
 // COLOR.a : part de lumière du ciel (0 au fond d'un appentis). UV2.x : matière. UV2.y : lueur, négative si elle ne s'allume que la nuit,
 // sous -10 si c'est au contraire le jour qui entre par une vitre.
 
 #include "res://shaders/wind.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
 
 uniform sampler2DArray sheet : filter_linear_mipmap, repeat_enable;
 uniform float night = 0.0;
@@ -37,11 +43,22 @@ void fragment() {
 	}
 	vec3 c = tint * clamp(0.12 + t * 1.76, 0.0, 2.0);
 	ALBEDO = c;
+#ifdef RICH
+	ALBEDO = real(c);
+	EMISSION = glow * (0.55 + t) * 1.6;
+	AO = COLOR.a;
+	ROUGHNESS = 0.85;
+	NORMAL = relief(NORMAL, VERTEX, dot(t, vec3(0.33)), 0.05);
+#else
 	EMISSION = c * ambient + glow * (0.55 + t);
+#endif
 }
 
+#ifndef RICH
 void light() {
 	float n = clamp(dot(NORMAL, LIGHT) * 0.85 + 0.15, 0.0, 1.0);
 	if (LIGHT_IS_DIRECTIONAL) n *= sun;
 	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI;
 }
+
+#endif

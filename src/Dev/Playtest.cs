@@ -42,9 +42,11 @@ public partial class Playtest : Node
 
     private async Task Shot(string name)
     {
-        if (_shots == null) return;
+        if (_shots == null || Arg("vues") is { } wanted && !wanted.Split(',').Contains(name)) return;
+        if (Art.Rich.On) Game.GetChildren().OfType<CanvasLayer>().First().Visible = !OS.GetCmdlineUserArgs().Contains("--nu");
         RenderingServer.RenderLoopEnabled = true;
-        await Frames(6);
+        await Frames(OS.GetCmdlineUserArgs().Contains("--vite") ? 2 : 6);
+        ulong began = Time.GetTicksMsec();
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng(Path.Combine(_shots, name + ".png"));
         GD.Print($"        image {name} : {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} appels, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1000} k triangles");

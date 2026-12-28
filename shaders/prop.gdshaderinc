@@ -2,6 +2,7 @@
 // Décor et personnages. La teinte vient des sommets, le détail et la découpe de la planche « sheet ».
 
 #include "res://shaders/wind.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
 
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
 uniform float sway = 0.0;
@@ -68,14 +69,41 @@ void fragment() {
 #ifdef FLORE
 	// Planche « flore » : un gris moyen laisse la teinte intacte. L'opacité des sommets dit ce qui ne luit pas.
 	vec3 c = COLOR.rgb * t.rgb * 2.0;
+#ifdef RICH
+	EMISSION = c * glow * (1.0 - COLOR.a);
+#else
 	EMISSION = c * (ambient + glow * (1.0 - COLOR.a));
+#endif
 #else
 	vec3 c = COLOR.rgb * (0.28 + t.rgb * 1.2);
+#ifdef RICH
+	EMISSION = c * glow;
+#else
 	EMISSION = c * (ambient + glow);
 #endif
+#endif
 	ALBEDO = c;
+#ifdef RICH
+	c = real(c);
+	ALBEDO = c;
+	ROUGHNESS = 0.82;
+	SPECULAR = 0.3;
+#ifdef CUTOUT
+	// Une feuille laisse passer le soleil : elle s'allume à contre-jour. L'opacité des sommets dit la pénombre du houppier.
+	BACKLIGHT = c * vec3(0.55, 0.62, 0.22);
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.08;
+#ifndef FLORE
+	AO = COLOR.a;
+	BACKLIGHT *= COLOR.a;
+#endif
+#else
+	NORMAL = relief(NORMAL, VERTEX, dot(t.rgb, vec3(0.33)), 0.035);
+#endif
+#endif
 }
 
+#ifndef RICH
 void light() {
 	// Lumière adoucie : les feuillages et les visages ne tombent pas dans le noir à contre-jour.
 	float n = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
@@ -85,3 +113,4 @@ void light() {
 	SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 36.0) * sheen * n * ATTENUATION * LIGHT_COLOR / PI;
 #endif
 }
+#endif
