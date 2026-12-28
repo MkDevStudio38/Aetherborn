@@ -2,6 +2,10 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
+## 0.27.0
+
+Les outils, les armes, les boucliers et les armures s'usent maintenant : une jauge montre leur état, et un message prévient avant qu'ils ne lâchent. Un objet hors d'usage n'est pas perdu : il se répare depuis le sac avec quelques matériaux, ou chez un forgeron contre de l'or. Une partie en cours reprend avec tout son équipement neuf.
+
 ## 0.26.0
 
 Le jeu se joue maintenant à la manette, menus compris, et toutes les touches se changent dans les options. Les indications à l'écran suivent l'appareil utilisé, avec les noms des boutons Xbox, PlayStation ou Nintendo.

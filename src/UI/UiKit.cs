@@ -182,6 +182,7 @@ public partial class SlotView : PanelContainer, IPadSlot
     private bool _selected;
 
     public int Index { get; init; }
+    private readonly WearBar _wear = new();
     public Inventory? Bag { get; init; }
     public Action<int>? Used { get; init; }
     /// <summary>Remplace l'aide du clic droit dans l'infobulle.</summary>
@@ -199,6 +200,7 @@ public partial class SlotView : PanelContainer, IPadSlot
         _count.SizeFlagsVertical = _key.SizeFlagsVertical = SizeFlags.Fill;
         _key.Text = key;
         _key.VerticalAlignment = VerticalAlignment.Top;
+        AddChild(_wear);
         AddChild(_count);
         AddChild(_key);
         Restyle();
@@ -227,8 +229,10 @@ public partial class SlotView : PanelContainer, IPadSlot
     public void Show(ItemStack? stack, bool selected = false)
     {
         _icon.Texture = stack == null ? null : UiKit.Icon(stack.Id);
+        _icon.Modulate = WearBar.Tint(stack);
+        _wear.Show(stack);
         _count.Text = stack is { Count: > 1 } ? stack.Count.ToString() : "";
-        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Stats is { Length: > 0 } s ? "\n" + s : "")}{(UseHint != "" ? "\n" + UseHint : stack.Def.Consumable ? "\nClic droit pour consommer" : stack.Def.Slot != EquipSlot.None ? "\nClic droit pour porter" : "")}";
+        TooltipText = Bag == null || stack == null ? "" : $"{stack.Def.Name}\n{stack.Def.Info}{(stack.Def.Stats is { Length: > 0 } s ? "\n" + s : "")}{(WearBar.State(stack) is { Length: > 0 } state ? "\n" + state : "")}{(UseHint != "" ? "\n" + UseHint : stack.Def.Consumable ? "\nClic droit pour consommer" : stack.Def.Slot != EquipSlot.None ? "\nClic droit pour porter" : "")}";
         if (selected != _selected) { _selected = selected; Restyle(); }
     }
 
