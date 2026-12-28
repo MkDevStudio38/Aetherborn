@@ -41,6 +41,8 @@ python3 tools/android/alleger.py "$copy/brut.apk" "$copy/leger.apk"
 "$sdk/apksigner" sign --ks "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH" --ks-key-alias "$GODOT_ANDROID_KEYSTORE_RELEASE_USER" \
   --ks-pass env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD --key-pass env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD --v4-signing-enabled false "$out"
 "$sdk/apksigner" verify --print-certs "$out"
+# Sans cette permission, la mise à jour intégrée se télécharge mais ne s'installe pas.
+"$sdk/aapt2" dump permissions "$out" | grep REQUEST_INSTALL_PACKAGES
 ls -lh "$out"
 # Fichiers de la mise à jour intégrée.
 mkdir -p build/android/Aetherborn
