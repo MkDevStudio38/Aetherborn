@@ -75,7 +75,6 @@ public partial class DayNight : Node3D
         _env.TonemapMode = Godot.Environment.ToneMapper.Aces;
         (_env.TonemapExposure, _env.TonemapWhite) = (0.85f, 6f);
         (_env.SsaoEnabled, _env.SsaoRadius, _env.SsaoIntensity, _env.SsaoPower, _env.SsaoLightAffect) = (true, 1.4f, 2.6f, 1.5f, 0.12f);
-        (_env.SsilEnabled, _env.SsilRadius, _env.SsilIntensity) = (true, 4f, 0.8f);
         (_env.VolumetricFogEnabled, _env.VolumetricFogDensity, _env.VolumetricFogLength, _env.VolumetricFogAnisotropy, _env.VolumetricFogAmbientInject, _env.VolumetricFogSkyAffect) = (true, 0.0018f, 160, 0.72f, 0.1f, 0.35f);
         (_env.FogAerialPerspective, _env.FogDensity) = (0.6f, 0.9f);
         (_env.GlowIntensity, _env.GlowBloom, _env.GlowHdrThreshold, _env.GlowBlendMode) = (0.55f, 0.02f, 1.1f, Godot.Environment.GlowBlendModeEnum.Softlight);
@@ -86,12 +85,12 @@ public partial class DayNight : Node3D
 
     public void ApplySettings(Settings s, int viewDistance)
     {
-        _env.GlowEnabled = s.Quality == 2;
-        _sun.DirectionalShadowMode = s.Quality == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
+        _env.GlowEnabled = s.Level == 2;
+        _sun.DirectionalShadowMode = s.Level == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
         _viewDistance = viewDistance;
         _sun.ShadowEnabled = s.Shadows;
-        _sun.DirectionalShadowMaxDistance = s.Quality == 1 ? 55 : 130;
-        if (Rich.On) (_sun.DirectionalShadowMode, _sun.DirectionalShadowMaxDistance, _sun.ShadowEnabled, _env.GlowEnabled) = (DirectionalLight3D.ShadowMode.Parallel4Splits, 190, true, true);
+        _sun.DirectionalShadowMaxDistance = s.Level == 1 ? 55 : 130;
+        if (Rich.On) (_sun.DirectionalShadowMode, _sun.DirectionalShadowMaxDistance, _sun.ShadowEnabled, _env.GlowEnabled) = (DirectionalLight3D.ShadowMode.Parallel4Splits, 140, true, true);
     }
 
     /// <summary>Masque ou montre le ciel dessiné, pour mesurer ce qu'il coûte.</summary>
@@ -120,7 +119,7 @@ public partial class DayNight : Node3D
         _sun.LightColor = moon ? new Color("9db4e8") : new Color("fff1d6").Lerp(new Color("ff9d5c"), dusk * 0.8f);
         _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open * (_sun.ShadowEnabled ? 0.74f : 1f);   // avec ombres, Godot ajoute le soleil dans une passe à part, plus claire
 
-        if (Rich.On) (_sun.LightEnergy, _env.AmbientLightEnergy) = (_sun.LightEnergy * 4.2f, 1f);
+        if (Rich.On) _sun.LightEnergy *= moon ? 2.4f : 4.2f;
         Color top = NightTop.Lerp(DayTop, day).Lerp(DuskTop, dusk * 0.5f), horizon = NightHorizon.Lerp(DayHorizon, day).Lerp(DuskHorizon, dusk * 0.75f);
         _sky.SetShaderParameter("top", top);
         _sky.SetShaderParameter("horizon", horizon);
@@ -142,6 +141,7 @@ public partial class DayNight : Node3D
         if (_indoor is { } glow)
         {
             RenderingServer.GlobalShaderParameterSet("ambient_sky", glow);
+            if (Rich.On) (_env.AmbientLightColor, _env.AmbientLightEnergy) = (new Color(glow.X, glow.Y, glow.Z).LinearToSrgb(), 1.3f);
             _env.BackgroundColor = _env.FogLightColor = new Color(glow.X, glow.Y, glow.Z).LinearToSrgb() * new Color(0.16f, 0.16f, 0.2f);
             (_env.FogDepthBegin, _env.FogDepthEnd) = (14, 75);
             return;

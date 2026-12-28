@@ -10,10 +10,15 @@ float soft_noise(vec2 p) {
 
 // Deux copies décalées de la même photo, fondues selon un bruit lent.
 void sheet_at(vec2 uv, vec2 dx, vec2 dy, float layer, float pick, out vec4 col, out vec4 rel) {
+#ifdef DISTANT
+	col = textureGrad(ground, vec3(uv, layer), dx, dy);
+	rel = textureGrad(relief_map, vec3(uv, layer), dx, dy);
+#else
 	float l = pick * 8.0, i = floor(l), k = smoothstep(0.25, 0.75, fract(l));
 	vec2 oa = sin(vec2(3.0, 7.0) * i), ob = sin(vec2(3.0, 7.0) * (i + 1.0));
 	col = mix(textureGrad(ground, vec3(uv + oa, layer), dx, dy), textureGrad(ground, vec3(uv + ob, layer), dx, dy), k);
 	rel = mix(textureGrad(relief_map, vec3(uv + oa, layer), dx, dy), textureGrad(relief_map, vec3(uv + ob, layer), dx, dy), k);
+#endif
 }
 
 void fragment() {
@@ -24,6 +29,8 @@ void fragment() {
 	vec3 p = world_pos * 0.36;
 	vec3 px = dFdx(p), py = dFdy(p);
 	vec3 w = pow(abs(n), vec3(6.0));
+	// Une face à peine visible n'est pas lue : la plupart des points n'en lisent qu'une.
+	w = max(w / (w.x + w.y + w.z) - 0.12, vec3(0.0));
 	w /= w.x + w.y + w.z;
 	float snow = COLOR.b > COLOR.r ? smoothstep(0.45, 0.62, COLOR.b) : 0.0;
 	float pick = soft_noise(world_pos.xz * 0.11 + world_pos.y * 0.05);
@@ -33,13 +40,13 @@ void fragment() {
 	vec4 col = vec4(0.0), rel = vec4(0.0);
 	vec4 m = matter / max(dot(matter, vec4(1.0)), 0.001);
 	for (int i = 0; i < 4; i++) {
-		if (m[i] < 0.04) continue;
+		if (m[i] < 0.1) continue;
 		float layer = i == 3 && snow > 0.5 ? 4.0 : float(i);
 		vec4 c = vec4(0.0), r = vec4(0.0), cc, rr;
 		vec3 b = vec3(0.0);
-		if (w.y > 0.03) { sheet_at(p.xz, px.xz, py.xz, layer, pick, cc, rr); c += cc * w.y; r += rr * w.y; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, 0.0, t.y) * w.y; }
-		if (w.x > 0.03) { sheet_at(p.zy, px.zy, py.zy, layer, pick, cc, rr); c += cc * w.x; r += rr * w.x; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(0.0, t.y, t.x) * w.x; }
-		if (w.z > 0.03) { sheet_at(p.xy, px.xy, py.xy, layer, pick, cc, rr); c += cc * w.z; r += rr * w.z; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, t.y, 0.0) * w.z; }
+		if (w.y > 0.0) { sheet_at(p.xz, px.xz, py.xz, layer, pick, cc, rr); c += cc * w.y; r += rr * w.y; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, 0.0, t.y) * w.y; }
+		if (w.x > 0.0) { sheet_at(p.zy, px.zy, py.zy, layer, pick, cc, rr); c += cc * w.x; r += rr * w.x; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(0.0, t.y, t.x) * w.x; }
+		if (w.z > 0.0) { sheet_at(p.xy, px.xy, py.xy, layer, pick, cc, rr); c += cc * w.z; r += rr * w.z; vec2 t = rr.xy * 2.0 - 1.0; b += vec3(t.x, t.y, 0.0) * w.z; }
 		// La matière la plus haute l'emporte.
 		float k = pow(m[i] * (0.35 + c.a), 4.0);
 		col += c * k; rel += r * k; bend += b * k; total += k;

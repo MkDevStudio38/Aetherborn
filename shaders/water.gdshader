@@ -53,9 +53,9 @@ void fragment() {
 	vec4 mirror = vec4(0.0);
 	float stride = 0.35;
 	vec3 q = VERTEX;
-	for (int i = 0; i < 40; i++) {
+	for (int i = 0; i < 26; i++) {
 		q += ray * stride;
-		stride *= 1.14;
+		stride *= 1.24;
 		vec4 c = PROJECTION_MATRIX * vec4(q, 1.0);
 		vec2 uv = c.xy / c.w * 0.5 + 0.5;
 		if (c.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;

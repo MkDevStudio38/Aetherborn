@@ -107,7 +107,7 @@ public partial class PrologueKeeper : Node3D
         Stage stage = await Stage.Build(_site);
         if (!IsInstanceValid(this) || !IsInsideTree()) { stage.QueueFree(); return; }
         AddChild(_stage = stage);
-        stage.Lights = _game.Settings.Quality > 0;
+        stage.Lights = _game.Settings.Level > 0;
         Ready = true;
     }
 
@@ -147,7 +147,7 @@ public partial class PrologueKeeper : Node3D
         if (under && _cellars == null)
         {
             AddChild(_cellars = new Cellars { Position = Under(Vector3.Zero), Rotation = new Vector3(0, _site.Yaw, 0) });
-            _cellars.Glow.Visible = _game.Settings.Quality > 0;
+            _cellars.Glow.Visible = _game.Settings.Level > 0;
         }
         else if (!under && _cellars != null) { _cellars.QueueFree(); _cellars = null; }
         else if (under) { _cellars!.QueueFree(); AddChild(_cellars = new Cellars { Position = Under(Vector3.Zero), Rotation = new Vector3(0, _site.Yaw, 0) }); }
@@ -346,7 +346,7 @@ public partial class PrologueKeeper : Node3D
         _set.AddChild(a);
         if (barks.Length == 0) a.Talk.Enabled = false;
         // Un corps de fête ne se regarde pas de très loin.
-        if (_game.Settings.Quality == 0) body.Fade(60, 0.55f);
+        if (_game.Settings.Level == 0) body.Fade(60, 0.55f);
         return a;
     }
 

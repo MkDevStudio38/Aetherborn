@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Aetherborn.Art;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Quests;
@@ -83,6 +84,13 @@ public partial class Game : Node
         GetTree().AutoAcceptQuit = false;
         Controls.Register();
         Settings = Settings.Load();
+#if DEBUG
+        // Un essai choisit lui-même son rendu.
+        bool tested = OS.GetCmdlineUserArgs().Any(a => a is "--essai" or "--tests" || a.StartsWith("--publier"));
+#else
+        const bool tested = false;
+#endif
+        if (!tested && Rich.Handover(Settings)) { GetTree().Quit(); return; }
         Settings.Apply(GetViewport());
         AddChild(new Sfx());
         AddChild(Music = new Music(Listen));
@@ -131,9 +139,19 @@ public partial class Game : Node
         AddUi(_menuVeil = new ColorRect { Color = UiKit.Ink, MouseFilter = Control.MouseFilterEnum.Ignore });
         _menuVeil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddUi(_menu);
-        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit(), Updater, () => { if (Updater.InstallNow()) GetTree().Quit(); });
+        _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit(), Updater, () => { if (Updater.InstallNow()) GetTree().Quit(); }, Restart);
         Updater.Start(Settings.AutoUpdate);
+        if (Rich.On) GetTree().CreateTimer(4).Timeout += Rich.Settle;
         if (CrashNote.Take() is { } crash) ShowCrash(crash);
+        else if (Rich.Failed) ShowRichFailure();
+    }
+
+    private void ShowRichFailure()
+    {
+        var screen = new Overlay();
+        AddUi(screen);
+        screen.Display(new PanelContainer().With(UiKit.Column(12).With(UiKit.Label("Le mode Ultra n'a pas pu démarrer sur cette machine.", 18, UiKit.Gold),
+            UiKit.Label("Le jeu est revenu à la qualité « Haute ». Mettre à jour le pilote de la carte graphique peut suffire.", 16, UiKit.Muted), UiKit.Button("Continuer", screen.QueueFree))));
     }
 
     private void ShowCrash(string text)
@@ -171,8 +189,15 @@ public partial class Game : Node
         World.Setup(seed, Settings, save);
         AddChild(Sky = new DayNight { ProcessMode = ProcessModeEnum.Pausable });
         Sky.ApplySettings(Settings, World.ViewDistance);
-        AddChild(Villages = new VillageKeeper { ProcessMode = ProcessModeEnum.Pausable, Quality = Settings.Quality });
+        AddChild(Villages = new VillageKeeper { ProcessMode = ProcessModeEnum.Pausable, Quality = Settings.Level });
         Villages.Setup(World, Sky);
+    }
+
+    /// <summary>Relance le jeu pour changer de moteur de rendu. La partie en cours est enregistrée.</summary>
+    private void Restart()
+    {
+        Save();
+        if (Rich.Relaunch(Settings.Quality == 3)) GetTree().Quit();
     }
 
     private void SettingsChanged()
@@ -180,11 +205,11 @@ public partial class Game : Node
         Settings.Apply(GetViewport());
         Settings.Save();
         World?.ApplySettings(Settings);
-        Magic.SpellFx.Lights = Settings.Quality > 0;
-        if (Villages != null) Villages.Quality = Settings.Quality;
-        if (Treasures != null) Treasures.Lights = Settings.Quality > 0;
-        if (Farm != null) Farm.WildCount = Settings.Quality > 0 ? 9 : 6;
-        if (Castle != null) Castle.Lights = Settings.Quality > 0;
+        Magic.SpellFx.Lights = Settings.Level > 0;
+        if (Villages != null) Villages.Quality = Settings.Level;
+        if (Treasures != null) Treasures.Lights = Settings.Level > 0;
+        if (Farm != null) Farm.WildCount = Settings.Level > 0 ? 9 : 6;
+        if (Castle != null) Castle.Lights = Settings.Level > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
         if (World != null && Keeper != null) Keeper.Sight = World.ViewDistance;
         if (World != null && Voyages != null) Voyages.Sight = World.ViewDistance;
@@ -212,9 +237,9 @@ public partial class Game : Node
         Keeper = new DungeonKeeper { ProcessMode = ProcessModeEnum.Pausable, Sight = World.ViewDistance };
         AddChild(Keeper);
         Keeper.Setup(World, Player, Sky, events, save, Save, text => _hud?.Banner(text), (who, words) => _hud?.Say(who, words));
-        AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 });
+        AddChild(Treasures = new Treasures.TreasureKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Level > 0 });
         Treasures.Setup(World, Player, Spawner, events, save, Save);
-        Magic.SpellFx.Lights = Settings.Quality > 0;
+        Magic.SpellFx.Lights = Settings.Level > 0;
         _hud = new Hud { ProcessMode = ProcessModeEnum.Pausable, Visible = false };
         AddUi(_hud);
         bool Cleared(DungeonSite site) => save.Dungeons.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
@@ -222,7 +247,7 @@ public partial class Game : Node
         AddChild(Quests);
         Quests.Setup(World, Player, Sky, events, save, Villages!, Cleared, _hud.Banner, _hud.Say, OpenTalk);
         Quests.Concluded += Epilogue;
-        Castle = new Castle.CastleKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Quality > 0 };
+        Castle = new Castle.CastleKeeper { ProcessMode = ProcessModeEnum.Pausable, Lights = Settings.Level > 0 };
         AddChild(Castle);
         Castle.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say, Decide);
         events.SealBroken += Remember;
@@ -230,7 +255,7 @@ public partial class Game : Node
         Spawner.Threat = () => (save.Castle.Named ? 0.6f : Quests!.Journal.Finished("histoire:2") ? 1.35f : 1) * (Quests!.Journal.Chosen(SagaBook.Id(SagaBook.Table, 4)) == "camp" ? 0.85f : 1);
         Villages!.Tales = () => Quests!.Rumours;
         Villages!.Tide = () => save.Castle.Named ? Gossip.Tide.Restored : save.Castle.Slain ? Gossip.Tide.Fallen : Quests!.Journal.Finished("histoire:2") ? Gossip.Tide.Restless : Gossip.Tide.Calm;
-        Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Quality > 0 ? 9 : 6 };
+        Farm = new Farm.FarmKeeper { ProcessMode = ProcessModeEnum.Pausable, WildCount = Settings.Level > 0 ? 9 : 6 };
         AddChild(Farm);
         Farm.Setup(World, Player, Sky, events, save);
         AddChild(Mentors = new Learning.MentorKeeper { ProcessMode = ProcessModeEnum.Pausable });
@@ -532,7 +557,7 @@ public partial class Game : Node
     private void ShowPauseHome() => _overlay!.Display(Overlay.PauseMenu(Resume,
         ShowOptions, ShowHelp, Leave));
 
-    private void ShowOptions() => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, () => ShowControls(ShowOptions), ShowPauseHome, () => Diagnose())));
+    private void ShowOptions() => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, () => ShowControls(ShowOptions), ShowPauseHome, Restart, () => Diagnose())));
     private void ShowHelp() => _overlay!.Display(Overlay.Help(() => ShowControls(ShowHelp), ShowPauseHome));
     private void ShowControls(Action back) => _overlay!.Display(new ControlsView(Settings, SettingsChanged, back));
 

@@ -187,6 +187,7 @@ public partial class HouseKeeper : Node3D
     {
         _state.Houses.Remove(house.Plan.State);
         _houses.Remove(house);
+        _world.Mow(house.Middle, house.Radius);
         house.QueueFree();
     }
 

@@ -8,19 +8,30 @@ namespace Aetherborn.World;
 /// <summary>Herbe du rendu riche : de vrais brins, semés sur le maillage du sol, donc aussi au bord des trous creusés.</summary>
 public static class Meadow
 {
-    private const float Density = 21, Near = 26, Far = 70;
-    private static ShaderMaterial? _blades;
+    /// <summary>Touffes par mètre carré, et part de celles qui se voient de loin.</summary>
+    private const float Density = 20, Sparse = 0.38f;
+    /// <summary>Portée des touffes de près et de loin : le shader les fait rapetisser avant.</summary>
+    private const float Near = 24, Far = 66;
+    private static ShaderMaterial? _nearBlades, _farBlades;
     private static ArrayMesh? _full, _light;
 
-    public static void Cover(Node3D column, MeshData ground)
+    private static ShaderMaterial Blades(float reach)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/herbe.gdshader") };
+        m.SetShaderParameter("reach", reach);
+        return m;
+    }
+
+    /// <param name="bare">Ce qui ne porte pas d'herbe, en coordonnées du monde : dalles, maisons, champs.</param>
+    public static void Cover(Node3D column, MeshData ground, Func<Vector3, bool> bare)
     {
         foreach (Node old in column.GetChildren()) if (old is MultiMeshInstance3D) old.QueueFree();
-        _blades ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/herbe.gdshader") };
-        _full ??= Tuft(9, 3, 0.011f);
-        _light ??= Tuft(5, 1, 0.02f);
+        _nearBlades ??= Blades(Near);
+        _farBlades ??= Blades(Far);
+        _full ??= Tuft(7, 2, 0.012f);
+        _light ??= Tuft(5, 2, 0.016f);
         var rng = new Random(ground.Vertices.Length);
-        var data = new List<float>();
-        int count = 0;
+        List<float> near = [], far = [];
         for (int i = 0; i < ground.Indices.Length; i += 3)
         {
             int a = ground.Indices[i], b = ground.Indices[i + 1], c = ground.Indices[i + 2];
@@ -30,7 +41,7 @@ public static class Meadow
             Vector3 pa = ground.Vertices[a], ab = ground.Vertices[b] - pa, ac = ground.Vertices[c] - pa;
             float want = ab.Cross(ac).Length() * 0.5f * Density * grass;
             Color tone = ground.Colors[a];
-            if (tone.A < 0.6f) continue;
+            if (tone.A < 0.6f || bare(column.Position + pa + (ab + ac) / 3)) continue;
             for (int k = (int)want + (rng.NextDouble() < want - (int)want ? 1 : 0); k > 0; k--)
             {
                 float u = (float)rng.NextDouble(), v = (float)rng.NextDouble();
@@ -40,18 +51,21 @@ public static class Meadow
                 float lush = 0.75f + 0.55f * MathF.Sin(p.X * 0.9f + column.Position.X * 0.9f) * MathF.Cos(p.Z * 0.7f + column.Position.Z * 0.7f);
                 float s = (0.55f + 0.5f * (float)rng.NextDouble()) * (0.6f + lush * 0.6f), yaw = (float)rng.NextDouble() * MathF.Tau;
                 float cs = MathF.Cos(yaw) * s, sn = MathF.Sin(yaw) * s;
-                data.AddRange([cs, 0, sn, p.X, 0, s, 0, p.Y - 0.02f, -sn, 0, cs, p.Z, tone.R, tone.G, tone.B, (float)rng.NextDouble()]);
-                count++;
+                (rng.NextDouble() < Sparse ? far : near).AddRange([cs, 0, sn, p.X, 0, s, 0, p.Y - 0.02f, -sn, 0, cs, p.Z, tone.R, tone.G, tone.B, (float)rng.NextDouble()]);
             }
         }
-        if (count == 0) return;
-        float[] buffer = [.. data];
-        foreach ((ArrayMesh mesh, float from, float to) in new[] { (_full, 0f, Near), (_light, Near, Far) })
-        {
-            var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = count };
-            mm.Buffer = buffer;
-            column.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _blades, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeBegin = from, VisibilityRangeEnd = to });
-        }
+        // Les touffes clairsemées se voient de loin ; les autres ne s'ajoutent qu'autour du héros.
+        Sow(column, _full, _nearBlades, near, Near);
+        Sow(column, _light, _farBlades, far, Far);
+    }
+
+    private static void Sow(Node3D column, ArrayMesh mesh, ShaderMaterial blades, List<float> data, float reach)
+    {
+        if (data.Count == 0) return;
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = data.Count / 16 };
+        mm.Buffer = [.. data];
+        // La distance se mesure depuis le centre de la colonne : elle reste affichée tant qu'un de ses coins est à portée.
+        column.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = blades, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = reach + VoxelColumn.Size * 0.75f });
     }
 
     private static ArrayMesh Tuft(int blades, int steps, float half)

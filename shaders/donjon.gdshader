@@ -1,9 +1,15 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled, shadows_disabled;
+#define RICH
+#else
+render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled, shadows_disabled;
+#endif
 // Maçonnerie des donjons. L'éclairage des torches est déjà dans UV2 (x : torches, y : élément) ;
 // il ne reste ici que le vacillement des flammes et la torche du héros.
 // COLOR.a : 0 mur, 0,5 sol, 1 voûte.
 
+#include "res://shaders/relief.gdshaderinc"
 uniform sampler2D stones : filter_linear_mipmap, repeat_enable;
 uniform vec3 wall_tint : source_color = vec3(0.5);
 uniform vec3 floor_tint : source_color = vec3(0.5);
@@ -27,8 +33,17 @@ void fragment() {
 	// La mousse s'accroche aux joints, donc aux creux.
 	float moss = smoothstep(0.62, 0.9, t.a + (0.5 - detail) * 0.7) * 0.75;
 	vec3 c = mix(tint, moss_tint, moss) * clamp(1.0 + (detail - 0.5) * 2.1, 0.0, 2.0);
+#ifdef RICH
+	// Les teintes des matières sont déjà converties : seul le détail se creuse, avec un vrai relief et des dalles un peu lustrées.
+	c *= clamp(0.55 + detail * 0.9, 0.0, 1.3);
+	NORMAL = relief(NORMAL, VERTEX, detail, 0.07);
+	ROUGHNESS = is_floor ? mix(0.75, 0.4, detail) : 0.85;
+#endif
 	ALBEDO = c;
 	EMISSION = c * (torch_color * lit.x + element_color * lit.y);
+#ifdef RICH
+	EMISSION *= 1.5;
+#endif
 }
 
 void light() {
