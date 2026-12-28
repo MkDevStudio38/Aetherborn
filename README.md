@@ -41,6 +41,8 @@ Une option coupe le téléchargement automatique. Les parties sont enregistrées
 Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort. Seul le M de la carte suit sa lettre.
 Toutes se changent dans Options, « Touches et manette », sauf Échap.
 
+Sur un ordinateur doté d'une vraie carte graphique (GTX 1050 Ti ou mieux), Options, « Qualité graphique » propose « Ultra ». Le jeu se relance pour l'afficher.
+
 ### À la manette
 
 Il suffit d'appuyer sur un bouton : l'affichage suit le dernier appareil utilisé. Les boutons aussi se changent dans les options. Noms Xbox, avec l'équivalent PlayStation :
@@ -367,6 +369,15 @@ Une touffe épouse la pente (`PropInstance.Slope`) et reçoit la lumière du sol
 Les cristaux (`MeshKit.Gem`, shader `cristal`) sont opaques : leur profondeur est feinte.
 `--essai --galerie-flore --images=dossier` photographie chaque plante sur place. `--essai --mesure-flore --qualite=0`, avec affichage et `--disable-vsync`, mesure le coût dans une prairie, une forêt et un marais.
 
+### Fonctionnement de la qualité ultra
+
+La qualité ultra emploie un autre moteur de rendu de Godot, Forward+, qui demande Vulkan. Il ne se choisit qu'au lancement : le jeu démarre avec le rendu habituel, puis se relance avec l'autre (`Art.Rich.Handover`).
+Un fichier témoin est posé avant la relance et retiré après quelques secondes d'affichage. S'il est encore là au démarrage suivant, la carte n'a pas suivi : le jeu revient à la qualité haute et le dit.
+`Settings.Quality` est le choix du joueur, `Settings.Level` ce que l'on affiche vraiment (0 à 2), et `Rich.On` indique que le rendu ultra tourne. Dans un shader, c'est `RICH` (`relief.gdshaderinc`).
+Avec ce rendu, une teinte rangée dans les sommets doit passer par `real()`, sinon elle pâlit.
+L'herbe (`Meadow`) se sème sur le maillage du sol, en deux couches : clairsemée jusqu'à 66 m, dense autour du héros. `World.Bare` dit où elle ne pousse pas. Les arbres viennent de `RichTrees`, et leur ombre de leur version lointaine.
+Pour essayer : `godot --rendering-method forward_plus --rendering-driver vulkan -- --essai --visite --biomes=Plains --qualite=2 --images=dossier`. `--vite` attend moins d'images avant chaque photo, `--vues=nom,nom` n'en garde que certaines.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -389,6 +400,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | Script | Produit |
 | --- | --- |
 | `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
+| `tools/relief.py PHOTOS` | Relief du sol en qualité ultra |
 | `tools/flore.py` | Herbes, fougères, fleurs et champignons, sans photo |
 | `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
 | `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |

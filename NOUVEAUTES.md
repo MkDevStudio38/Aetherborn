@@ -2,6 +2,10 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
+## 0.30.0
+
+Une qualité « Ultra » arrive dans les options pour les ordinateurs dotés d'une vraie carte graphique : herbe en brins, arbres à ramure, sol en relief, ombres douces, brume dans la lumière et eau transparente. Le jeu se relance pour l'afficher, et revient de lui-même à la qualité haute si la carte ne suit pas. Les autres qualités ne changent pas.
+
 ## 0.29.0
 
 Le jeu existe maintenant aussi pour Android, avec des commandes tactiles, des textes agrandis et ses propres mises à jour. Sur ordinateur, un menu trop grand pour la fenêtre se réduit au lieu de déborder.

@@ -197,7 +197,7 @@ public partial class Game : Node
     private void Restart()
     {
         Save();
-        if (Rich.Relaunch(Settings.Quality == 3)) GetTree().Quit();
+        if (Rich.Relaunch(Settings.Quality == 3, [.. OS.GetCmdlineUserArgs().Where(a => a != "--maj-faite")])) GetTree().Quit();
     }
 
     private void SettingsChanged()

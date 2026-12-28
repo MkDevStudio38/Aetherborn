@@ -15,6 +15,7 @@ Les photos sont toutes sous licence CC0 (domaine public), sans obligation de cit
 | Planches des villages | brown_planks_04 | Poly Haven (Texture Haven) |
 
 Copies utilisées : dossier `asset/` du paquet npm `aframe-enviropacks` 0.10.0.
+Le relief du sol en qualité ultra (`sol_relief.png`, fabriqué par `tools/relief.py`) vient des mêmes photos de terre, de roche et de neige.
 L'herbe, les feuillages et le bouleau sont dessinés par `tools/textures.py`.
 Les hautes herbes, fougères, fleurs et champignons (`flore.png`) sont entièrement dessinés par `tools/flore.py`, sans photo.
 

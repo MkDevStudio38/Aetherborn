@@ -33,17 +33,17 @@ public static class Rich
             settings.Save();
             return false;
         }
-        return Relaunch(true);
+        return Relaunch(true, OS.GetCmdlineUserArgs());
     }
 
-    /// <summary>Relance le jeu avec le rendu demandé. Le jeu en cours doit ensuite se fermer.</summary>
-    public static bool Relaunch(bool rich)
+    /// <summary>Relance le jeu avec le rendu demandé. Le jeu en cours doit ensuite se fermer. « kept » : ce que le jeu relancé reçoit en ligne de commande.</summary>
+    public static bool Relaunch(bool rich, string[] kept)
     {
         try
         {
             if (rich) File.WriteAllText(Trial, "");
             string[] engine = rich ? ["--rendering-driver", "vulkan", "--rendering-method", "forward_plus"] : ["--rendering-method", "gl_compatibility"];
-            string[] game = [.. OS.GetCmdlineUserArgs().Where(a => a != Relaunched && a != "--maj-faite"), .. rich ? new[] { Relaunched } : []];
+            string[] game = [.. kept.Where(a => a != Relaunched), .. rich ? new[] { Relaunched } : []];
             // Depuis l'éditeur, l'exécutable est celui de Godot : il lui faut le dossier du projet.
             string[] project = OS.HasFeature("template") ? [] : ["--path", ProjectSettings.GlobalizePath("res://")];
             if (OS.CreateProcess(OS.GetExecutablePath(), [.. project, .. engine, "--", .. game]) > 0) return true;
