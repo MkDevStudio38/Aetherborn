@@ -14,7 +14,8 @@ public sealed class Store : IDisposable
 {
     public const string Home = "https://github.com/MkDevStudio38/Aetherborn/releases";
     private const int Patience = 30;
-    private readonly HttpClient _http = new() { Timeout = Timeout.InfiniteTimeSpan };
+    /// <summary>Android ne sait pas envoyer une requête synchrone : tout passe par les méthodes asynchrones, attendues sur le fil de mise à jour.</summary>
+    private readonly HttpClient _http = new(new SocketsHttpHandler()) { Timeout = Timeout.InfiniteTimeSpan };
     private readonly string _home;
     /// <summary>GitHub redirige vers une adresse passagère : on la garde pour ne pas la redemander à chaque morceau.</summary>
     private readonly Dictionary<string, Uri> _direct = new();
@@ -31,7 +32,7 @@ public sealed class Store : IDisposable
         using HttpResponseMessage answer = Get($"{_home}/latest/download/{Release.FileName}", null, stop);
         if (answer.StatusCode == HttpStatusCode.NotFound) return null;
         answer.EnsureSuccessStatusCode();
-        using Stream body = answer.Content.ReadAsStream(stop);
+        using Stream body = new MemoryStream(answer.Content.ReadAsByteArrayAsync(stop).GetAwaiter().GetResult());
         return JsonSerializer.Deserialize<Release>(body);
     }
 
@@ -39,7 +40,7 @@ public sealed class Store : IDisposable
     {
         using HttpResponseMessage answer = Get(Address(version, Updates.Listing.ListName(system)), null, stop);
         answer.EnsureSuccessStatusCode();
-        using Stream body = answer.Content.ReadAsStream(stop);
+        using Stream body = new MemoryStream(answer.Content.ReadAsByteArrayAsync(stop).GetAwaiter().GetResult());
         Listing list = Updates.Listing.Unpack(body);
         return list.Version == version ? list : throw new InvalidDataException("La liste ne correspond pas à la version.");
     }
@@ -59,7 +60,7 @@ public sealed class Store : IDisposable
         {
             answer.EnsureSuccessStatusCode();
             if (answer.StatusCode != HttpStatusCode.PartialContent) throw new InvalidDataException("Le serveur n'envoie pas de fichier partiel.");
-            using Stream body = answer.Content.ReadAsStream(stop);
+            using Stream body = answer.Content.ReadAsStreamAsync(stop).GetAwaiter().GetResult();
             for (int have = 0; have < length;)
             {
                 using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -79,7 +80,7 @@ public sealed class Store : IDisposable
         patience.CancelAfter(TimeSpan.FromSeconds(Patience));
         using var ask = new HttpRequestMessage(HttpMethod.Get, _direct.GetValueOrDefault(address) ?? new Uri(address));
         ask.Headers.Range = range;
-        HttpResponseMessage answer = _http.Send(ask, HttpCompletionOption.ResponseHeadersRead, patience.Token);
+        HttpResponseMessage answer = _http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, patience.Token).GetAwaiter().GetResult();
         if (range != null && answer.IsSuccessStatusCode && answer.RequestMessage?.RequestUri is { } direct) _direct[address] = direct;
         return answer;
     }

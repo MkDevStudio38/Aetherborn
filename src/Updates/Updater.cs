@@ -170,7 +170,7 @@ public sealed class Updater : IDisposable
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }
         catch (Exception e)
         {
-            GD.PushWarning($"Mise à jour : {e.Message}");
+            GD.PushWarning($"Mise à jour : {e.GetType().Name}, {e.Message}");
             _state = Next == null || e is HttpRequestException or OperationCanceledException ? UpdateState.Offline : UpdateState.Failed;
         }
     }
