@@ -19,8 +19,6 @@ git ls-files -z --cached --others --exclude-standard | xargs -0 cp --parents -t 
 cat tools/android/preset.cfg >> "$copy/export_presets.cfg"
 sed -i "s/^version\/code=0/version\/code=$(date -u +%y%m%d%H)/; s/^version\/name=\"\"/version\/name=\"$version\"/; s/^\(architectures\/.*\)=true/\1=false/; s/^architectures\/$arch=false/architectures\/$arch=true/; s|^command_line/extra_args=\"\"|command_line/extra_args=\"${ARGUMENTS:-}\"|" "$copy/export_presets.cfg"
 sed -i 's/^\[rendering\]$/&\n\ntextures\/vram_compression\/import_etc2_astc=true/; s/^\[display\]$/&\n\nwindow\/handheld\/orientation=4/' "$copy/project.godot"
-# L'importation des textures ETC2 plante parfois, sans doute parce que Godot en convertit plusieurs à la fois : une seule à la fois, et un second essai.
-printf '\n[editor]\n\nimport/use_multiple_threads=false\n' >> "$copy/project.godot"
 mkdir -p "$copy/.config/godot" build
 cat > "$copy/.config/godot/editor_settings-4.7.tres" <<FIN
 [gd_resource type="EditorSettings" format=3]
@@ -33,7 +31,7 @@ rm -rf "$out" build/android build/publication-android
 (
   cd "$copy"
   export XDG_CONFIG_HOME="$copy/.config" DOTNET_NOLOGO=1
-  godot --headless --import || godot --headless --import
+  godot --headless --import
   godot --headless --export-release "Android" "$copy/brut.apk"
 )
 # Godot peut terminer sans erreur alors que le code C# manque : on le vérifie.
