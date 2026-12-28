@@ -92,6 +92,9 @@ jobs:
             adb shell input swipe 180 540 180 440 5000; sleep 1; photo marche
             adb shell input tap 1384 48; sleep 5; photo sac
           else
+            # Une partie, qui doit survivre à la mise à jour.
+            adb shell input tap 300 400; sleep 4; adb shell input tap 620 480; sleep 2
+            adb shell input tap 268 546; sleep 70; photo partie
             cat > /tmp/serveur.py <<'S'
           import http.server, os, re
           class H(http.server.BaseHTTPRequestHandler):
