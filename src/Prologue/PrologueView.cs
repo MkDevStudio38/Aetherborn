@@ -54,7 +54,7 @@ public partial class PrologueView : Control
         (_tips.AnchorLeft, _tips.AnchorRight, _tips.AnchorTop, _tips.AnchorBottom) = (0.5f, 0.5f, 0.64f, 0.64f);
         (_tips.GrowHorizontal, _tips.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
 
-        _skip = UiKit.Overlay("", 16, UiKit.Muted).Keyed(l => l.Text = $"[{Core.Controls.Label(Core.Controls.Pause)}] passer");
+        _skip = UiKit.Overlay("", 16, UiKit.Muted).Keyed(l => l.Text = Core.Controls.OnTouch ? "" : $"[{Core.Controls.Label(Core.Controls.Pause)}] passer");
         AddChild(_skip);
         _skip.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         (_skip.GrowHorizontal, _skip.OffsetRight, _skip.OffsetTop) = (GrowDirection.Begin, -24, 18);

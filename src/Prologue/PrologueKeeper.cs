@@ -51,6 +51,8 @@ public partial class PrologueKeeper : Node3D
     public bool Active { get; private set; } = true;
     /// <summary>Une scène se joue : ni commandes ni panneaux.</summary>
     public bool Busy => Active && _busy;
+    /// <summary>Vrai pendant une scène que « Pause » fait passer.</summary>
+    public bool Skippable => Busy && _canSkip;
     public Step Step => (Step)_state.Step;
     /// <summary>Point autour duquel l'île reste chargée.</summary>
     public Vector3 Viewer => _away ? _game.World!.Spawn : _site.Position;

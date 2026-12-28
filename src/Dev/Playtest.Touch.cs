@@ -175,6 +175,21 @@ public partial class Playtest
         Check(GetTree().Paused, "le geste retour met en pause");
         Game.Notification((int)NotificationWMGoBackRequest); await Frames(3);
         Check(!GetTree().Paused, "puis reprend");
+
+        // Le préambule : pendant une scène, l'écran n'est qu'une image à toucher.
+        await Load(SaveData.Fresh("Tactile", seed, true));
+        for (int i = 0; i < 300 && !O.Skippable; i++) await Frames(1);
+        await Frames(120);
+        await Touch(right);
+        await Shot("t7_scene");
+        Check(O.Skippable && !GetTree().Paused, "la scène d'ouverture se regarde");
+        await Touch(pad.Spot(Controls.Pause));
+        for (int i = 0; i < 600 && O.Skippable; i++) await Frames(1);
+        Check(!O.Skippable && !GetTree().Paused, "un doigt sur « Passer » la passe");
+        for (int i = 0; i < 6000 && O.Busy; i++) if (i % 24 == 23) await Touch(right); else await Frames(1);
+        await Physics(10);
+        Check(!O.Busy && P.Controllable, "toucher l'écran fait avancer les dialogues");
+        await Shot("t8_preambule");
     }
 }
 #endif

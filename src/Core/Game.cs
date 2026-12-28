@@ -90,7 +90,7 @@ public partial class Game : Node
         // Avant l'interface : l'écran qui attend une touche doit la recevoir le premier.
         AddChild(Pad = new PadMenu { Root = OpenMenu, Close = () => { if (Playing && _overlay == null && PanelOpen) ClosePanels(); }, Flip = Flip, Unplugged = () => { if (Playing && Pausable) { ClosePanels(); Pause(); } } });
         // Après la manette, qui note l'appareil utilisé ; un nœud ajouté plus tard reçoit les entrées avant.
-        AddChild(Touch = new TouchPad { Driving = () => Playing && Player != null && OpenMenu() == null && !Diagnosing, Closable = () => Playing && _overlay == null && PanelOpen, Watching = () => Prelude && Prologue!.Busy, Look = by => { if (Player is { Controllable: true, Dead: false } hero) hero.Look(by); }, SlotAt = at => _hud is { Visible: true } hud ? hud.SlotAt(at) : -1 });
+        AddChild(Touch = new TouchPad { Driving = () => Playing && Player != null && OpenMenu() == null && !Diagnosing, Closable = () => Playing && _overlay == null && PanelOpen, Watching = () => Prelude && Prologue!.Busy, Skippable = () => Prelude && Prologue!.Skippable, Look = by => { if (Player is { Controllable: true, Dead: false } hero) hero.Look(by); }, SlotAt = at => _hud is { Visible: true } hud ? hud.SlotAt(at) : -1 });
         GetTree().QuitOnGoBack = false;
         Controls.Changed += ShowPointer;
         AddChild(_ui = new CanvasLayer());

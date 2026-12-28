@@ -22,6 +22,8 @@ public partial class TouchPad : CanvasLayer
     public Action<Vector2> Look { get; init; } = _ => { };
     /// <summary>Vrai pendant une scène ou un dialogue : toucher n'importe où fait avancer.</summary>
     public Func<bool> Watching { get; init; } = () => false;
+    /// <summary>Vrai quand « Pause » fait passer la scène.</summary>
+    public Func<bool> Skippable { get; init; } = () => false;
     /// <summary>Case de la barre d'action sous le doigt, ou -1.</summary>
     public Func<Vector2, int> SlotAt { get; init; } = _ => -1;
 
@@ -71,6 +73,9 @@ public partial class TouchPad : CanvasLayer
         return new Vector2(size.X - from.X, from.Y < 0 ? -from.Y : size.Y - from.Y);
     }
 
+    /// <summary>Pendant une scène, seul reste le bouton « Pause » : rien d'autre ne sert, et tout couvrirait l'image.</summary>
+    private IEnumerable<Knob> Shown => Watching() ? Knobs.Where(k => k.Action == Controls.Pause) : Knobs;
+
     /// <summary>Le centre d'un bouton à l'écran, pour les essais.</summary>
     public Vector2 Spot(string action) => Center(Knobs.First(k => k.Action == action));
 
@@ -93,7 +98,7 @@ public partial class TouchPad : CanvasLayer
     {
         Release(finger);          // un relâchement manqué ne laisse pas de bouton enfoncé
         // Le doigt n'est pas une souris : un peu de marge autour de chaque bouton.
-        Knob? knob = Knobs.Where(k => Center(k).DistanceTo(at) < (k.Radius + 10) * Unit).MinBy(k => Center(k).DistanceTo(at) - k.Radius * Unit);
+        Knob? knob = Shown.Where(k => Center(k).DistanceTo(at) < (k.Radius + 10) * Unit).MinBy(k => Center(k).DistanceTo(at) - k.Radius * Unit);
         if (knob != null)
         {
             _held[finger] = knob;
@@ -178,20 +183,22 @@ public partial class TouchPad : CanvasLayer
         public override void _Draw()
         {
             float unit = _pad.Unit;
-            foreach (Knob k in Knobs)
+            bool scene = _pad.Watching();
+            foreach (Knob k in _pad.Shown)
             {
                 Vector2 c = _pad.Center(k);
                 float radius = k.Radius * unit;
                 bool on = _pad._held.ContainsValue(k);
                 DrawCircle(c, radius, new Color(on ? UiKit.Gold : UiKit.Ink, on ? 0.45f : 0.42f));
                 DrawArc(c, radius, 0, MathF.Tau, 40, new Color(UiKit.Text, 0.55f), 2, true);
-                string text = k.Action == Controls.Stats ? $"{Engine.GetFramesPerSecond():0} i/s" : Controls.TouchNames[k.Action];
+                string text = k.Action == Controls.Stats ? $"{Engine.GetFramesPerSecond():0} i/s" : k.Action == Controls.Pause && _pad.Skippable() ? "Passer" : Controls.TouchNames[k.Action];
                 // Aussi grand que le bouton le permet.
                 int size = k.Radius > 55 ? 21 : k.Radius > 40 ? 18 : 15;
                 while (size > 10 && UiKit.Bold.GetStringSize(text, fontSize: size).X > radius * 1.8f) size--;
                 float wide = UiKit.Bold.GetStringSize(text, fontSize: size).X;
                 DrawString(UiKit.Bold, c + new Vector2(-wide / 2, size * 0.34f), text, fontSize: size, modulate: UiKit.Text);
             }
+            if (scene) return;
             bool pushed = _pad._stick >= 0;
             Vector2 root = pushed ? _pad._root : new Vector2(170 * unit, Size.Y - 180 * unit);
             DrawArc(root, Reach * unit, 0, MathF.Tau, 48, new Color(UiKit.Text, pushed ? 0.6f : 0.3f), 2, true);
