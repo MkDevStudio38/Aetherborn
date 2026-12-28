@@ -110,7 +110,7 @@ public partial class QuestKeeper
                 int i = e.Quest.Quest.Goals.IndexOf(e.Lead);
                 if (Journal.Pending(e.Quest, i) && new Vector2(e.Lead.X - me.X, e.Lead.Z - me.Z).Length() < Near && f.GlobalPosition.DistanceTo(me) < 16) Reach(e.Quest, i, f.Title);
             }
-            else if (!moved || f!.Following) f!.Settle(home!, laid && home!.Index == 0);
+            else if (!moved || f!.Following) f!.Settle(home!, laid && home!.Index == 0 && who < Fellows.First + Fellows.Guests);
             f!.Mark = Journal.Active.Any(a => a.Quest.EndPerson == who && Journal.Ready(a) || a.Quest.Goals.Select((g, i) => (g, i)).Any(x => x.g.Kind == GoalKind.Talk && x.g.Person == who && Journal.Pending(a, x.i))) ? "?"
                 : escort == null && home != null && Book.Sagas.All.Any(s => Ahead(s) is { } q && (q.Village, q.Person) == (home.Index, who)) ? "!" : "";
         }

@@ -29,7 +29,8 @@ void fragment() {
 	c *= 1.0 + r.z * 0.35;
 	float mirror = pow(1.0 - clamp(abs(dot(view, up)), 0.0, 1.0), 3.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(up, 0.0)).xyz);
-	float foam = smoothstep(0.075 + 0.02 * wave(wp.xz * 2.5) + r.z * 0.05, 0.015, depth);
+	// Le bord bouge avec les vagues sans jamais passer sous 0.02 : l'écume gagnerait alors le large.
+	float foam = smoothstep(max(0.02, 0.075 + 0.02 * wave(wp.xz * 2.5) + r.z * 0.05), 0.015, depth);
 	c = mix(c, vec3(0.86, 0.95, 0.95), foam * 0.75);
 	ALBEDO = c * (1.0 - mirror * 0.7);
 	EMISSION = c * ambient_sky * (1.0 - mirror * 0.7) + sky_horizon * mirror * 0.62;

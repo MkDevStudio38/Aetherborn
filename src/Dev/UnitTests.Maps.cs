@@ -13,14 +13,15 @@ public static partial class UnitTests
 {
     private static void Charts()
     {
-        Vector2 round = Atlas.ToWorld(Atlas.ToMap(321, -654));
-        Check(round.DistanceTo(new Vector2(321, -654)) < 0.01f && Atlas.ToMap(0, -500).Y < 0.5f, "un point de la carte retrouve sa place sur l'île, le nord en haut");
+        Atlas chart = Atlas.Of(new WorldGen(77)), wide = Atlas.Of(new WorldGen(77, Layout.Archipelago));
+        Vector2 round = chart.ToWorld(chart.ToMap(321, -654));
+        Check(round.DistanceTo(new Vector2(321, -654)) < 0.01f && chart.ToMap(0, -500).Y < 0.5f, "un point de la carte retrouve sa place sur l'île, le nord en haut");
 
         var s = new MapState();
-        Check(Atlas.Reveal(s, 300, -200) && !Atlas.Reveal(s, 300, -200), "un lieu ne se découvre qu'une fois");
-        Check(Atlas.Seen(s, 300, -200) && Atlas.Seen(s, 370, -200) && !Atlas.Seen(s, 500, -200) && !Atlas.Seen(s, 99999, 0), "seuls les alentours se dévoilent");
-        Atlas.Reveal(s, 99999, 99999);
-        Check(Atlas.Mask(s).Count(b => b == 255) == s.Seen.Count, "la carte montre toutes les terres parcourues");
+        Check(chart.Reveal(s, 300, -200) && !chart.Reveal(s, 300, -200), "un lieu ne se découvre qu'une fois");
+        Check(chart.Seen(s, 300, -200) && chart.Seen(s, 370, -200) && !chart.Seen(s, 500, -200) && !chart.Seen(s, 99999, 0), "seuls les alentours se dévoilent");
+        chart.Reveal(s, 99999, 99999);
+        Check(chart.Mask(s).Count(b => b == 255) == s.Seen.Count, "la carte montre toutes les terres parcourues");
 
         s.Pin = new Waypoint { X = 50, Z = 0, Name = "Grotte" };
         Check(!Atlas.Arrive(s, 50, 0) && s.Pin != null, "un repère posé sous ses pieds reste en place");
@@ -34,15 +35,27 @@ public static partial class UnitTests
         bool fits = new[] { 1, 2, 3, 77, 20260, 991234 }.All(seed =>
         {
             var g = new WorldGen(seed);
-            for (float t = -Atlas.Half; t <= Atlas.Half; t += 10)
-                if (g.Height(t, -Atlas.Half) > 0 || g.Height(t, Atlas.Half) > 0 || g.Height(-Atlas.Half, t) > 0 || g.Height(Atlas.Half, t) > 0) return false;
+            for (float t = -chart.Half; t <= chart.Half; t += 10)
+                if (g.Height(t, -chart.Half) > 0 || g.Height(t, chart.Half) > 0 || g.Height(-chart.Half, t) > 0 || g.Height(chart.Half, t) > 0) return false;
             return true;
         });
-        Check(fits, "aucune côte ne dépasse de la carte");
+        fits &= new[] { 1, 2, 3, 77, 20260 }.All(seed =>
+        {
+            var g = new WorldGen(seed, Layout.Archipelago);
+            for (float t = -wide.Half; t <= wide.Half; t += 20)
+                if (g.Height(t, -wide.Half) > 0 || g.Height(t, wide.Half) > 0 || g.Height(-wide.Half, t) > 0 || g.Height(wide.Half, t) > 0) return false;
+            return wide.Half > Islands.Edge;
+        });
+        Check(fits, "aucune côte ne dépasse de la carte, et un bateau n'en sort pas");
+        var sea = new MapState();
+        Check(wide.Reveal(sea, 1700, -1700) && wide.Seen(sea, 1700, -1700) && wide.Mask(sea).Count(b => b == 255) == sea.Seen.Count, "la carte des îles se découvre jusqu'au bout");
         ulong start = Time.GetTicksMsec();
-        byte[] image = Atlas.Paint(new WorldGen(77));
+        wide.Paint(new WorldGen(77, Layout.Archipelago));
+        GD.Print($"        dessin de la carte des îles : {Time.GetTicksMsec() - start} ms");
+        start = Time.GetTicksMsec();
+        byte[] image = chart.Paint(new WorldGen(77));
         GD.Print($"        dessin de la carte : {Time.GetTicksMsec() - start} ms");
-        Check(image.Length == Atlas.Pixels * Atlas.Pixels * 4 && Atlas.Paint(new WorldGen(77), () => true).Length == 0, "la carte se dessine, et s'interrompt si l'on quitte la partie");
+        Check(image.Length == chart.Pixels * chart.Pixels * 4 && chart.Paint(new WorldGen(77), () => true).Length == 0, "la carte se dessine, et s'interrompt si l'on quitte la partie");
     }
 }
 #endif

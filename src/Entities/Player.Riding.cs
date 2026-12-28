@@ -143,8 +143,8 @@ public partial class Player
 
         var ahead = new Vector3(-MathF.Sin(Heading), 0, -MathF.Cos(Heading));
         Vector3 v = Velocity, flat = ahead * _gait;
-        float out_ = new Vector2(Position.X, Position.Z).Length() - (WorldGen.IslandRadius + 120);
-        if (out_ > 0) flat += new Vector3(-Position.X, 0, -Position.Z).Normalized() * MathF.Min(out_, 8);
+        (float out_, Vector3 back) = _world.Gen.Tide(Position);
+        if (out_ > 0) flat += back * MathF.Min(out_, 8);
         flat += _knock * 0.5f;
         _knock = _knock.Lerp(Vector3.Zero, 1 - MathF.Exp(-dt * 14));
         _coyote = IsOnFloor() ? 0.14f : _coyote - dt;

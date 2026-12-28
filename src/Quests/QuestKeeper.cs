@@ -30,6 +30,7 @@ public partial class QuestKeeper : Node3D
     private readonly HashSet<ulong> _boards = [];
     private double _timer;
     private Castle.CastleState _castle = null!;
+    private Voyages.VoyageState _voyages = null!;
 
     /// <summary>Une quête vient d'être conclue.</summary>
     public event Action<Quest>? Concluded;
@@ -44,7 +45,7 @@ public partial class QuestKeeper : Node3D
     public void Setup(World.World world, Player player, DayNight sky, GameEvents events, SaveData save, VillageKeeper villages, Func<DungeonSite, bool> cleared, Action<string> announce, Action<string, string> say, Action<QuestTalk> open)
     {
         (_world, _player, _sky, _events, _villages, _cleared, _announce, _say, _open) = (world, player, sky, events, villages, cleared, announce, say, open);
-        _castle = save.Castle;
+        (_castle, _voyages) = (save.Castle, save.Voyages);
         Book = new QuestBook(world.Gen);
         Journal = new Journal(save.Quests, player.Bag, Count);
         Journal.Advanced += (a, g) => events.OnMessage(g.Count > 1 ? $"{g.Text} : {Journal.Progress(a, a.Quest.Goals.IndexOf(g))}/{g.Count}" : $"Fait : {g.Text}");
@@ -56,9 +57,14 @@ public partial class QuestKeeper : Node3D
             ? $"C'est {Book.Who(q.Village, q.Person).Name} que tu cherches, je parie, {Book.Role(q.Village, q.Person)}. Moi, je ne fais que garder la maison. Barbe grise, toujours dehors, du côté du puits. Il a des histoires, et il parle de chevaux à qui l'écoute." : "";
     }
 
-    private int Count(Goal g) => g.Kind == GoalKind.Castle ? _castle.Count(g.Target) : g.Kind == GoalKind.Clear
-        ? _world.Gen.Dungeons.Count(d => d.Index.ToString() == g.Target && _cleared(d))
-        : _world.Gen.Dungeons.Count(d => d.Element.Id() == g.Target && _cleared(d));
+    private int Count(Goal g) => g.Kind switch
+    {
+        GoalKind.Castle => _castle.Count(g.Target),
+        GoalKind.Clear => _world.Gen.Dungeons.Count(d => d.Index.ToString() == g.Target && _cleared(d)),
+        GoalKind.Land => _voyages.Landed.Count(i => i.ToString() == g.Target),
+        GoalKind.Circle => _voyages.Circles.Count,
+        _ => _world.Gen.Dungeons.Count(d => d.Seal && d.Element.Id() == g.Target && _cleared(d)),
+    };
 
     // ----- Parler -----
 
@@ -179,13 +185,17 @@ public partial class QuestKeeper : Node3D
         if (q.EndPerson == Quest.Captive) return "la princesse Aélis, au château";
         if (Beside(q.EndPerson)) return $"{Fellows.Called(q.EndPerson)}, qui t'accompagne";
         VillageSite? v = q.EndVillage < _world.Gen.Villages.Length ? _world.Gen.Villages[q.EndVillage] : null;
-        return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{(Fellows.Is(q.EndPerson) ? Fellows.Called(q.EndPerson) : Book.Who(q.EndVillage, q.EndPerson).Name)}, à {v.Name}";
+        return v == null ? "" : q.EndPerson == Quest.Board ? $"le panneau {QuestBook.De(v.Name)}" : $"{(Fellows.Is(q.EndPerson) ? Fellows.Called(q.EndPerson) : Book.Who(q.EndVillage, q.EndPerson).Name)}, à {v.Name}{(Overseas(v) is { } isle ? $", sur {isle}" : "")}";
     }
+
+    /// <summary>L'île d'un village, si ce n'est pas celle où se trouve le héros.</summary>
+    private string? Overseas(VillageSite v) => _world.Gen.Across(_player.GlobalPosition, v.Position)?.Name;
 
     /// <summary>« à Rocheval », ou une indication si le héros n'a pas encore découvert ce village.</summary>
     public string VillageName(int village)
     {
         VillageSite v = _world.Gen.Villages[village];
+        if (Overseas(v) is { } isle) return $"à {v.Name}, sur {isle}";
         return _villages.State(v).Found ? $"à {v.Name}" : $"à {v.Name}, {Gossip.Way(_player.GlobalPosition, v.Position)} d'ici";
     }
 
@@ -209,8 +219,13 @@ public partial class QuestKeeper : Node3D
             Goal g = a.Quest.Goals[i];
             if (g.Placed) ways.Add((new Vector3(g.X, g.Depth ?? _world.Gen.Height(g.X, g.Z), g.Z), a.Quest.Title));
             else if (g.Kind == GoalKind.Talk) { if (Person(g.Village, g.Person) is { } p) ways.Add(p); }
-            else if (g.Kind == GoalKind.Seal) ways.AddRange(_world.Gen.Dungeons.Where(d => d.Element.Id() == g.Target && !_cleared(d)).Select(d => (d.Position, d.Name)));
+            else if (g.Kind == GoalKind.Seal) ways.AddRange(_world.Gen.Dungeons.Where(d => d.Seal && d.Element.Id() == g.Target && !_cleared(d)).Select(d => d.Before >= 0 && !_cleared(_world.Gen.Dungeons[d.Before]) ? _world.Gen.Dungeons[d.Before] : d).Select(d => (d.Position, d.Name)));
+            else if (g.Kind == GoalKind.Land) { Voyages.HarbourSite port = _world.Gen.Harbours[int.Parse(g.Target)]; ways.Add((port.Landing, $"Ponton de {_world.Gen.Isles[port.Island].Name}")); }
+            else if (g.Kind == GoalKind.Circle) ways.AddRange(_world.Gen.Portals.Where(p => !_voyages.Circles.Contains(p.Island)).Select(p => (p.Position, "Cercle de pierres")));
         }
+        // Quatre sceaux, quatre îles : la plus facile d'abord, pas la plus proche, sauf celle où l'on se trouve.
+        if (ways.Count > 1 && _world.Gen.IslandAt(me.X, me.Z) is { } here)
+            return ways.OrderBy(w => _world.Gen.IslandAt(w.To.X, w.To.Z) is { } i && i != here ? 1 + i.Rank : 0).ThenBy(w => w.To.DistanceSquaredTo(me)).First();
         return ways.Count == 0 ? null : ways.MinBy(w => w.To.DistanceSquaredTo(me));
     }
 

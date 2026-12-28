@@ -2,6 +2,10 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
+## 0.28.0
+
+L'aventure se répartit maintenant sur cinq îles : celle du château au centre, et une île pour chaque élément, à rejoindre en barque puis par des cercles de pierres. Chaque île a son climat, deux villages, deux donjons et sa propre histoire en trois quêtes. Les îles demandent une nouvelle partie : celles déjà commencées gardent leur île unique, sans rien perdre.
+
 ## 0.27.0
 
 Les outils, les armes, les boucliers et les armures s'usent maintenant : une jauge montre leur état, et un message prévient avant qu'ils ne lâchent. Un objet hors d'usage n'est pas perdu : il se répare depuis le sac avec quelques matériaux, ou chez un forgeron contre de l'or. Une partie en cours reprend avec tout son équipement neuf.

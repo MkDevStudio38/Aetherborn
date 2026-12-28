@@ -59,7 +59,7 @@ public partial class Spawner : Node3D
             // Sous terre, une place à côté de la première n'est pas forcément libre : le second reste au même endroit.
             if (i > 0 && under) beside = at + Vector3.Up * 0.8f;
             else if (i > 0) beside.Y = _world.Gen.Height(beside.X, beside.Z) + 0.3f;
-            Spawn(i == 0 ? at : beside, e.Kind, Wilds.Level(far));
+            Spawn(i == 0 ? at : beside, e.Kind, _world.Gen.Danger(at.X, at.Z));
         }
     }
 
@@ -94,6 +94,7 @@ public partial class Spawner : Node3D
         if (!under && _world.Built(new Vector3(x, surface, z), 16)) return null;
         if (!under && _world.Gen.VillageNear(x, z, Villages.VillageSites.Blend) != null) return null;
         if (!under && _world.Gen.CastleNear(x, z, Castle.CastleSite.Refuge) != null) return null;
+        if (!under && _world.Gen.Taken(x, z, 6)) return null;
         if (!under && Quiet?.Invoke(new Vector3(x, surface, z)) == true) return null;
         if (!under) return _world.DensityAt(new Vector3(x, surface - 0.6f, z)) > 0 ? new Vector3(x, surface + 0.3f, z) : null;
         for (float y = me.Y + 6; y > me.Y - 8; y -= 0.5f)

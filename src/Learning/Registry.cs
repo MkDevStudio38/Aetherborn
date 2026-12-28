@@ -64,7 +64,7 @@ public sealed class Registry
     /// <summary>L'ermite à deux pas du départ, les autres sur la route des villages.</summary>
     private Vector3 Wild(int which, List<Vector2> taken)
     {
-        Vector3 spawn = _gen.FindSpawn();
+        Vector3 spawn = _gen.Start;
         VillageSite[] v = _gen.Villages;
         (Vector3 center, float near, float far) = which switch
         {

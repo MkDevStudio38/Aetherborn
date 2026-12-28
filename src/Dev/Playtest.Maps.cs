@@ -54,7 +54,7 @@ public partial class Playtest
         AtlasKeeper map = Game.Atlas!;
         await Physics(30);
         await PressMap();
-        Check(!P.Controllable && Sheet.IsVisibleInTree() && Shown().Contains("Carte de l'île"), "la touche M ouvre la carte");
+        Check(!P.Controllable && Sheet.IsVisibleInTree() && Shown().Contains(W.Gen.Isles.Length > 0 ? "Carte des îles" : "Carte de l'île"), "la touche M ouvre la carte");
         ulong t = Time.GetTicksMsec();
         while (map.Sheet == null && Time.GetTicksMsec() - t < 60000) await Frames(1);
         await Frames(20);
@@ -115,7 +115,7 @@ public partial class Playtest
         Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
 
         // Y aller : la carte se découvre, le repère s'efface à l'arrivée.
-        Check(!Atlas.Seen(map.State, lost.Position.X, lost.Position.Z), "le dernier village est encore inconnu");
+        Check(!map.Chart.Seen(map.State, lost.Position.X, lost.Position.Z), "le dernier village est encore inconnu");
         map.Pin(new Vector2(lost.Position.X, lost.Position.Z), reach: VillageSites.Flat);
         await Physics(20);
         await Arrive(lost.ToWorld(new Vector2(0, 60), 0.4f), lost.Position - lost.ToWorld(new Vector2(0, 60)));
@@ -138,9 +138,9 @@ public partial class Playtest
         Check(map.Here.DistanceTo(inside.Doorstep) < 1 && Band.PinLabel == "" && map.State.Pin != null, "dans un donjon, la carte montre sa porte et garde le repère");
 
         // Une île déjà bien parcourue, avec le château.
-        foreach (VillageSite v in W.Gen.Villages) { Game.Villages!.State(v).Found = true; Atlas.Reveal(map.State, v.Position.X, v.Position.Z, 260); }
-        foreach (DungeonSite d in W.Gen.Dungeons.Take(5)) Atlas.Reveal(map.State, d.Position.X, d.Position.Z, 170);
-        Atlas.Reveal(map.State, W.Gen.Castle.Position.X, W.Gen.Castle.Position.Z);
+        foreach (VillageSite v in W.Gen.Villages) { Game.Villages!.State(v).Found = true; map.Chart.Reveal(map.State, v.Position.X, v.Position.Z, 260); }
+        foreach (DungeonSite d in W.Gen.Dungeons.Take(5)) map.Chart.Reveal(map.State, d.Position.X, d.Position.Z, 170);
+        map.Chart.Reveal(map.State, W.Gen.Castle.Position.X, W.Gen.Castle.Position.Z);
         Check(map.Marks().Any(m => m.Kind == MarkKind.Mist && m.Name == "Une brume épaisse"), "le château reste une brume tant que l'histoire n'y mène pas");
         await PressMap();
         while (map.Sheet == null) await Frames(1);

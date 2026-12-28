@@ -152,7 +152,10 @@ public partial class Playtest
     /// <summary>Joue avec les vraies commandes et contrôle le corps à chaque image : pieds qui ne glissent pas, qui touchent le sol, aucun saut d'une pose à l'autre.</summary>
     private async Task Bearing(int seed)
     {
-        await Load(SaveData.Fresh("Allure", seed));
+        // Toujours sur le même terrain, pour comparer les gestes d'une version à l'autre.
+        SaveData still = SaveData.Fresh("Allure", seed);
+        still.Layout = World.Layout.Single;
+        await Load(still);
         Game.Spawner!.ProcessMode = ProcessModeEnum.Disabled;
         P.Bag.Add("epee_fer", 1);
         await Physics(30);

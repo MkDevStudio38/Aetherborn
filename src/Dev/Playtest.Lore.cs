@@ -41,6 +41,7 @@ public partial class Playtest
     private async Task Take(string lesson)
     {
         Lesson l = Lessons.Of(lesson);
+        if (!Buttons("Apprendre").Any(b => !b.Disabled)) GD.Print($"        leçon fermée : {string.Join(" / ", l.Proofs.Select(p => $"{p.Text} {P.Lore.Done(p)}/{p.Count}"))}, à l'écran : {string.Join(" / ", Shown().Take(40))}");
         Check(Shown().Contains(l.Name) && Buttons("Apprendre").Any(b => !b.Disabled), $"on propose d'apprendre : {l.Name}");
         // Le bouton de la ligne qui porte ce nom.
         Button? learn = Buttons("Apprendre").FirstOrDefault(b => b.GetParent().GetParent().FindChildren("*", "Label", true, false).OfType<Label>().Any(t => t.Text == l.Name));
@@ -54,6 +55,9 @@ public partial class Playtest
         if (await Seek(mentor) is not { } t) return;
         Check(P.Near?.Prompt == $"parler à {t.Post.Title}", $"on peut parler à {t.Post.Title} ({P.Near?.Prompt})");
         await Shot("m_" + mentor + "_" + lesson);
+        // Un maître ne parle pas quand une bête rôde : celles de passage s'en vont, l'essai porte sur la leçon.
+        foreach (Monster m in Monster.Alive(GetTree()).Where(m => m.GlobalPosition.DistanceTo(P.GlobalPosition) < 30).ToArray()) m.QueueFree();
+        await Frames(2);
         await Press(Key.E);
         await Frames(6);
         await Shot("m_" + mentor + "_" + lesson + "_lecon");

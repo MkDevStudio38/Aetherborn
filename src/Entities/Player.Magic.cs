@@ -296,6 +296,7 @@ public partial class Player
     public void Teleport(Vector3 at, Vector3 facing)
     {
         Dismount();
+        Unboard();
         Position = at;
         Velocity = _knock = Vector3.Zero;
         _pitch = -0.12f;

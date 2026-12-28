@@ -13,7 +13,7 @@ using Godot;
 
 namespace Aetherborn.Dev;
 
-/// <summary>--essai --recits --numero=0..4 [--choix=1] : joue un long récit en entier. Le n° 4 est la tablée, tous les autres étant finis.</summary>
+/// <summary>--essai --recits --numero=0..5 [--choix=1] : joue un long récit en entier. Le n° 4 est la tablée, tous les autres étant finis ; le n° 5, la passeuse, demande --archipel.</summary>
 public partial class Playtest
 {
     private async Task Chronicle(int seed, int number)
@@ -21,7 +21,7 @@ public partial class Playtest
         var save = new SaveData { Name = "Récits", Seed = seed, Clock = 0.36, Inventory = [new(0, "epee_acier", 1), new(8, "or", 10)], Worn = new() { ["Head"] = "casque_fer", ["Chest"] = "plastron_fer", ["Feet"] = "bottes_fer" } };
         save.Quests.Done.Add("histoire:1");
         int pick = int.Parse(Arg("choix") ?? "0");
-        string[] ids = [SagaBook.Hero, SagaBook.Guard, SagaBook.Ballad, SagaBook.Table, SagaBook.Feast];
+        string[] ids = [SagaBook.Hero, SagaBook.Guard, SagaBook.Ballad, SagaBook.Table, SagaBook.Feast, SagaBook.Sea];
         if (number == 4)
             foreach (string id in ids.Take(4))
                 for (int i = 1; i <= 4; i++) save.Quests.Done.Add(SagaBook.Id(id, i));
@@ -94,7 +94,7 @@ public partial class Playtest
         if (number == 4)
         {
             await Greet(0, Fellows.Grignote);
-            Check(Q.Company.Count == Fellows.Count, $"tout le monde est à table ({string.Join(", ", Q.Company.Values.Select(f => f.Title))})");
+            Check(Enumerable.Range(Fellows.First, Fellows.Guests).All(Q.Company.ContainsKey), $"tout le monde est à table ({string.Join(", ", Q.Company.Values.Select(f => f.Title))})");
             VillageSite home = W.Gen.Villages[0];
             P.Teleport(home.ToWorld(new Vector2(3.5f, 8.2f), 0.3f), home.Position - home.ToWorld(new Vector2(3.5f, 8.2f)));
             for (int i = 0; i < 3; i++) { P.LookAtPoint(home.ToWorld(Vector2.Zero, 0.9f)); await Physics(8); await Frames(8); }

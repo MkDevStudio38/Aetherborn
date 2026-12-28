@@ -26,7 +26,8 @@ public static class TreasureSites
 
     public static IEnumerable<Treasure> In(WorldGen gen, int i, int j)
     {
-        if (Math.Max(Math.Abs(i), Math.Abs(j)) * Cell > WorldGen.IslandRadius + Cell) yield break;
+        if (gen.Isles.Length == 0 ? Math.Max(Math.Abs(i), Math.Abs(j)) * Cell > WorldGen.IslandRadius + Cell
+            : gen.IslandAt((i + 0.5f) * Cell, (j + 0.5f) * Cell) is { } isle && isle.Far((i + 0.5f) * Cell, (j + 0.5f) * Cell) > isle.Radius + Cell) yield break;
         int key = (j + 50) * 100 + i + 50;
         if (Above(gen, i, j) is { } above) yield return above;
         if (Noise.Unit(i, j, gen.Seed + 903) < 0.55f && Cave(gen, i, j, key + Under) is { } below) yield return below;
@@ -47,7 +48,7 @@ public static class TreasureSites
         }
     }
 
-    private static int Level(WorldGen gen, float x, float z) => 1 + (int)Math.Clamp(new Vector2(x, z).Length() / (WorldGen.IslandRadius * 0.36f), 0, 2);
+    private static int Level(WorldGen gen, float x, float z) => gen.IslandAt(x, z) is { Rank: > 0 } isle ? isle.Rank > 2 ? 3 : 2 : 1 + (int)Math.Clamp(new Vector2(x, z).Length() / (WorldGen.IslandRadius * 0.36f), 0, 2);
 
     private static Treasure? Surface(WorldGen gen, int i, int j, int key)
     {
@@ -55,7 +56,7 @@ public static class TreasureSites
         for (int t = 0; t < 10; t++)
         {
             float x = (i + Noise.Unit(t, 1, seed)) * Cell, z = (j + Noise.Unit(t, 2, seed)) * Cell, h = gen.Height(x, z);
-            if (h < 1.2f || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend) != null || gen.Entrance(x, z) > 0) continue;
+            if (h < 1.2f || gen.Taken(x, z, 4) || gen.DungeonNear(x, z, 16) != null || gen.VillageNear(x, z, VillageSites.Blend + 6) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend) != null || gen.Entrance(x, z) > 0) continue;
             if (MathF.Abs(gen.Height(x + 2, z) - gen.Height(x - 2, z)) > 1.4f || MathF.Abs(gen.Height(x, z + 2) - gen.Height(x, z - 2)) > 1.4f) continue;
             bool camp = Noise.Unit(3, 4, seed) < 0.28f;
             float room = camp ? 4.2f : 1.3f;
@@ -112,7 +113,7 @@ public static class TreasureSites
             if (Cave(gen, i, j, (j + 50) * 100 + i + 50 + salt * 100000) is not { } t) continue;
             Vector3 p = t.Position;
             float away = new Vector2(p.X - from.X, p.Z - from.Z).Length();
-            if (away < near || away > far || gen.VillageNear(p.X, p.Z, 60) != null || gen.DungeonNear(p.X, p.Z, 32) != null || gen.CastleNear(p.X, p.Z, Castle.CastleSite.Blend + 10) != null || gen.Entrance(p.X, p.Z) > 0) continue;
+            if (away < near || away > far || gen.IslandAt(p.X, p.Z) != gen.IslandAt(from.X, from.Z) || gen.VillageNear(p.X, p.Z, 60) != null || gen.DungeonNear(p.X, p.Z, 32) != null || gen.CastleNear(p.X, p.Z, Castle.CastleSite.Blend + 10) != null || gen.Entrance(p.X, p.Z) > 0) continue;
             if (In(gen, i, j).Any(o => o.Position.DistanceTo(p) < 8)) continue;
             return p;
         }

@@ -28,7 +28,7 @@ public partial class Playtest
         await Arrive(home.ToWorld(new Vector2(0, 13), 0.4f), home.Position - home.ToWorld(new Vector2(0, 13)));
         Village v = await Raised(home);
         await Frames(30);
-        Check(v.People.Skip(3).All(p => p.Mark == "!") && v.People.Take(3).All(p => p.Mark == ""), "les habitants qui ont une quête portent un « ! »");
+        Check(v.People.Skip(3).Select((p, i) => p.Mark == (Q.Book.Offer(0, 3 + i, Q.Journal) != null ? "!" : "")).All(ok => ok) && v.People.Skip(3).Count(p => p.Mark == "!") >= (W.Gen.Isles.Length > 0 ? 3 : 4) && v.People.Take(3).All(p => p.Mark == ""), "les habitants qui ont une quête portent un « ! »");
         P.LookAtPoint(home.ToWorld(new Vector2(0, 0), 1.5f));
         await Frames(10);
         await Shot("q01_village");
@@ -212,8 +212,19 @@ public partial class Playtest
                     }
                     break;
                 case GoalKind.Clear or GoalKind.Seal:
-                    foreach (var d in W.Gen.Dungeons.Where(d => g.Kind == GoalKind.Clear ? d.Index.ToString() == g.Target : d.Element.Id() == g.Target).Take(1)) Game.Keeper!.State(d).Cleared = true;
+                    foreach (var d in W.Gen.Dungeons.Where(d => g.Kind == GoalKind.Clear ? d.Index.ToString() == g.Target : d.Seal && d.Element.Id() == g.Target).Take(1)) Game.Keeper!.State(d).Cleared = true;
                     break;
+                case GoalKind.Hold:
+                    // Une meute se tient en armure, comme dans les longs récits.
+                    foreach (string id in new[] { "casque_fer", "plastron_fer", "bottes_fer" }.Where(id => P.Worn[Items.Catalog.Items[id].Slot]?.Id != id))
+                    {
+                        P.Bag.Add(id, 1);
+                        P.UseSlot(Array.FindIndex(P.Bag.Slots, x => x?.Id == id));
+                    }
+                    await Withstand(a, i, shot);
+                    break;
+                case GoalKind.Land: Game.Voyages!.State.Landed.Add(int.Parse(g.Target)); break;
+                case GoalKind.Circle: Game.Voyages!.State.Circles.UnionWith([0, 1, 2, 3, 4]); break;
                 case GoalKind.Talk:
                     Villager who = await Find(g.Village, g.Person);
                     Check(who.Mark == "?", $"{who.Who.Name} attend le héros");

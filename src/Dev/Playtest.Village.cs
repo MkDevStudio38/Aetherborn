@@ -142,7 +142,7 @@ public partial class Playtest
 
         // Une ancienne partie arrêtée là où se dresse maintenant une maison.
         Vector3 inside = site.ToWorld(site.Plan.Buildings[2].At, 0.3f);
-        await Load(new SaveData { Name = "Village", Seed = seed, Position = [inside.X, inside.Y, inside.Z] });
+        await Load(new SaveData { Name = "Village", Seed = seed, Layout = W.Gen.Isles.Length > 0 ? World.Layout.Archipelago : World.Layout.Single, Position = [inside.X, inside.Y, inside.Z] });
         await Physics(20);
         Check(site.Plan.Buildings.All(b => !b.Covers(site.ToLocal(P.GlobalPosition.X, P.GlobalPosition.Z), 0)), "une ancienne partie ne reprend pas dans un mur");
         foreach (SaveData s in SaveStore.List().Where(s => s.Name == "Village")) SaveStore.Delete(s.Id);

@@ -105,9 +105,9 @@ public partial class Playtest
                     await Physics(20);
                     if (n == 5) await Shot($"t{D.Site.Level}_{i}_{name}_vague");
                     Mend();
-                    await Slay(t.Room, true);
+                    await Slay(t.Room, true, true);
                 }
-                if (!w.Solved) GD.Print($"        vague en cours : héros {D.ToLocal(P.GlobalPosition)}, salle {t.Room.Center} sol {t.Room.Floor}, ennemis {string.Join(" ", Monster.Alive(GetTree()).Where(m => !m.Def.Boss).Select(m => $"{m.Def.Id} {m.Position} {m.Health:0}"))}");
+                if (!w.Solved) GD.Print($"        vague en cours (vie {P.Health:0}, à terre {P.Dead}, rune en éveil {w.Raging}) : héros {D.ToLocal(P.GlobalPosition)}, salle {t.Room.Center} sol {t.Room.Floor}, ennemis {string.Join(" ", Monster.Alive(GetTree()).Where(m => !m.Def.Boss).Select(m => $"{m.Def.Id} {m.Position} {m.Health:0}"))}");
                 break;
             case TargetsTrial g:
                 Grab(P.Owns("epee_fer") ? "epee_fer" : P.InHand!.Id);
@@ -235,7 +235,7 @@ public partial class Playtest
     /// <summary>De vrais duels contre les gardiens, avec l'équipement que l'on a à ce niveau : --gardiens --numero=N --manches=N.</summary>
     private async Task Wardens(int seed, int number)
     {
-        string spell = new Aetherborn.World.WorldGen(seed).Dungeons[number].Element.Id();
+        string spell = new Aetherborn.World.WorldGen(seed, OS.GetCmdlineUserArgs().Contains("--archipel") ? Aetherborn.World.Layout.Archipelago : Aetherborn.World.Layout.Single).Dungeons[number].Element.Id();
         int rounds = int.Parse(Arg("manches") ?? "2"), won = 0;
         for (int round = 0; round < rounds; round++)
         {

@@ -57,12 +57,13 @@ public partial class Playtest
         return ok;
     }
 
-    private async Task Slay(Room room, bool magic)
+    private async Task Slay(Room room, bool magic, bool mend = false)
     {
         for (int i = 0; i < 160; i++)
         {
             Monster? m = Monster.Alive(GetTree()).Where(m => !m.Def.Boss && room.Distance(new Vector2(m.Position.X, m.Position.Z)) < 3).MinBy(m => m.GlobalPosition.DistanceTo(P.GlobalPosition));
             if (m == null) return;
+            if (mend) Mend();
             P.LookAtPoint(m.Heart);
             if (magic && P.Ether > 30) { await Press(Key.Q); await Physics(28); }
             else if (m.Heart.DistanceTo(P.GlobalPosition + Vector3.Up) > 2.2f) await Hold(Controls.Forward, 8);
@@ -88,6 +89,8 @@ public partial class Playtest
         await Load(new SaveData { Name = "Donjon", Seed = seed, Clock = 0.4, Inventory = [new(0, "epee_fer", 1), new(1, "plastron_fer", 1), new(2, "casque_fer", 1), new(3, "bandage", 10), new(4, "torche", 1), new(5, "bottes_fer", 1)] });
         await Physics(20);
         DungeonSite site = W.Gen.Dungeons[number];
+        // Un sanctuaire de l'archipel s'ouvre avec la clef de son premier donjon.
+        if (site.Before >= 0) { Game.Keeper!.State(W.Gen.Dungeons[site.Before]).Cleared = true; Game.Keeper.Relabel(); }
         Check(Game.Keeper!.Guide == W.Gen.Dungeons.MinBy(s => s.Position.DistanceTo(P.GlobalPosition)), "la boussole montre le donjon le plus proche");
         await Press(Key.R);
         P.UseSlot(1); P.UseSlot(2); P.UseSlot(5);

@@ -16,8 +16,8 @@ const float SIDE_LOG2 = 10.0;                // couches de 1024 pixels
 
 uniform sampler2DArray ground : filter_linear_mipmap, repeat_enable;
 #ifdef DISTANT
-uniform sampler2D loaded_mask : filter_nearest, repeat_disable;
-uniform float mask_half_columns = 96.0;
+uniform sampler2D loaded_mask : filter_nearest, repeat_enable;      // se répète : seul compte le voisinage du joueur
+uniform float mask_columns = 128.0;
 #endif
 global uniform vec3 ambient_sky;
 
@@ -36,7 +36,7 @@ void vertex() {
 void fragment() {
 #ifdef DISTANT
 	// Le lointain s'efface là où le terrain détaillé est chargé.
-	if (texture(loaded_mask, (world_pos.xz / 16.0 + mask_half_columns) / (mask_half_columns * 2.0)).r > 0.5) discard;
+	if (textureLod(loaded_mask, world_pos.xz / 16.0 / mask_columns, 0.0).r > 0.5) discard;
 #endif
 	vec3 n = normalize(world_normal);
 	vec3 p = world_pos * 0.27;

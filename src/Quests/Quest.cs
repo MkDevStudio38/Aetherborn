@@ -28,6 +28,10 @@ public enum GoalKind
     Lead,
     /// <summary>Tenir un endroit contre ceux qui arrivent, jusqu'à en avoir vaincu assez.</summary>
     Hold,
+    /// <summary>Poser le pied sur une île précise.</summary>
+    Land,
+    /// <summary>Éveiller des cercles de pierres, où que ce soit.</summary>
+    Circle,
 }
 
 /// <summary>Un but de quête. Les buts d'une même étape se poursuivent en même temps.</summary>

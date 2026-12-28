@@ -1,6 +1,6 @@
 # Aetherborn
 
-Jeu d'aventure heroic fantasy en 3D, solo, en vue à la troisième personne. Chaque partie génère une île différente.
+Jeu d'aventure heroic fantasy en 3D, solo, en vue à la troisième personne. Chaque partie génère un archipel différent.
 Le style est réaliste, avec des textures tirées de photos, et le jeu vise les PC modestes, sous Windows et Linux.
 
 ## Jouer
@@ -30,7 +30,7 @@ Une option coupe le téléchargement automatique. Les parties sont enregistrées
 | L | Toutes les recettes, leurs ingrédients et où les trouver |
 | N | Savoirs : ce qui s'apprend, auprès de qui, et par où aller |
 | J | Journal des quêtes |
-| M | Carte de l'île : clic pour poser un repère que montre la boussole, clic droit pour le retirer, molette pour zoomer |
+| M | Carte des îles : clic pour poser un repère que montre la boussole, clic droit pour le retirer, molette pour zoomer |
 | B | Construire sa maison (1 à 5 et molette : choisir une pièce, clic gauche : poser, clic droit : démonter, R : tourner, T : matière) |
 | F | Allumer la torche |
 | 1 à 8, molette | Choisir un objet |
@@ -67,7 +67,9 @@ Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 
 ## Ce que contient cette étape
 
-- Une île d'environ 2 km de large : prairie, forêt, marais, désert, toundra, montagnes et plages.
+- Cinq îles d'environ 1,5 km de large chacune : au centre celle du départ et du château, autour une île par élément. L'île des Braises a son volcan, celle du Givre sa toundra, celle des Racines ses forêts et ses marais, celle des Vents ses montagnes. Une partie commencée avant la 0.28 garde son île unique.
+- Une barque à remettre à flot avec Margot, la passeuse, pour aller d'une île à l'autre. Une cloche sur chaque ponton la rappelle.
+- Un cercle de pierres par île, à éveiller en le touchant : ils transportent ensuite de l'un à l'autre.
 - Une végétation dessinée brin par brin : hautes herbes en épi, fougères, marguerites, coquelicots et sauges, amanites sous les arbres.
 - Des grottes avec charbon, fer, gerbes de cristaux et champignons luisants, et un terrain que l'on peut creuser.
 - Une cinématique d'entrée, puis un préambule jouable au château du roi, Aubeclaire, dix ans avant l'aventure : apprendre à se déplacer, à frapper et à parer, résoudre deux énigmes, assister à la fête et s'enfuir. Une case le décoche à la création d'une partie, et Échap passe la cinématique.
@@ -77,7 +79,7 @@ Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 - Des monstres propres à chaque région : gobelins, meutes de loups, sangliers qui chargent, araignées et scorpions venimeux, crapauds cracheurs, golems de pierre. Squelettes et feux follets sortent la nuit.
 - Des dépouilles à ramener : peaux pour coudre des vêtements de fourrure, venin pour préparer des antidotes.
 - Une suite d'objectifs pour débuter.
-- Huit donjons par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Une colonne de lumière les signale de loin.
+- Dix donjons, deux par île, avec squelettes, feux follets et un gardien. Dès le deuxième, la porte ne s'ouvre qu'à qui a appris à se battre ou à manier l'éther. Sur l'île d'un élément, le sanctuaire qui garde le sceau s'ouvre avec la clef de l'autre donjon. Une colonne de lumière les signale de loin.
 - Une épreuve devant chaque rune, six sortes en tout : stèles à toucher dans l'ordre d'une inscription, braseros qui s'allument ensemble, rayon à guider de statue en statue, blocs à pousser, cristaux à frapper avant qu'ils ne s'éteignent, vagues d'ennemis. Plus le donjon est profond, plus il compte de salles et de runes.
 - Quatre pièges dans les couloirs : pics, jets de flammes, éboulements, barrières d'éclairs. Tous préviennent, tous se franchissent au bon moment.
 - Quatre gardiens qui se battent chacun à leur façon : la braise laisse le sol en feu, le givre s'enferme dans la glace, la pierre charge derrière sa carapace, l'orage disparaît dans un éclair. Les plus profonds appellent des serviteurs.
@@ -88,7 +90,7 @@ Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 - Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
 - Une usure des outils, armes, boucliers et armures : une jauge montre leur état, un message prévient avant la fin. Un objet hors d'usage n'est jamais perdu, il se répare avec des matériaux ou chez un forgeron.
 - Trois arcs et trois sortes de flèches, à fabriquer ou à acheter. Le carquois en tient vingt-quatre de chaque sorte, et celles qui ne se brisent pas se ramassent.
-- Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
+- Dix villages, deux par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
 - Trois marchands par village (marchand général, forgeron, herboriste) chez qui acheter, vendre et troquer.
 - Sept métiers qui progressent en les pratiquant : bûcheron, mineur, cueilleur, forgeron, cuisinier, alchimiste, fermier.
@@ -101,12 +103,12 @@ Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 - Une histoire en quatre étapes sur les traces de la princesse Aélis, à commencer auprès d'un villageois du premier village. Chaque gardien vaincu laisse voir un souvenir.
 - Une quête facultative, « Le nom effacé », qui ouvre une seconde fin.
 - Le château de Mornebrume, caché par la brume : quatre brasiers à éteindre, la Bête à vaincre et la princesse à délivrer. À bout de forces, elle s'effondre : l'abattre, ou lui rendre son nom. La partie continue après la fin.
-- Dix-huit quêtes d'habitants, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
-- Cinq longs récits, dix-sept chapitres en tout, avec six personnages du château que l'on retrouve d'un village à l'autre : Godefroy, la capitaine Bertille, Colin, Florimond, Perrette et Grignote le gobelin. Certains font route avec le héros, se battent ou se cachent. Quatre récits se terminent par un choix dont l'île se souvient.
+- Deux quêtes d'habitants par village, et une histoire en trois quêtes sur chaque île d'élément, signalées par un « ! » : objets perdus, prisonnier à délivrer, chefs de camp, messages, livraisons.
+- Cinq longs récits et celui de la passeuse, dix-neuf chapitres en tout, avec six personnages du château que l'on retrouve d'un village à l'autre : Godefroy, la capitaine Bertille, Colin, Florimond, Perrette et Grignote le gobelin. Certains font route avec le héros, se battent ou se cachent. Quatre récits se terminent par un choix dont l'île se souvient.
 - Tonnerre, le cheval du préambule, à délivrer près du premier village : on le monte, il galope, saute, nage, et accourt quand on le siffle. On peut frapper, parer, tirer à l'arc et lancer des sorts en selle.
 - Un panneau d'annonces par village, avec trois petits travaux payés chaque jour.
 - Un journal, et un repère sur la boussole pour la quête suivie.
-- Une carte de l'île, qui se colore là où l'on est passé et retient les lieux découverts. Un repère s'y pose d'un clic, et la boussole en donne la direction et la distance.
+- Une carte des îles, qui se colore là où l'on est passé et retient les lieux découverts. Un repère s'y pose d'un clic, et la boussole en donne la direction et la distance.
 - Sa propre maison, à bâtir pièce par pièce presque partout sur l'île : fondations, murs en bois, en colombage ou en pierre, étages, escaliers, toits.
 - Des meubles utiles : le lit pour passer la nuit et se relever chez soi, le coffre pour ranger, la forge, la marmite et l'alambic pour ses recettes avancées.
 - Des clôtures, des portillons et des lampadaires pour aménager les alentours.
@@ -131,7 +133,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 
 | Dossier | Rôle |
 | --- | --- |
-| `src/World` | Génération de l'île, terrain, végétation, jour et nuit |
+| `src/World` | Génération des îles, terrain, végétation, jour et nuit |
 | `src/Entities` | Héros, monstres, personnages animés |
 | `src/Dungeons` | Emplacement, plan, maçonnerie et déroulement des donjons |
 | `src/Villages` | Emplacement, plan, maisons, habitants et commerce des villages |
@@ -143,6 +145,7 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 | `src/Castle` | Château de Mornebrume : emplacement, architecture, déroulement et princesse |
 | `src/Crafts` | Métiers, recettes avancées et renforts passagers |
 | `src/Farm` | Cultures, animaux sauvages et élevage |
+| `src/Voyages` | Barque, pontons et cercles de pierres |
 | `src/Riding` | Tonnerre : le retrouver, le siffler, l'endroit où il attend |
 | `src/Magic` | Éléments, sorts et leurs effets |
 | `src/Learning` | Savoirs, maîtres et ce que le héros a appris |
@@ -165,6 +168,13 @@ Ouvre `project.godot` dans l'éditeur, puis appuie sur F5.
 Le jeu lit `version.json`, compare la liste avec ses propres fichiers et ne demande que les morceaux absents. Il reconstitue la nouvelle version dans un dossier `maj`, à côté de lui, puis vérifie l'empreinte de chaque fichier.
 Un programme ne peut pas se remplacer lui-même sous Windows : au lancement suivant, la nouvelle version démarre sans affichage depuis `maj`, attend que l'ancienne se ferme, échange les fichiers (`Workshop.cs`) et relance le jeu. En cas d'erreur, l'ancienne version est remise en place, et le jeu propose le téléchargement à la main.
 `-- --depot=http://127.0.0.1:8765/releases` fait lire les versions ailleurs, pour un essai, et `--rythme=5` les cherche toutes les cinq secondes.
+
+### Fonctionnement des îles
+
+`SaveData.Layout` dit si la partie se joue sur l'île unique d'avant la 0.28 (`Single`) ou sur les cinq îles (`Archipelago`). L'île unique ne doit pas changer d'un centimètre : `--tests` compare son empreinte.
+`Islands.Lay` place les îles, leur climat et leur ordre conseillé, tirés de la graine. `WorldGen` en déduit le relief, les pontons (`Harbours`) et les cercles (`Portals`). La force des monstres suit cet ordre (`WorldGen.Danger`).
+`VoyageKeeper` tient la barque, les pontons et les cercles, `Player.Sailing.cs` le héros à la barre, et `QuestBook.Isles.cs` l'histoire de chaque île.
+`--essai --iles` répare la barque, traverse et éveille les cercles ; `--essai --galerie-iles --images=dossier` photographie les îles. `--archipel` fait jouer n'importe quel autre essai sur les cinq îles, `--tests --part=1/3` ne lance qu'un tiers des vérifications.
 
 ### Fonctionnement des donjons
 

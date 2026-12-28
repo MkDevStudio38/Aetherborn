@@ -2,6 +2,7 @@ using System;
 using Aetherborn.Castle;
 using Aetherborn.Dungeons;
 using Aetherborn.Villages;
+using Aetherborn.Voyages;
 using Godot;
 
 namespace Aetherborn.World;
@@ -27,14 +28,94 @@ public sealed class WorldGen
     // Le bruit de gradient vaut zéro à l'origine : sans ce décalage, toutes les îles auraient le même centre.
     private readonly float _dx, _dz;
 
-    public WorldGen(int seed)
+    public readonly Layout Layout;
+    /// <summary>Les îles de l'archipel, celle du château d'abord. Vide pour l'île unique.</summary>
+    public readonly Island[] Isles;
+    /// <summary>Rayon de l'île du départ, celle du château.</summary>
+    public float HomeRadius => Isles.Length > 0 ? Isles[0].Radius : IslandRadius;
+
+    public WorldGen(int seed, Layout layout = Layout.Single)
     {
         Seed = seed;
+        Layout = layout;
+        Isles = layout == Layout.Archipelago ? Islands.Lay(seed) : [];
         _dx = Noise.Unit(1, 0, seed) * 4000f;
         _dz = Noise.Unit(2, 0, seed) * 4000f;
         _dungeons = new Lazy<DungeonSite[]>(() => DungeonSites.Find(this));
         _villages = new Lazy<VillageSite[]>(() => VillageSites.Find(this));
         _castle = new Lazy<CastleSite>(() => CastleSite.Find(this));
+        _start = new Lazy<Vector3>(FindSpawn);
+        _harbours = new Lazy<HarbourSite[]>(() => HarbourSites.Find(this));
+        _portals = new Lazy<PortalSite[]>(() => PortalSites.Find(this));
+    }
+
+    /// <summary>L'île d'un point, ou la plus proche en mer. Rien sur l'île unique.</summary>
+    public Island? IslandAt(float x, float z)
+    {
+        Island? best = null;
+        float least = float.MaxValue;
+        foreach (Island i in Isles)
+        {
+            float d = i.Far(x, z) - i.Radius;
+            if (d < least) (least, best) = (d, i);
+        }
+        return best;
+    }
+
+    /// <summary>Force du courant qui ramène un nageur vers la terre : de combien il s'est trop éloigné, et le centre vers lequel revenir.</summary>
+    public (float Out, Vector3 Back) Tide(Vector3 at)
+    {
+        Vector2 center = Vector2.Zero;
+        float limit = IslandRadius + 120;
+        if (IslandAt(at.X, at.Z) is { } isle) (center, limit) = (isle.Center, isle.Radius + Islands.Current);
+        var back = new Vector3(center.X - at.X, 0, center.Y - at.Z);
+        return (back.Length() - limit, back.Normalized());
+    }
+
+    /// <summary>L'île où se trouve un endroit, quand il faut passer la mer pour y aller.</summary>
+    public Island? Across(Vector3 from, Vector3 to) => IslandAt(to.X, to.Z) is { } goal && goal != IslandAt(from.X, from.Z) ? goal : null;
+
+    /// <summary>Niveau des bêtes d'un endroit : il grandit avec la distance au départ, puis d'île en île.</summary>
+    public int Danger(float x, float z)
+    {
+        int far = (int)(new Vector2(x - Start.X, z - Start.Z).Length() / 350);
+        return IslandAt(x, z) is not { } isle ? 1 + Math.Clamp(far, 0, 2) : 1 + (isle.Rank > 0 ? isle.Rank : Math.Clamp(far, 0, 1));
+    }
+
+    private readonly Lazy<Vector3> _start;
+    /// <summary>Là où commence l'aventure.</summary>
+    public Vector3 Start => _start.Value;
+
+    private readonly Lazy<HarbourSite[]> _harbours;
+    /// <summary>Un ponton par île, dans l'ordre des îles.</summary>
+    public HarbourSite[] Harbours => _harbours.Value;
+    private readonly Lazy<PortalSite[]> _portals;
+    /// <summary>Un cercle de pierres par île, dans l'ordre des îles.</summary>
+    public PortalSite[] Portals => _portals.Value;
+
+    public HarbourSite? HarbourNear(float x, float z, float radius)
+    {
+        if (Isles.Length == 0) return null;
+        foreach (HarbourSite h in Harbours)
+        {
+            float dx = h.Position.X - x, dz = h.Position.Z - z;
+            if (dx * dx + dz * dz < radius * radius) return h;
+        }
+        return null;
+    }
+
+    /// <summary>Ponton ou cercle de pierres : ni arbre, ni tente, ni trou à cet endroit.</summary>
+    public bool Taken(float x, float z, float margin) => PortalNear(x, z, PortalSites.Blend + margin) != null || HarbourNear(x, z, HarbourSites.Room + margin) != null;
+
+    public PortalSite? PortalNear(float x, float z, float radius)
+    {
+        if (Isles.Length == 0) return null;
+        foreach (PortalSite p in Portals)
+        {
+            float dx = p.Position.X - x, dz = p.Position.Z - z;
+            if (dx * dx + dz * dz < radius * radius) return p;
+        }
+        return null;
     }
 
     private readonly Lazy<VillageSite[]> _villages;
@@ -89,6 +170,8 @@ public sealed class WorldGen
             return s with { Height = Mathf.Lerp(village.Position.Y, s.Height, Noise.SmoothStep(VillageSites.Flat, VillageSites.Blend, far)) };
         }
         if (CastleNear(x, z, CastleSite.Blend) is { } castle) return s with { Height = castle.Shape(s.Height, castle.Far(x, z)) };
+        if (PortalNear(x, z, PortalSites.Blend) is { } ring)
+            return s with { Height = Mathf.Lerp(ring.Position.Y, s.Height, Noise.SmoothStep(PortalSites.Flat, PortalSites.Blend, new Vector2(x - ring.Position.X, z - ring.Position.Z).Length())) };
         if (DungeonNear(x, z, DungeonSites.Blend) is not { } site) return s;
         float d = new Vector2(x - site.Position.X, z - site.Position.Z).Length();
         return s with { Height = Mathf.Lerp(site.Position.Y, s.Height, Noise.SmoothStep(DungeonSites.Flat, DungeonSites.Blend, d)) };
@@ -97,12 +180,17 @@ public sealed class WorldGen
     /// <summary>Relief d'origine, avant l'aménagement des entrées de donjon.</summary>
     public GroundSample Natural(float x, float z)
     {
-        float inland = Inland(x, z), north = z / IslandRadius;
+        float inland, north;
+        Clime c = Plain;
+        Island? isle = IslandAt(x, z);
+        if (isle != null) (inland, north, c) = (Inland(x, z, isle.Far(x, z) / isle.Radius), (z - isle.Center.Y) / isle.Radius, isle.Clime);
+        else (inland, north) = (Inland(x, z, MathF.Sqrt(x * x + z * z) / IslandRadius), z / IslandRadius);
+        float hearth = isle is { Volcano: true } ? isle.Far(x, z) : float.MaxValue;
         x += _dx; z += _dz;
         // Le nord est froid, le sud est chaud ; le bruit casse la frontière.
-        float temp = Noise.Fbm(x / 430f, z / 430f, 3, Seed + 11) * 1.1f + north * 0.62f;
-        float moist = Noise.Fbm(x / 330f, z / 330f, 3, Seed + 23) * 1.5f;
-        float mountain = Noise.SmoothStep(0.10f, 0.42f, Noise.Fbm(x / 400f, z / 400f, 3, Seed + 37) * 1.4f);
+        float temp = Noise.Fbm(x / 430f, z / 430f, 3, Seed + 11) * 1.1f * c.Swing + north * c.North + c.Heat;
+        float moist = Noise.Fbm(x / 330f, z / 330f, 3, Seed + 23) * 1.5f + c.Moisture;
+        float mountain = Noise.SmoothStep(0.10f, 0.42f, Noise.Fbm(x / 400f, z / 400f, 3, Seed + 37) * 1.4f + c.Crag);
 
         float dry = Noise.SmoothStep(0.12f, 0.34f, temp) * (1f - Noise.SmoothStep(-0.02f, 0.2f, moist));
         float wet = Noise.SmoothStep(0.26f, 0.42f, moist) * (1f - mountain) * Noise.SmoothStep(-0.3f, -0.15f, temp);
@@ -111,10 +199,21 @@ public sealed class WorldGen
         float hills = 9f * (0.5f + 0.5f * Noise.Fbm(x / 74f, z / 74f, 3, Seed + 43)) * (1f - 0.55f * dry);
         float dunes = dry * 3.2f * Noise.Ridged(x / 46f, z / 78f, 2, Seed + 47);
         float peaks = mountain * (6f + 50f * MathF.Pow(Noise.Ridged(x / 175f, z / 175f, 4, Seed + 53), 1.6f));
-        float land = rolling + hills + dunes + peaks;
+        float land = rolling + hills + dunes + peaks + c.Lift;
         float marsh = 0.7f + 1.9f * Noise.Fbm(x / 21f, z / 21f, 2, Seed + 59);
         land += (marsh - land) * wet;
         land += 0.35f * Noise.Sample(x / 7f, z / 7f, Seed + 61);
+
+        if (hearth < Island.Foot)
+        {
+            // Le volcan : un cône raide, des coulées, et un cratère au sommet.
+            float slope = 1 - hearth / Island.Foot;
+            float cone = 11 + 58 * MathF.Pow(slope, 1.35f) + 2.6f * Noise.Fbm(x / 26f, z / 26f, 3, Seed + 67) * Noise.SmoothStep(0, 0.2f, slope);
+            cone = Mathf.Lerp(Island.Lava - 5, MathF.Min(cone, Island.Lava + 9), Noise.SmoothStep(Island.Crater - 11, Island.Crater + 3, hearth));
+            float blend = Noise.SmoothStep(0, 0.3f, slope);
+            land = Mathf.Lerp(land, cone, blend);
+            mountain = MathF.Max(mountain, blend);
+        }
 
         float height = -15f + (land + 15f) * inland;
         return new GroundSample(MathF.Min(height, MaxY - 5f), temp, moist, mountain, inland);
@@ -122,9 +221,11 @@ public sealed class WorldGen
 
     public float Height(float x, float z) => Sample(x, z).Height;
 
-    private float Inland(float x, float z)
+    private static readonly Clime Plain = new(1, 0.62f, 0, 0, 0, 0);
+
+    /// <param name="d">Distance au centre de l'île, en part de son rayon.</param>
+    private float Inland(float x, float z, float d)
     {
-        float d = MathF.Sqrt(x * x + z * z) / IslandRadius;
         x += _dx; z += _dz;
         d += 0.16f * Noise.Fbm(x / 300f, z / 300f, 4, Seed + 5);
         return 1f - Noise.SmoothStep(0.70f, 0.98f, d);
@@ -169,7 +270,7 @@ public sealed class WorldGen
     public float TunnelA(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 83);
     public float TunnelB(float x, float y, float z) => Noise.Sample((x + _dx) / 40f, y / 27f, (z + _dz) / 40f, Seed + 97);
     /// <summary>Endroits où les galeries percent la surface, avant l'aménagement des villages.</summary>
-    public float NaturalEntrance(float x, float z) => Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
+    public float NaturalEntrance(float x, float z) => IslandAt(x, z) is { Volcano: true } isle && isle.Far(x, z) < Island.Crater + 40 ? 0 : Noise.SmoothStep(0.2f, 0.32f, Noise.Sample((x + _dx) / 60f, (z + _dz) / 60f, Seed + 101));
 
     /// <summary>Ouverture des grottes à la surface : aucune ne débouche dans un village ni au château.</summary>
     public float Entrance(float x, float z)
@@ -218,7 +319,10 @@ public sealed class WorldGen
         {
             c = SurfaceColor(b);
             matter = b switch { Biome.Plains or Biome.Forest => Grass, Biome.Swamp => 0x80C0, Biome.Mountain => Rock, _ => Grain };
-            if (b == Biome.Mountain && s.Height > 43f + 5f * Noise.Sample(x / 11f, z / 11f, Seed + 77)) (c, matter) = (Snow, Grain);
+            // Sur l'île des Braises, la montagne est de lave refroidie, et la neige n'y tient pas.
+            if (b == Biome.Mountain && IslandAt(x, z) is { Volcano: true } hot)
+                c = new Color("4a4240").Lerp(new Color("7a3a26"), 0.75f * (1 - Noise.SmoothStep(Island.Crater - 4, Island.Crater + 16, hot.Far(x, z))));
+            else if (b == Biome.Mountain && s.Height > 43f + 5f * Noise.Sample(x / 11f, z / 11f, Seed + 77)) (c, matter) = (Snow, Grain);
             // Grandes taches de teinte, pour ne pas avoir un aplat uniforme.
             float patch = Noise.Sample(x / 23f, z / 23f, Seed + 79);
             c = patch > 0 ? c.Lightened(patch * 0.16f) : c.Darkened(-patch * 0.2f);

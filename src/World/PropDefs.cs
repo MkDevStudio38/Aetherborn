@@ -136,6 +136,7 @@ public static class SurfaceProps
         float x = ox + Noise.Unit(ox, oz, seed + 1) * cell, z = oz + Noise.Unit(ox, oz, seed + 2) * cell;
         float roll = Noise.Unit(ox, oz, seed + 3);
         if (gen.DungeonNear(x, z, large ? 11f : 6.5f) != null) return null;
+        if (gen.PortalNear(x, z, large ? 9.5f : 6) != null || gen.HarbourNear(x, z, large ? 9 : 5) != null) return null;
         if (gen.VillageNear(x, z, Villages.VillageSites.Blend) is { } village && village.Plan.Clears(village.ToLocal(x, z), large)) return null;
         if (gen.CastleNear(x, z, Castle.CastleSite.Blend + 6)?.Clears(x, z, large) == true) return null;
         GroundSample s = gen.Sample(x, z);

@@ -19,7 +19,9 @@ public enum DigResult { Done, NotLoaded, Water, Bedrock, Protected, Village, Hou
 public partial class World : Node3D
 {
     public const int SectorSize = 32;
-    private const int TileSize = 64, MaskHalf = 96;
+    private const int TileSize = 64;
+    /// <summary>Côté du masque des colonnes chargées. Il se répète d'un bout à l'autre du monde : il lui suffit d'être plus large que la vue. Une puissance de deux.</summary>
+    private const int MaskSide = 128;
     private const float ColliderRange = 52f;
     private const uint TerrainLayer = 1, PropLayer = 2;
 
@@ -77,10 +79,10 @@ public partial class World : Node3D
     public int LoadedColumns { get; private set; }
     public double WorstFinishMs { get; set; }
 
-    public void Setup(int seed, Settings settings, SaveData? save)
+    public void Setup(int seed, Settings settings, SaveData? save, Layout layout = Layout.Single)
     {
-        Gen = new WorldGen(seed);
-        Spawn = Gen.FindSpawn();
+        Gen = new WorldGen(seed, save?.Layout ?? layout);
+        Spawn = Gen.Start;
         if (save != null)
         {
             // Une partie commencée avant les villages ou le château peut avoir un trou là où ils se dressent maintenant.
@@ -89,13 +91,13 @@ public partial class World : Node3D
                     if (Gen.CastleNear(d[0], d[2], Castle.CastleSite.Refuge) is not { } c || c.Position.Y - d[1] > 18) Remember(new Dig(d[0], d[1], d[2], d[3]));
             foreach ((string key, double day) in save.Removed) _removed[PropKey.Parse(key)] = day;
         }
-        _mask = Image.CreateEmpty(MaskHalf * 2, MaskHalf * 2, false, Image.Format.R8);
+        _mask = Image.CreateEmpty(MaskSide, MaskSide, false, Image.Format.R8);
         _maskTexture = ImageTexture.CreateFromImage(_mask);
         // Le sol se dessine après le reste, le lointain en dernier : ce que cachent les arbres et le relief n'est pas calculé.
         _nearMat = new ShaderMaterial { RenderPriority = 5 };
         _farMat = new ShaderMaterial { RenderPriority = 10 };
         _farMat.SetShaderParameter("loaded_mask", _maskTexture);
-        _farMat.SetShaderParameter("mask_half_columns", (float)MaskHalf);
+        _farMat.SetShaderParameter("mask_columns", (float)MaskSide);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
         var ground = GD.Load<TextureLayered>("res://assets/textures/sol.png");
         _nearMat.SetShaderParameter("ground", ground);
@@ -190,7 +192,7 @@ public partial class World : Node3D
             bool covered = true;
             for (int z = 0; z < Per && covered; z++)
             for (int x = 0; x < Per && covered; x++)
-                covered = _mask.GetPixelv(new Vector2I(Math.Clamp(key.Item1 * Per + x + MaskHalf, 0, MaskHalf * 2 - 1), Math.Clamp(key.Item2 * Per + z + MaskHalf, 0, MaskHalf * 2 - 1))).R > 0.5f;
+                covered = _mask.GetPixel((key.Item1 * Per + x) & (MaskSide - 1), (key.Item2 * Per + z) & (MaskSide - 1)).R > 0.5f;
             t.GetChild<MeshInstance3D>(0).Visible = !covered;
         }
     }
@@ -321,13 +323,11 @@ public partial class World : Node3D
         for (int z = key.Z - 1; z <= key.Z + 1; z++)
         for (int x = key.X - 1; x <= key.X + 1; x++)
         {
-            int px = x + MaskHalf, pz = z + MaskHalf;
-            if (px < 0 || pz < 0 || px >= MaskHalf * 2 || pz >= MaskHalf * 2) continue;
             bool full = true;
             for (int dz = -1; dz <= 1 && full; dz++)
             for (int dx = -1; dx <= 1 && full; dx++)
                 full = _columns.TryGetValue((x + dx, z + dz), out Column? c) && c != null;
-            _mask.SetPixel(px, pz, full ? Colors.White : Colors.Black);
+            _mask.SetPixel(x & (MaskSide - 1), z & (MaskSide - 1), full ? Colors.White : Colors.Black);
         }
         _maskDirty = true;
     }
