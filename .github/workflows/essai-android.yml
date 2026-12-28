@@ -3,6 +3,9 @@ name: Essai Android simulé
 on:
   push:
     branches: [claude/project-thread-k679lg]
+concurrency:
+  group: essai-android
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
@@ -75,7 +78,7 @@ jobs:
           t=sys.stdin.read()
           print([x for x in re.findall(r'text=\"([^\"]+)\"',t)],file=sys.stderr)
           m=re.search(r'text=\"(?:$1)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t)
-          if m: a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" > /tmp/xy; cat /tmp/xy; [ -s /tmp/xy ] && adb shell input tap $(cat /tmp/xy); }
+          if m: a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" > /tmp/xy; cat /tmp/xy; if [ -s /tmp/xy ]; then adb shell input tap $(cat /tmp/xy); fi; }
           adb logcat -c
           ouvrir; sleep 60; photo menu
           if [ ${{ matrix.essai }} = jeu ]; then
