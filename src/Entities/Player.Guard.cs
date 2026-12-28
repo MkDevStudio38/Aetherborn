@@ -38,7 +38,7 @@ public partial class Player
         bool held = Input.IsActionPressed(Controls.Use);
         _sincePress = held && !_held ? 0 : _sincePress + dt;
         _held = held;
-        bool able = Shield != null && Controllable && !Dead && !Building && !Dodging && !_climbing && !_swimming && _swing < 0 && _casting < 0 && _broken <= 0 && InHand?.Def.Consumable != true;
+        bool able = Shield != null && !Sailing && Controllable && !Dead && !Building && !Dodging && !_climbing && !_swimming && _swing < 0 && _casting < 0 && _broken <= 0 && InHand?.Def.Consumable != true;
         if (!able || !held)
         {
             _raised = -1;

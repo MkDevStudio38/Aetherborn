@@ -58,9 +58,9 @@ public sealed record CastleSite(Vector3 Position, float Yaw, Biome Biome)
     /// <summary>Un large terrain au sec, loin du départ, des villages et des donjons.</summary>
     public static CastleSite Find(WorldGen gen)
     {
-        Vector3 spawn = gen.FindSpawn();
+        Vector3 spawn = gen.Start;
         const float Cell = 27f;
-        int n = (int)(WorldGen.IslandRadius * 0.82f / Cell);
+        int n = (int)(gen.HomeRadius * 0.82f / Cell);
         (Vector3 At, float Score, Biome Biome)? best = null;
         // Île accidentée ou encombrée : on accepte peu à peu un terrain moins facile et moins éloigné.
         for (float slack = 1; best == null && slack < 40; slack *= 1.5f)

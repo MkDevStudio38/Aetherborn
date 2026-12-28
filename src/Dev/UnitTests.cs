@@ -31,7 +31,9 @@ public static partial class UnitTests
 
     public static void Run(Game game)
     {
+        if (OS.GetCmdlineUserArgs().Contains("--iles")) { Isles(); Tell(Layout.Archipelago); game.GetTree().Quit(_failed == 0 ? 0 : 1); return; }
         Worlds();
+        Isles();
         Terrain();
         Bags();
         Saves();
@@ -39,10 +41,9 @@ public static partial class UnitTests
         Places();
         Rooms();
         Trading();
-        Schooling();
+        Tell(Layout.Single);
+        Tell(Layout.Archipelago);
         Bowmanship();
-        Errands();
-        Sagas();
         Strongholds();
         Trades();
         Husbandry();
@@ -461,7 +462,7 @@ public static partial class UnitTests
         bool same = true, told = true;
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
-            var g = new WorldGen(seed);
+            var g = Land(seed);
             _ = g.Villages; _ = g.Dungeons;
             var clock = Stopwatch.StartNew();
             var book = new QuestBook(g);
@@ -477,7 +478,7 @@ public static partial class UnitTests
                 if (q.Goals.Count == 0 || q.Items.Any(i => !Catalog.Items.ContainsKey(i.Id) || i.Count > Catalog.Items[i.Id].MaxStack) || q.Goals.Any(o => o.Kind == GoalKind.Bring && !Catalog.Items.ContainsKey(o.Target) || o.Kind == GoalKind.Talk && (o.Village >= g.Villages.Length || o.Person < 3)) || q.EndVillage >= g.Villages.Length) lost++;
                 foreach (Goal o in q.Goals.Where(o => o.Placed && o.Kind != GoalKind.Clear))
                 {
-                    if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0) bad++;
+                    if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0 || g.Across(g.Villages[q.Village].Position, new Vector3(o.X, 0, o.Z)) != null) bad++;
                     far = Math.Max(far, (int)new Vector2(o.X - g.Villages[q.Village].Position.X, o.Z - g.Villages[q.Village].Position.Z).Length());
                 }
             }

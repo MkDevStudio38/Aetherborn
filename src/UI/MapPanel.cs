@@ -46,9 +46,9 @@ public partial class MapPanel : Control, IPadScreen
         var legend = new GridContainer { Columns = 2 };
         legend.AddThemeConstantOverride("h_separation", 12);
         legend.AddThemeConstantOverride("v_separation", 3);
-        foreach ((MarkKind kind, string name) in new[] { (MarkKind.Village, "Village"), (MarkKind.Dungeon, "Donjon"), (MarkKind.Camp, "Maître"), (MarkKind.Quest, "Quête suivie"), (MarkKind.Horse, "Tonnerre"), (MarkKind.Home, "Maison"), (MarkKind.Start, "Départ"), (MarkKind.Castle, "Château") })
+        foreach ((MarkKind kind, string name) in new[] { (MarkKind.Village, "Village"), (MarkKind.Dungeon, "Donjon"), (MarkKind.Camp, "Maître"), (MarkKind.Quest, "Quête suivie"), (MarkKind.Horse, "Tonnerre"), (MarkKind.Home, "Maison"), (MarkKind.Start, "Départ"), (MarkKind.Castle, "Château") }.Concat(atlas.Gen.Isles.Length > 0 ? [(MarkKind.Port, "Ponton"), (MarkKind.Circle, "Cercle"), (MarkKind.Boat, "Barque")] : []))
             legend.AddChild(UiKit.Row(4).With(new Sample(kind), UiKit.Label(name, 15, UiKit.Muted)));
-        side.With(UiKit.Label("Carte de l'île", 24, UiKit.Gold, true), _aim, UiKit.Label("Ton repère", 16, AtlasKeeper.PinTint, false, true), _pin, _remove,
+        side.With(UiKit.Label(atlas.Gen.Isles.Length > 0 ? "Carte des îles" : "Carte de l'île", 24, UiKit.Gold, true), _aim, UiKit.Label("Ton repère", 16, AtlasKeeper.PinTint, false, true), _pin, _remove,
             new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, legend,
             QuestView.Text("", 15, UiKit.Muted, Side).Keyed(l => l.Text = Controls.OnPad ? "Stick gauche : viser un lieu\nStick droit : zoomer" : "Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte"));
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -68,7 +68,7 @@ public partial class MapPanel : Control, IPadScreen
         string Way(float x, float z) => $"{new Vector2(x - me.X, z - me.Z).Length():0} m, {Gossip.Way(me, new Vector3(x, me.Y, z))}";
         Set(_aim, View.Pointed is not { } at ? Controls.OnPad ? "" : "Survole la carte pour savoir ce qui s'y trouve."
             : View.Over is { } m ? $"{m.Name}\n{Way(m.To.X, m.To.Y)}"
-            : $"{(Atlas.Seen(_atlas.State, at.X, at.Y) ? WorldGen.BiomeName(_atlas.Gen.BiomeAt(at.X, at.Y)) : "Terre inconnue")}\n{Way(at.X, at.Y)}");
+            : $"{(_atlas.Chart.Seen(_atlas.State, at.X, at.Y) ? WorldGen.BiomeName(_atlas.Gen.BiomeAt(at.X, at.Y)) + (_atlas.Gen.IslandAt(at.X, at.Y) is { } isle && _atlas.Gen.Height(at.X, at.Y) > 0 ? $", {isle.Name}" : "") : "Terre inconnue")}\n{Way(at.X, at.Y)}");
         Waypoint? pin = _atlas.State.Pin;
         Set(_pin, pin == null ? "Aucun. Pose-le sur la carte : la direction s'affichera en haut de l'écran." : $"{pin.Name}\n{Way(pin.X, pin.Z)}");
         if (_marked != (pin != null) || _remove.Disabled == (pin != null)) { _marked = pin != null; _remove.Disabled = !_marked; }
@@ -91,7 +91,9 @@ public partial class MapPanel : Control, IPadScreen
 /// <summary>La feuille elle-même : on y zoome, on la fait glisser, on y clique.</summary>
 public partial class MapView : Control
 {
-    private const float MaxZoom = 6, Grip = 15;
+    private const float Grip = 15;
+    /// <summary>De près, un mètre a la même taille sur toutes les cartes.</summary>
+    private float MaxZoom => _atlas.Chart.Half / 185;
     private readonly AtlasKeeper _atlas;
     private readonly Player _player;
     private readonly TextureRect _sheet = new() { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps };
@@ -128,10 +130,10 @@ public partial class MapView : Control
     {
         (_pressed, _dragging, Pointed, Over, _timer) = (null, false, null, null, 0);
         _cross = null;
-        using (Image mask = Image.CreateFromData(Atlas.Cells, Atlas.Cells, false, Image.Format.R8, Atlas.Mask(_atlas.State)))
+        using (Image mask = Image.CreateFromData(_atlas.Chart.Cells, _atlas.Chart.Cells, false, Image.Format.R8, _atlas.Chart.Mask(_atlas.State)))
         using (ImageTexture seen = ImageTexture.CreateFromImage(mask)) _shader.SetShaderParameter("parcouru", seen);
         // Une carte agrandie s'ouvre sur le héros.
-        if (_zoom > 1) _focus = Atlas.ToMap(_atlas.Here.X, _atlas.Here.Z);
+        if (_zoom > 1) _focus = _atlas.Chart.ToMap(_atlas.Here.X, _atlas.Here.Z);
         Lay();
     }
 
@@ -170,8 +172,8 @@ public partial class MapView : Control
         _ink.QueueRedraw();
     }
 
-    public Vector2 ToSheet(Vector2 world) => (Atlas.ToMap(world.X, world.Y) - _focus) * Size * _zoom + Size / 2;
-    private Vector2 ToWorld(Vector2 sheet) => Atlas.ToWorld((sheet - Size / 2) / (Size * _zoom) + _focus);
+    public Vector2 ToSheet(Vector2 world) => (_atlas.Chart.ToMap(world.X, world.Y) - _focus) * Size * _zoom + Size / 2;
+    private Vector2 ToWorld(Vector2 sheet) => _atlas.Chart.ToWorld((sheet - Size / 2) / (Size * _zoom) + _focus);
 
     public override void _Process(double delta)
     {
@@ -222,7 +224,7 @@ public partial class MapView : Control
         Vector2 kept = ToWorld(at);
         _zoom = Math.Clamp(_zoom * by, 1, MaxZoom);
         // Le point sous la souris ne bouge pas.
-        _focus = Atlas.ToMap(kept.X, kept.Y) - (at - Size / 2) / (Size * _zoom);
+        _focus = _atlas.Chart.ToMap(kept.X, kept.Y) - (at - Size / 2) / (Size * _zoom);
         Lay();
         Aim(at);
     }
@@ -273,6 +275,25 @@ public partial class MapView : Control
                 on.DrawArc(at, 6 * size, Mathf.DegToRad(125), Mathf.DegToRad(415), 20, tint, 3.6f * size, true);
                 break;
             case MarkKind.Quest: Fill(Shape((0, 11), (-7, 1), (-8, -4), (-5, -9), (0, -11), (5, -9), (8, -4), (7, 1)), tint); on.DrawCircle(at + new Vector2(0, -3) * size, 3 * size, edge); break;
+            case MarkKind.Port:
+                // Une ancre.
+                foreach ((Color c, float w) in new[] { (edge, 6f), (tint, 2.6f) })
+                {
+                    on.DrawLine(at + new Vector2(0, -6) * size, at + new Vector2(0, 8) * size, c, w * size, true);
+                    on.DrawLine(at + new Vector2(-4, -2) * size, at + new Vector2(4, -2) * size, c, w * size, true);
+                    on.DrawArc(at, 7.5f * size, Mathf.DegToRad(20), Mathf.DegToRad(160), 14, c, w * size, true);
+                    on.DrawArc(at + new Vector2(0, -8) * size, 2.4f * size, 0, MathF.Tau, 12, c, w * 0.8f * size, true);
+                }
+                break;
+            case MarkKind.Circle:
+                // Des pierres en rond.
+                foreach ((Color c, float r) in new[] { (edge, 4f), (tint, 2.3f) })
+                    for (int i = 0; i < 7; i++) on.DrawCircle(at + Vector2.FromAngle(i * MathF.Tau / 7 - MathF.PI / 2) * 7 * size, r * size, c, true, -1, true);
+                break;
+            case MarkKind.Boat:
+                Fill(Shape((-10, 3), (10, 3), (6, 9), (-6, 9)), tint.Darkened(0.35f));
+                Fill(Shape((0, -11), (8, 1), (0, 1)), tint);
+                break;
             default: Fill(Shape((0, -8), (7, 0), (0, 8), (-7, 0)), tint); break;
         }
     }
@@ -302,6 +323,11 @@ public partial class MapView : Control
             var frame = new Rect2(Vector2.Zero, Size);
             foreach (Mark m in view._marks) if (m.Kind is MarkKind.Village or MarkKind.Castle or MarkKind.Mist && m != view.Over && frame.HasPoint(view.ToSheet(m.At))) Caption(view.ToSheet(m.At) + new Vector2(0, 24), m.Name, 14);
 
+            // Le nom des îles, une fois qu'on y a posé le pied.
+            if (view._atlas.Voyages is { } sea)
+                foreach (Island i in view._atlas.Gen.Isles)
+                    if (sea.State.Landed.Contains(i.Index) && view.ToSheet(i.Center + new Vector2(0, -i.Radius * 1.12f)) is var top && frame.HasPoint(top)) Caption(top, i.Title, 18);
+
             // Le héros : une flèche dans la direction de son regard.
             Vector3 here = view._atlas.Here;
             Vector2 at = view.ToSheet(new Vector2(here.X, here.Z)), ahead = new Vector2(0, -1).Rotated(-view._player.Yaw), side = ahead.Orthogonal();
@@ -328,7 +354,7 @@ public partial class MapView : Control
             var north = new Vector2(Size.X - 26, 40);
             DrawColoredPolygon([north + new Vector2(0, -8), north + new Vector2(6, 8), north + new Vector2(0, 4), north + new Vector2(-6, 8)], UiKit.Text);
             Caption(north + new Vector2(0, -13), "N", 16);
-            float unit = Size.X * view._zoom / (Atlas.Half * 2), length = new[] { 500, 200, 100, 50 }.First(m => m * unit < 150);
+            float unit = Size.X * view._zoom / (view._atlas.Chart.Half * 2), length = new[] { 1000, 500, 200, 100, 50 }.First(m => m * unit < 150);
             var foot2 = new Vector2(16, Size.Y - 14);
             DrawLine(foot2 - new Vector2(1, 0), foot2 + new Vector2(length * unit + 1, 0), new Color(0, 0, 0, 0.7f), 5);
             DrawLine(foot2, foot2 + new Vector2(length * unit, 0), UiKit.Text, 2);

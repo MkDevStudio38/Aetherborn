@@ -149,6 +149,7 @@ public partial class Player : CharacterBody3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (!Controllable || Dead) return;
+        if (Sailing && !Steers(e)) return;
         if (e.IsActionPressed(Controls.Attack)) _attackAsked = true;
         else if (e.IsActionPressed(Controls.Use)) { if (Drawing) Relax(); else if (InHand?.Def.Consumable == true) Consume(Slot); else if (Shield != null) { } else if (InHand?.Def.Slot == EquipSlot.Shield) UseSlot(Slot); else AskCast(); }
         else if (e.IsActionPressed(Controls.Cast)) AskCast();
@@ -213,7 +214,7 @@ public partial class Player : CharacterBody3D
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
-        if (!_world.HasGround(Position)) return;            // le terrain sous nos pieds arrive
+        if (!_world.HasGround(Position) && !Sailing) return;            // le terrain sous nos pieds arrive ; en mer, rien ne presse
         Survive(dt);
         PassBoons(dt);
         UpdateSkills(dt);
@@ -229,7 +230,7 @@ public partial class Player : CharacterBody3D
         float dt = (float)delta;
         Gaze(dt);
         _arm.Rotation = new Vector3(_pitch, 0, 0);
-        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom + (Riding ? 1.6f : 0), 1 - MathF.Exp(-dt * 8));
+        _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom + (Riding ? 1.6f : Sailing ? 3.4f : 0), 1 - MathF.Exp(-dt * 8));
         AimBow(dt);
         Embody(dt);
         // Tout près d'un mur, la caméra traverserait la tête : on masque le corps.
@@ -242,9 +243,9 @@ public partial class Player : CharacterBody3D
             _torchLight.LightEnergy = 2.4f + f * 0.45f;
             _torchLight.OmniRange = 15 + f * 0.9f;
         }
-        _blob.Visible = !Riding && IsOnFloor() && !_swimming && !_settings.Shadows;
-        Near = Controllable && !Dead && !Riding ? FindInteractable() : null;
-        Target = Controllable && !Dead && !Building && !Riding && Near == null ? FindTarget() : null;
+        _blob.Visible = !Carried && IsOnFloor() && !_swimming && !_settings.Shadows;
+        Near = Controllable && !Dead && !Carried ? FindInteractable() : null;
+        Target = Controllable && !Dead && !Building && !Carried && Near == null ? FindTarget() : null;
     }
 
     private MeshInstance3D _blob = null!;
@@ -253,6 +254,7 @@ public partial class Player : CharacterBody3D
     private void Move(float dt)
     {
         if (Riding) { Ride(dt); return; }
+        if (Sailing) { Sail(dt); return; }
         bool active = Controllable && !Dead;
         Vector2 input = active ? Controls.Move : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
@@ -271,8 +273,8 @@ public partial class Player : CharacterBody3D
         Vector3 v = Velocity;
         var flat = new Vector3(v.X, 0, v.Z).Lerp(dir * speed, 1 - MathF.Exp(-dt * (IsOnFloor() || _swimming ? 12 : 3.5f)));
         // Le large repousse doucement vers l'île.
-        float out_ = new Vector2(Position.X, Position.Z).Length() - (WorldGen.IslandRadius + 120);
-        if (out_ > 0) flat += new Vector3(-Position.X, 0, -Position.Z).Normalized() * MathF.Min(out_, 6);
+        (float out_, Vector3 back) = _world.Gen.Tide(Position);
+        if (out_ > 0) flat += back * MathF.Min(out_, 6);
         if (Dodging) flat = DodgePush;
         flat += _knock;
         _knock = _knock.Lerp(Vector3.Zero, 1 - MathF.Exp(-dt * 14));
@@ -349,6 +351,7 @@ public partial class Player : CharacterBody3D
 
     private void UpdateSwing(float dt)
     {
+        if (Sailing) { _attackAsked = false; return; }          // une main pour la barre, l'autre pour s'y tenir
         if (_swing < 0 && (Bow != null || Drawing)) { UpdateBow(dt); return; }
         if (_swing < 0)
         {
@@ -420,6 +423,7 @@ public partial class Player : CharacterBody3D
     private void PickUp()
     {
         if (Riding) { Dismount(); return; }
+        if (Sailing) { Land(); return; }
         if (Near is { } thing) { _body.Do(Gesture.Reach); thing.Use(); return; }
         if (Farm?.Harvest() == true) { _body.Do(Gesture.PickUp); return; }
         if (Target is not { } p) return;
@@ -533,6 +537,7 @@ public partial class Player : CharacterBody3D
         if (Health > 0) return parry;
         Health = 0;
         Dismount();
+        Unboard();
         Dead = true;
         _swing = _raised = _draw = -1;
         CreateTween().TweenProperty(_body, "rotation:x", MathF.PI / 2 * 0.95f, 0.75f).SetDelay(0.12f).SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
@@ -559,7 +564,7 @@ public partial class Player : CharacterBody3D
         Hunger = MathF.Max(Hunger, 60);
         Stamina = 100;
         Velocity = _knock = Vector3.Zero;
-        Position = Shelter ?? Home ?? _world.Spawn + Vector3.Up * 0.3f;
+        Position = Shelter ?? Haven?.Invoke(Position) ?? Home ?? _world.Spawn + Vector3.Up * 0.3f;
         _body.Rotation = Vector3.Zero;
     }
 }

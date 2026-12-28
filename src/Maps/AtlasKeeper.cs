@@ -16,7 +16,7 @@ using Godot;
 
 namespace Aetherborn.Maps;
 
-public enum MarkKind { Start, Home, Village, Dungeon, Castle, Mist, Camp, Horse, Quest }
+public enum MarkKind { Start, Home, Village, Dungeon, Castle, Mist, Camp, Horse, Quest, Port, Circle, Boat }
 
 /// <summary>Un lieu connu, dessiné sur la carte.</summary>
 /// <param name="To">Où mène un repère posé dessus : devant la porte, plutôt que dans le mur.</param>
@@ -48,15 +48,20 @@ public partial class AtlasKeeper : Node
     /// <summary>Le héros ; la porte du donjon, pendant une visite.</summary>
     public Vector3 Here => _dungeons.Viewer;
     public WorldGen Gen => _world.Gen;
+    /// <summary>Bateau et cercles de pierres, dans l'archipel.</summary>
+    public Voyages.VoyageKeeper? Voyages { get; set; }
+    /// <summary>L'étendue de la carte : une île, ou cinq.</summary>
+    public Atlas Chart { get; private set; } = null!;
 
     public void Setup(World.World world, Player player, GameEvents events, SaveData save, VillageKeeper villages, DungeonKeeper dungeons, QuestKeeper quests, MentorKeeper mentors)
     {
         (_world, _player, _events, _save, _villages, _dungeons, _quests, _mentors, State) = (world, player, events, save, villages, dungeons, quests, mentors, save.Map);
+        Chart = Atlas.Of(Gen);
         if (State.Seen.Count > 0) return;
         // Partie neuve, ou d'avant la carte : on connaît au moins les alentours du départ et les lieux déjà visités.
-        Atlas.Reveal(State, world.Spawn.X, world.Spawn.Z);
-        foreach (VillageSite v in Gen.Villages) if (villages.State(v).Found) Atlas.Reveal(State, v.Position.X, v.Position.Z);
-        foreach (DungeonSite d in Gen.Dungeons) if (save.Dungeons.TryGetValue(d.Index, out DungeonState? s) && s.Visited) Atlas.Reveal(State, d.Position.X, d.Position.Z);
+        Chart.Reveal(State, world.Spawn.X, world.Spawn.Z);
+        foreach (VillageSite v in Gen.Villages) if (villages.State(v).Found) Chart.Reveal(State, v.Position.X, v.Position.Z);
+        foreach (DungeonSite d in Gen.Dungeons) if (save.Dungeons.TryGetValue(d.Index, out DungeonState? s) && s.Visited) Chart.Reveal(State, d.Position.X, d.Position.Z);
     }
 
     private Task<byte[]>? _drawing;
@@ -67,9 +72,10 @@ public partial class AtlasKeeper : Node
     {
         if (_drawing != null) return;
         WorldGen gen = Gen;
-        byte[] data = await (_drawing = Task.Run(() => Atlas.Shrink(Atlas.Paint(gen, () => _gone))));
+        Atlas chart = Chart;
+        byte[] data = await (_drawing = Task.Run(() => chart.Shrink(chart.Paint(gen, () => _gone))));
         if (_gone || data.Length == 0) return;
-        using Image image = Image.CreateFromData(Atlas.Pixels, Atlas.Pixels, true, Image.Format.Rgba8, data);
+        using Image image = Image.CreateFromData(chart.Pixels, chart.Pixels, true, Image.Format.Rgba8, data);
         Sheet = ImageTexture.CreateFromImage(image);
     }
 
@@ -98,7 +104,7 @@ public partial class AtlasKeeper : Node
     {
         var marks = new List<Mark>();
         void Add(MarkKind kind, Vector3 at, string name, Color tint, Vector3? to = null, float reach = Atlas.Near) => marks.Add(new Mark(kind, Flat(at), name, tint, Flat(to ?? at), reach));
-        bool Seen(Vector3 at) => Atlas.Seen(State, at.X, at.Z);
+        bool Seen(Vector3 at) => Chart.Seen(State, at.X, at.Z);
         Add(MarkKind.Start, _world.Spawn, "Point de départ", UI.UiKit.Gold);
         foreach (Posting p in _mentors.Registry.All.Where(p => p.Mentor.Haunt == Haunt.Wild && Seen(p.At))) Add(MarkKind.Camp, p.At, p.Title, new Color("e8c98a"));
         VillageSite? near = _villages.Guide(_player.GlobalPosition);
@@ -118,6 +124,12 @@ public partial class AtlasKeeper : Node
         if (named || Seen(Gen.Castle.Position)) Add(named ? MarkKind.Castle : MarkKind.Mist, Gen.Castle.Position, named ? CastleSite.Name : "Une brume épaisse", new Color("c9b8e8"), Gen.Castle.Doorstep);
         if (_player.Home is { } home) Add(MarkKind.Home, home, "Ta maison", UI.UiKit.Gold);
         if (_save.Mount is { Mine: true, At: { Length: 3 } h } && !_player.Riding) Add(MarkKind.Horse, new Vector3(h[0], h[1], h[2]), MountKeeper.Horse, new Color("d9b48c"));
+        if (Voyages is { } sea)
+        {
+            foreach (Voyages.HarbourSite port in Gen.Harbours.Where(q => q.Island == 0 || Seen(q.Position))) Add(MarkKind.Port, port.Position, $"Ponton de {Gen.Isles[port.Island].Name}", UI.UiKit.Text, port.Landing);
+            foreach (Voyages.PortalSite p in Gen.Portals.Where(p => Seen(p.Position))) Add(MarkKind.Circle, p.Position, sea.State.Circles.Contains(p.Island) ? "Cercle de pierres éveillé" : "Cercle de pierres endormi", sea.State.Circles.Contains(p.Island) ? global::Aetherborn.Voyages.HarbourArt.Glow(Gen.Isles[p.Island].Element) : UI.UiKit.Muted);
+            if (sea.Owned && !_player.Sailing) Add(MarkKind.Boat, sea.Where, "Ta barque", new Color("d9cdb0"));
+        }
         if (_quests.Calling is { } elder && Errand()?.Label != elder.Label) Add(MarkKind.Quest, elder.To, elder.Label, QuestTint);
         if (Errand() is { } errand) Add(MarkKind.Quest, errand.To, errand.Label, QuestTint);
         return marks;
@@ -131,7 +143,7 @@ public partial class AtlasKeeper : Node
         _timer = 0.25;
         Vector3 me = _player.GlobalPosition;
         if (Away() || World.World.Indoors(me)) return;
-        Atlas.Reveal(State, me.X, me.Z);
+        Chart.Reveal(State, me.X, me.Z);
         string name = State.Pin?.Name ?? "";
         if (!Atlas.Arrive(State, me.X, me.Z)) return;
         _events.OnMessage(name == "Repère" ? "Tu as atteint ton repère" : $"Tu es arrivé : {name}");

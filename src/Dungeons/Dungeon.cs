@@ -260,7 +260,8 @@ public partial class Dungeon : Node3D
         Award(2);
         ShowReward();
         _save();
-        _events.OnSealBroken(Site.Element);
+        // Dans l'archipel, seul le gardien d'un sanctuaire porte un sceau, et le souvenir qui va avec.
+        if (Site.Seal) _events.OnSealBroken(Site.Element);
     }
 
     private void ShowReward()

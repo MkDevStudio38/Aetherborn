@@ -56,7 +56,7 @@ public sealed class Journal(QuestLog log, Inventory bag, Func<Goal, int> cleared
     public int Progress(ActiveQuest a, int goal)
     {
         Goal g = a.Quest.Goals[goal];
-        int have = g.Kind switch { GoalKind.Bring => bag.CountOf(g.Target), GoalKind.Clear or GoalKind.Seal or GoalKind.Castle => cleared(g), _ => goal < a.Counts.Count ? a.Counts[goal] : 0 };
+        int have = g.Kind switch { GoalKind.Bring => bag.CountOf(g.Target), GoalKind.Clear or GoalKind.Seal or GoalKind.Castle or GoalKind.Land or GoalKind.Circle => cleared(g), _ => goal < a.Counts.Count ? a.Counts[goal] : 0 };
         return Math.Min(g.Count, have);
     }
 

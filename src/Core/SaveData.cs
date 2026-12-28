@@ -11,11 +11,14 @@ namespace Aetherborn.Core;
 /// <summary>Contenu d'une partie. Le monde se régénère depuis la graine : seules les modifications sont écrites.</summary>
 public sealed class SaveData
 {
-    public const int CurrentVersion = 1;
-    public int Version { get; set; } = CurrentVersion;
+    public const int CurrentVersion = 2;
+    /// <summary>2 pour l'archipel : une version du jeu qui ne le connaît pas ne doit pas ouvrir la partie.</summary>
+    public int Version { get; set; } = 1;
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..12];
     public string Name { get; set; } = "Nouvelle aventure";
     public int Seed { get; set; }
+    /// <summary>Une île ou cinq. Absent des parties d'avant la 0.28, qui gardent leur île unique.</summary>
+    public World.Layout Layout { get; set; }
     public DateTime SavedAt { get; set; } = DateTime.Now;
     public double PlaySeconds { get; set; }
     public double Clock { get; set; } = 0.33;
@@ -52,6 +55,8 @@ public sealed class SaveData
     /// <summary>Tonnerre : retrouvé ou non, et où il attend.</summary>
     public Riding.MountState Mount { get; set; } = new();
     public Castle.CastleState Castle { get; set; } = new();
+    /// <summary>Le bateau, les îles abordées et les cercles éveillés. Rien ne s'y passe sur l'île unique.</summary>
+    public Voyages.VoyageState Voyages { get; set; } = new();
     /// <summary>Terres parcourues, et repère posé sur la carte.</summary>
     public Maps.MapState Map { get; set; } = new();
     /// <summary>Souvenirs de gardiens déjà vus, par élément.</summary>
@@ -71,7 +76,7 @@ public sealed class SaveData
     public string Follow { get; set; } = "";
 
     /// <summary>Une partie toute neuve : un bâton pour se défendre, et tout à apprendre. Au préambule, c'est la capitaine qui donne le bâton.</summary>
-    public static SaveData Fresh(string name, int seed, bool prologue = false) => new() { Name = name, Seed = seed, Lessons = [], Inventory = prologue ? [] : [new(0, "baton_bois", 1)], Prologue = prologue ? new() : null };
+    public static SaveData Fresh(string name, int seed, bool prologue = false) => new() { Version = CurrentVersion, Layout = World.Layout.Archipelago, Name = name, Seed = seed, Lessons = [], Inventory = prologue ? [] : [new(0, "baton_bois", 1)], Prologue = prologue ? new() : null };
 }
 
 /// <summary>Ce qui reste acquis dans un donjon d'une visite à l'autre.</summary>

@@ -35,6 +35,8 @@ public partial class Game : Node
     public Farm.FarmKeeper? Farm { get; private set; }
     /// <summary>Tonnerre, une fois l'île ouverte.</summary>
     public Riding.MountKeeper? Stable { get; private set; }
+    /// <summary>Bateau et cercles de pierres : rien dans une partie à une seule île.</summary>
+    public Voyages.VoyageKeeper? Voyages { get; private set; }
     /// <summary>Le préambule au château du roi, tant qu'il dure.</summary>
     public Prologue.PrologueKeeper? Prologue { get; private set; }
     private bool Prelude => IsInstanceValid(Prologue) && Prologue!.Active;
@@ -59,6 +61,7 @@ public partial class Game : Node
     private ChestPanel? _chest;
     private MapPanel? _map;
     private ShortcutPanel? _shortcuts;
+    private CirclePanel? _circle;
     public PadMenu Pad { get; private set; } = null!;
     private Overlay? _overlay;
     private Control? _loading;
@@ -139,9 +142,9 @@ public partial class Game : Node
         GetViewport().Disable3D = false;
         GetTree().Paused = false;
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
-        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Atlas?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Stable?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
-        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Atlas = null; Castle = null; Farm = null; Stable = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _map = null; _shortcuts = null; _overlay = null; _loading = null; _menuVeil = null;
+        World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Atlas?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Stable?.QueueFree(); Voyages?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
+        Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Atlas = null; Castle = null; Farm = null; Stable = null; Voyages = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _map = null; _shortcuts = null; _circle = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -166,6 +169,7 @@ public partial class Game : Node
         if (Castle != null) Castle.Lights = Settings.Quality > 0;
         if (World != null) Sky?.ApplySettings(Settings, World.ViewDistance);
         if (World != null && Keeper != null) Keeper.Sight = World.ViewDistance;
+        if (World != null && Voyages != null) Voyages.Sight = World.ViewDistance;
     }
 
     // ----- Partie -----
@@ -229,6 +233,13 @@ public partial class Game : Node
         building.Setup(Builder, Player);
         AddChild(Stable = new Riding.MountKeeper { ProcessMode = ProcessModeEnum.Pausable, Bar = NoHorse });
         Stable.Setup(World, Player, events, save, Quests, _hud.Banner, _hud.Say);
+        if (World.Gen.Isles.Length > 0)
+        {
+            AddChild(Voyages = new Voyages.VoyageKeeper { ProcessMode = ProcessModeEnum.Pausable });
+            Voyages.Setup(World, Player, events, save, Quests, Save, _hud.Banner, _hud.Say, OpenCircle);
+            Voyages.Sight = World.ViewDistance;
+            _hud.Voyages = Atlas.Voyages = Voyages;
+        }
         _bag = new BagPanel();
         AddUi(_bag);
         _bag.Setup(Player);
@@ -256,6 +267,8 @@ public partial class Game : Node
         _map.Setup(Atlas, Player);
         AddUi(_shortcuts = new ShortcutPanel());
         _shortcuts.Setup(Shortcut);
+        AddUi(_circle = new CirclePanel());
+        if (Voyages != null) _circle.Setup(Voyages, World.Gen, ClosePanels); else _circle.Visible = false;
         Villages!.Work = OpenBench;
         Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
@@ -276,7 +289,7 @@ public partial class Game : Node
         _loadingBar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(360, 8), MaxValue = 1, Step = 0.001 };
         _loadingBar.AddThemeStyleboxOverride("background", UiKit.Box(UiKit.Raised, null, 0, 3));
         _loadingBar.AddThemeStyleboxOverride("fill", UiKit.Box(UiKit.Gold, null, 0, 3));
-        Label title = UiKit.Label("L'île prend forme", 28, UiKit.Text, true);
+        Label title = UiKit.Label(World!.Gen.Isles.Length > 0 ? "Les îles prennent forme" : "L'île prend forme", 28, UiKit.Text, true);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         var center = new CenterContainer().With(UiKit.Column(18).With(title, _loadingBar));
         AddUi(screen.With(center));
@@ -334,7 +347,7 @@ public partial class Game : Node
         : IsInstanceValid(_menu) && _menu != null ? _menu
         : Playing ? Panels.FirstOrDefault(p => p.Visible) : null;
 
-    private Control[] Panels => [_bag!, _skills!, _jobs!, _lore!, _book!, _journal!, _map!, _trade!, _talk!, _chest!, _shortcuts!];
+    private Control[] Panels => [_bag!, _skills!, _jobs!, _lore!, _book!, _journal!, _map!, _trade!, _talk!, _chest!, _shortcuts!, _circle!];
 
     /// <summary>Feuillette les écrans du héros, du sac à la carte. Avec 0, dit seulement si c'est possible.</summary>
     private bool Flip(int by)
@@ -354,7 +367,7 @@ public partial class Game : Node
         Controls.Torch => () => { ClosePanels(); Player!.SwitchTorch(); }, _ => () => { ClosePanels(); Stable!.Whistle(); },
     };
 
-    private bool Pausable => _overlay == null && _loading == null && Player is { Dead: false } && !Keeper!.Busy;
+    private bool Pausable => _overlay == null && _loading == null && Player is { Dead: false } && !Keeper!.Busy && Voyages is not { Busy: true };
 
     public void ToggleBag() => Toggle(_bag!);
     public void ToggleSkills() => Toggle(_skills!);
@@ -381,6 +394,15 @@ public partial class Game : Node
     {
         if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
         _chest!.Open(chest);
+        SetMenuOpen(true);
+        GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>Un cercle de pierres attend une destination.</summary>
+    private void OpenCircle(int from)
+    {
+        if (!Playing || Player!.Dead || _overlay != null || PanelOpen) return;
+        _circle!.Open(from);
         SetMenuOpen(true);
         GetViewport().SetInputAsHandled();
     }
@@ -425,9 +447,10 @@ public partial class Game : Node
 
     public void ToggleBuilder()
     {
-        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Prelude) return;
+        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Voyages is { Busy: true } || Prelude) return;
         if (!Player.Lore.Has(Learning.Lessons.Carpentry)) { _hud!.Say("Charpente", $"Tu ne sais pas encore bâtir. Ce savoir s'apprend auprès de {Mentors!.Whereabouts(Learning.Lessons.Of(Learning.Lessons.Carpentry))}."); return; }
         if (PanelOpen) ClosePanels();
+        if (Player.Sailing) { _hud!.Say("Charpente", "Bâtir en pleine mer ? Même les canards ont renoncé."); return; }
         Player.Dismount();
         Builder!.Toggle();
     }
@@ -437,6 +460,7 @@ public partial class Game : Node
     {
         const string Horse = Riding.MountKeeper.Horse;
         if (Keeper!.Inside != null || World!.DepthBelowSurface(at) > 4.5f || global::Aetherborn.World.World.Indoors(at)) return $"{Horse} ne descend pas sous terre. Il a des principes, et des oreilles.";
+        if (Player!.Sailing) return $"{Horse} regarde la barque, puis la mer, puis la barque. Il attendra la terre ferme.";
         if (Homes?.Roofed == true || Villages!.Roofed) return $"{Horse} essuie ses sabots, mais pas à ce point : pas de cheval dans la maison.";
         // Il a déjà quitté ce château une fois, au galop, dans la brume.
         if (Castle!.Within && !_save!.Castle.Slain && !_save.Castle.Named) return $"{Horse} s'arrête au pont. Ce château, il l'a déjà fui une fois. Il t'attend ici.";
@@ -458,18 +482,18 @@ public partial class Game : Node
     /// <summary>Ouvre ou ferme un panneau ; les autres se ferment. Devant un étal, la touche referme simplement l'étal.</summary>
     private void Toggle(Control panel)
     {
-        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy) return;
+        if (!Playing || Player!.Dead || _overlay != null || Keeper!.Busy || Voyages is { Busy: true }) return;
         // Au château du roi, seul le sac sert déjà.
         if (Prelude && (Prologue!.Busy || panel != _bag)) return;
-        bool show = !panel.Visible && !_trade!.Visible && !_talk!.Visible && !_chest!.Visible;
+        bool show = !panel.Visible && !_trade!.Visible && !_talk!.Visible && !_chest!.Visible && !_circle!.Visible;
         HidePanels();
         panel.Visible = show;
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible || _map!.Visible || _shortcuts!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible || _map!.Visible || _shortcuts!.Visible || _circle!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = _map!.Visible = _shortcuts!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = _map!.Visible = _shortcuts!.Visible = _circle!.Visible = false;
 
     private void ClosePanels()
     {
@@ -533,7 +557,7 @@ public partial class Game : Node
         if (Player != who || !who.Dead || _overlay != null) return;
         _overlay = new Overlay(new Color(0.12f, 0.02f, 0.02f, 0.72f));
         AddUi(_overlay);
-        _overlay.Display(Overlay.DeathScreen(Prelude ? Prologue!.Haven : who.Shelter == null ? who.Home == null ? null : "près de ton lit" : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
+        _overlay.Display(Overlay.DeathScreen(Prelude ? Prologue!.Haven : who.Shelter == null ? Voyages?.HavenName(who.GlobalPosition) is { } haven ? haven : who.Home == null ? null : "près de ton lit" : Keeper!.Inside != null ? "devant le donjon" : "devant le pont du château", () => { who.Respawn(); Resume(); }, Leave));
     }
 
     /// <summary>Met la partie en pause derrière un écran qui demande une réponse.</summary>
@@ -564,7 +588,7 @@ public partial class Game : Node
         if (save.Memories.Contains(Magic.Elements.Id(e))) return;
         await ToSignal(GetTree().CreateTimer(2.8, false), SceneTreeTimer.SignalName.Timeout);
         // Un menu ouvert ou une chute : le souvenir attend son moment.
-        while (Player == who && Playing && (_overlay != null || PanelOpen || who.Dead || Keeper!.Busy)) await ToSignal(GetTree().CreateTimer(0.5, false), SceneTreeTimer.SignalName.Timeout);
+        while (Player == who && Playing && (_overlay != null || PanelOpen || who.Dead || Keeper!.Busy || Voyages is { Busy: true })) await ToSignal(GetTree().CreateTimer(0.5, false), SceneTreeTimer.SignalName.Timeout);
         if (Player != who || !Playing || save.Memories.Contains(Magic.Elements.Id(e))) return;
         save.Memories.Add(Magic.Elements.Id(e));
         Overlay screen = Interrupt(Colors.Black);

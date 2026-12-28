@@ -28,26 +28,29 @@ public sealed class MapState
 }
 
 /// <summary>Géométrie et dessin de la carte, sans affichage : le nord (-Z) est en haut.</summary>
-public static class Atlas
+/// <param name="Half">La carte couvre le monde de -Half à +Half, en mètres.</param>
+/// <param name="Cells">Cases par côté. Leur numéro va dans la sauvegarde : ni l'un ni l'autre ne doit changer.</param>
+/// <param name="Pixels">Côté de l'image, une puissance de deux.</param>
+public sealed record Atlas(float Half, int Cells, int Pixels)
 {
-    /// <summary>La carte couvre l'île de -Half à +Half, en mètres.</summary>
-    public const float Half = 1120;
-    public const int Cells = 56, Pixels = 1024;
-    private const float Cell = Half * 2 / Cells;
+    private static readonly Atlas Island = new(1120, 56, 1024), Archipelago = new(2640, 132, 2048);
+    public static Atlas Of(WorldGen gen) => gen.Layout == Layout.Archipelago ? Archipelago : Island;
+
+    private float Cell => Half * 2 / Cells;
     /// <summary>Distance à laquelle on découvre le terrain autour de soi.</summary>
     public const float Sight = 115;
     /// <summary>Distance à laquelle un repère est atteint, sauf s'il désigne un lieu plus vaste.</summary>
     public const float Near = 10;
 
     /// <summary>Position sur la carte, de 0 à 1.</summary>
-    public static Vector2 ToMap(float x, float z) => new Vector2(x + Half, z + Half) / (Half * 2);
-    public static Vector2 ToWorld(Vector2 map) => map * Half * 2 - new Vector2(Half, Half);
+    public Vector2 ToMap(float x, float z) => new Vector2(x + Half, z + Half) / (Half * 2);
+    public Vector2 ToWorld(Vector2 map) => map * Half * 2 - new Vector2(Half, Half);
 
-    private static int Index(float v) => (int)MathF.Floor((v + Half) / Cell);
-    public static bool Seen(MapState s, float x, float z) => Index(x) is >= 0 and < Cells and var i && Index(z) is >= 0 and < Cells and var j && s.Seen.Contains(j * Cells + i);
+    private int Index(float v) => (int)MathF.Floor((v + Half) / Cell);
+    public bool Seen(MapState s, float x, float z) => Index(x) is >= 0 and var i && i < Cells && Index(z) is >= 0 and var j && j < Cells && s.Seen.Contains(j * Cells + i);
 
     /// <summary>Dévoile les alentours d'un point. Vrai si l'on y découvre quelque chose.</summary>
-    public static bool Reveal(MapState s, float x, float z, float sight = Sight)
+    public bool Reveal(MapState s, float x, float z, float sight = Sight)
     {
         bool fresh = false;
         for (int j = Math.Max(0, Index(z - sight)); j <= Math.Min(Cells - 1, Index(z + sight)); j++)
@@ -71,18 +74,18 @@ public static class Atlas
     }
 
     /// <summary>Un octet par case : 255 si elle a été parcourue.</summary>
-    public static byte[] Mask(MapState s)
+    public byte[] Mask(MapState s)
     {
         var mask = new byte[Cells * Cells];
         foreach (int i in s.Seen) if (i >= 0 && i < mask.Length) mask[i] = 255;
         return mask;
     }
 
-    /// <summary>Peint l'île en RGBA : les couleurs, et dans l'alpha le croquis des terres inconnues. Environ une seconde, à lancer en arrière-plan.</summary>
-    public static byte[] Paint(WorldGen gen, Func<bool>? cancelled = null)
+    /// <summary>Peint l'île en RGBA : les couleurs, et dans l'alpha le croquis des terres inconnues. De une à quatre secondes, à lancer en arrière-plan.</summary>
+    public byte[] Paint(WorldGen gen, Func<bool>? cancelled = null)
     {
-        const int N = Pixels;
-        const float Step = Half * 2 / N;
+        int N = Pixels;
+        float Step = Half * 2 / N;
         var height = new float[N * N];
         var biome = new Biome[N * N];
         for (int j = 0; j < N; j++)
@@ -92,6 +95,8 @@ public static class Atlas
             {
                 float x = (i + 0.5f) * Step - Half, z = (j + 0.5f) * Step - Half;
                 // Le relief d'origine : les terrains aplanis, et surtout la douve, trahiraient des lieux encore inconnus.
+                // Au grand large, inutile de calculer : il n'y a que de l'eau.
+                if (gen.IslandAt(x, z) is { } isle && isle.Far(x, z) > isle.Radius * 1.17f) { (height[j * N + i], biome[j * N + i]) = (-15, Biome.Ocean); continue; }
                 GroundSample s = gen.Natural(x, z);
                 (height[j * N + i], biome[j * N + i]) = (s.Height, gen.Classify(s, x, z));
             }
@@ -117,7 +122,8 @@ public static class Atlas
                 float slope = H(1, 1) - H(-1, -1), light = Math.Clamp(slope * 0.055f, -0.42f, 0.34f);
                 Biome b = biome[at];
                 c = WorldGen.SurfaceColor(b).Lerp(paper, b == Biome.Tundra ? 0.12f : 0.26f);
-                if (b == Biome.Mountain && h > 43) c = c.Lerp(new Color("e9ecee"), 0.75f);
+                if (b == Biome.Mountain && gen.IslandAt((i + 0.5f) * Step - Half, (j + 0.5f) * Step - Half) is { Volcano: true }) c = new Color("6b5850");
+                else if (b == Biome.Mountain && h > 43) c = c.Lerp(new Color("e9ecee"), 0.75f);
                 // Des bosquets en forêt, des touffes au marais : on reconnaît la région sans légende.
                 if (b is Biome.Forest or Biome.Swamp && Dot(i, j, b == Biome.Forest ? 7 : 11, gen.Seed)) c = c.Darkened(0.24f);
                 c = light > 0 ? c.Lightened(light) : c.Darkened(-light);
@@ -133,7 +139,7 @@ public static class Atlas
     }
 
     /// <summary>Ajoute à l'image ses versions réduites de moitié en moitié, pour qu'elle ne scintille pas. Sans rien demander au moteur, donc sans risque en arrière-plan.</summary>
-    public static byte[] Shrink(byte[] image)
+    public byte[] Shrink(byte[] image)
     {
         if (image.Length == 0) return image;
         int total = 0;

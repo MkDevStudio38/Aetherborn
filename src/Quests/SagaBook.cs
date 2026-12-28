@@ -27,7 +27,7 @@ public sealed record Fate(Func<string, string> Chosen, bool Free);
 /// </summary>
 public sealed class SagaBook
 {
-    public const string Hero = "heros", Guard = "garde", Ballad = "ballade", Table = "table", Feast = "tablee";
+    public const string Hero = "heros", Guard = "garde", Ballad = "ballade", Table = "table", Feast = "tablee", Sea = "mer";
     /// <summary>Début du repère suivi entre deux chapitres.</summary>
     public const string Sequel = "suite:";
     public static string Id(string saga, int chapter) => $"recit:{saga}:{chapter}";
@@ -44,7 +44,7 @@ public sealed class SagaBook
         // Les autres quêtes et les maîtres étaient là d'abord : une partie en cours ne doit pas les voir bouger.
         _taken = [.. book.Side.Concat(book.Tale).Concat(book.Name is { } n ? [n] : []).Concat(book.Horse is { } h ? [h] : []).SelectMany(q => q.Goals).Where(g => g.Placed).Select(g => new Vector2(g.X, g.Z)),
             .. new Registry(gen, book).All.Select(p => new Vector2(p.At.X, p.At.Z))];
-        All = gen.Villages.Length == 0 ? [] : [Knight(), Watch(), Song(book), Cook(), Supper()];
+        All = gen.Villages.Length == 0 ? [] : [Knight(), Watch(), Song(book), Cook(), Supper(), .. gen.Isles.Length > 0 ? [Crossing()] : Array.Empty<Saga>()];
     }
 
     // ----- Consulter -----
@@ -133,7 +133,7 @@ public sealed class SagaBook
 
     private static string Way(VillageSite from, Vector3 to) => $"{Gossip.Way(from.Position, to)}, à {Gossip.Far(from.Position, to)}";
     /// <summary>« à Rocheval, au nord », ou « ici même ».</summary>
-    private static string Toward(VillageSite from, VillageSite to) => from == to ? "ici même" : $"à {to.Name}, {Gossip.Way(from.Position, to.Position)}";
+    private string Toward(VillageSite from, VillageSite to) => from == to ? "ici même" : _gen.Across(from.Position, to.Position) is { } isle ? $"à {to.Name}, sur {isle.Name}" : $"à {to.Name}, {Gossip.Way(from.Position, to.Position)}";
     private static List<SavedStack> Pack(params (string Id, int Count)[] items) => [.. items.Select(i => new SavedStack(0, i.Id, i.Count))];
     private static Goal At(Vector3 p, GoalKind kind, string target, string text, string speech = "", int step = 0) => new() { Kind = kind, Target = target, Text = text, Speech = speech, Step = step, Placed = true, X = p.X, Z = p.Z };
     private static Goal Bring(string item, int count) => new() { Kind = GoalKind.Bring, Target = item, Count = count, Text = Catalog.Items[item].Name };
@@ -145,6 +145,29 @@ public sealed class SagaBook
         Title = title, Village = v.Index, Person = who, EndVillage = v.Index, EndPerson = who, Pitch = pitch, Thanks = thanks, Gold = gold, Items = items, Goals = [.. goals],
     };
     private Person Local(VillageSite v, int person) => Person.Of(v, QuestBook.FirstWalker + QuestBook.Walkers)[person];
+
+    /// <summary>Margot, garde d'Aubeclaire, a pris la mer la nuit de la Bête. Elle a la seule barque de l'archipel, et un trou dedans.</summary>
+    private Saga Crossing()
+    {
+        VillageSite a = V(0);
+        Goal Shore(Island i) => new() { Kind = GoalKind.Land, Target = i.Index.ToString(), Text = $"Aborde {i.Name}" };
+        Island next = _gen.Isles[1];
+        string bay = $"{Gossip.Way(a.Position, _gen.Harbours[0].Position)}, à {Gossip.Far(a.Position, _gen.Harbours[0].Position)}";
+        return new Saga(Sea, "La passeuse", [], $"Il y avait une seule île, avant. La terre s'est fendue la nuit de la Bête. Pour aller sur les autres, il faut une barque, et la seule barque, c'est celle de Margot, à {a.Name}.",
+            _ => Chapter("Un trou dans la coque", a, Margot,
+                "Tu regardes la mer comme quelqu'un qui voudrait être de l'autre côté. Moi, j'en reviens. J'étais garde au château. La nuit de la Bête, la terre a craqué, et d'une île, elle en a fait cinq. J'ai pris une barque, et je n'ai plus arrêté : je passe les gens. "
+                + $"Enfin, je passais. Elle est au ponton, {bay}, avec un trou où l'on mettrait la tête. Apporte-moi du bois pour la coque, des fibres pour les joints et du tissu pour la voile. Et elle est à toi : j'ai le dos qui prend l'eau, moi aussi.",
+                $"Voilà. Elle flotte, et c'est tout ce qu'on lui demande. Va au ponton, {bay}, et prends la barre. Commence par {next.Name}, {Gossip.Way(a.Position, _gen.Harbours[1].Position)} : les bêtes y sont les moins mauvaises. Si tu laisses la barque quelque part, sonne la cloche d'un ponton, n'importe lequel. Elle viendra.",
+                20, Pack(("bandage", 2)),
+                Bring("bois", 12), Bring("fibre", 10), Bring("tissu", 3)),
+
+            _ => Chapter("Le tour des îles", a, Margot,
+                "Maintenant que tu as une barque, rends-moi service. Je n'ai jamais osé toucher aux pierres levées. Il y a un cercle sur chaque île, là où la terre s'est fendue, et les vieux disent qu'elles se parlent. "
+                + "Fais le tour des quatre îles, éveille les cinq cercles, et reviens me dire si l'on peut passer de l'un à l'autre sans se mouiller les pieds. Ce serait la fin de mon métier. J'ai hâte.",
+                "Donc on entre dans un cercle, on ferme les yeux, et on est de l'autre côté. Sans ramer. Sans vomir. Dix ans que je rame… Bon. Je vais apprendre à pêcher. Tiens, c'était pour acheter une nouvelle voile.",
+                90, Pack(("grande_fiole", 2), ("cristal", 3)),
+                [.. _gen.Isles.Where(i => i.Rank > 0).Select(Shore), new Goal { Kind = GoalKind.Circle, Count = 5, Text = "Éveille les cercles de pierres" }]) with { Points = 1 });
+    }
 
     /// <summary>Messire Godefroy vit depuis dix ans d'un exploit qu'il n'a pas accompli.</summary>
     private Saga Knight()

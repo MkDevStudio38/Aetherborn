@@ -154,8 +154,8 @@ public static class Gossip
         int k = turn + (int)(who.Roll(40) * 12);
         if (k % 2 == 0)
         {
-            DungeonSite[] left = [.. gen.Dungeons.Where(d => !cleared(d)).OrderBy(d => d.Position.DistanceSquaredTo(home.Position)).Take(2)];
-            VillageSite? next = gen.Villages.Where(v => v != home).MinBy(v => v.Position.DistanceSquaredTo(home.Position));
+            DungeonSite[] left = [.. gen.Dungeons.Where(d => !cleared(d) && gen.Across(home.Position, d.Position) == null).OrderBy(d => d.Position.DistanceSquaredTo(home.Position)).Take(2)];
+            VillageSite? next = gen.Villages.Where(v => v != home && gen.Across(home.Position, v.Position) == null).MinBy(v => v.Position.DistanceSquaredTo(home.Position));
             int pick = k / 2 % 3;
             if (pick < left.Length) return $"{left[pick].Name} ? C'est {Way(home.Position, left[pick].Position)}, à {Far(home.Position, left[pick].Position)} d'ici. Niveau {left[pick].Level}, à ce qu'on dit.";
             if (next != null) return $"J'ai de la famille à {next.Name}, {Way(home.Position, next.Position)}. Compte {Far(home.Position, next.Position)} de marche.";

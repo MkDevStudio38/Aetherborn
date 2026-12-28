@@ -17,13 +17,14 @@ namespace Aetherborn.Quests;
 /// Toutes les quêtes d'une île, déduites de sa graine : l'histoire de la princesse, celles des habitants et les annonces du jour.
 /// Ajouter une quête d'habitant = une entrée dans <see cref="Tales"/>.
 /// </summary>
-public sealed class QuestBook
+public sealed partial class QuestBook
 {
     /// <summary>Les habitants numéro 3 et suivants se promènent ; les trois premiers tiennent les étals.</summary>
     public const int FirstWalker = 3, Walkers = 4;
     public const int StorySteps = 4, NoticesPerDay = 3;
 
     private readonly WorldGen _gen;
+    private bool Many => _gen.Isles.Length > 0;
     private readonly Dictionary<(int Village, int Person), Quest> _side = [];
     private readonly Quest[] _story;
     private readonly Dictionary<(int Village, int Day), Quest[]> _notices = [];
@@ -33,12 +34,14 @@ public sealed class QuestBook
         _gen = gen;
         _story = gen.Villages.Length > 0 ? Story() : [];
         Name = _story.Length > 0 ? Erased() : null;
+        Isles = Local();
         // Les plus faciles d'abord, dans les villages les plus proches ; l'ordre change d'une île à l'autre.
         List<(int Hard, Func<Teller, Quest?> Tell)> left = [.. Tales.Select((t, i) => (t, Key: t.Hard + Noise.Unit(i, 21, gen.Seed + 401) * 1.3f)).OrderBy(t => t.Key).Select(t => t.t)];
         foreach (VillageSite v in gen.Villages)
             for (int p = FirstWalker; p < FirstWalker + Walkers; p++)
             {
-                if (Tellers.Contains((v.Index, p))) continue;
+                // Deux par village au plus dans l'archipel : il y en a pour toutes les îles, et chacune a en plus sa propre histoire.
+                if (Tellers.Contains((v.Index, p)) || Isles.ContainsKey((v.Index, p)) || Many && _side.Keys.Count(k => k.Village == v.Index) >= 2) continue;
                 var teller = new Teller(gen, v, p);
                 for (int i = 0; i < left.Count; i++)
                     if (left[i].Tell(teller) is { } q) { _side[(v.Index, p)] = q; left.RemoveAt(i); break; }
@@ -52,7 +55,7 @@ public sealed class QuestBook
 
     // ----- Consulter -----
 
-    public IEnumerable<Quest> Side => _side.Values;
+    public IEnumerable<Quest> Side => _side.Values.Concat(Isles.Values.SelectMany(c => c));
     public IReadOnlyList<Quest> Tale => _story;
 
     /// <summary>L'ancien du premier village, puis la gardienne du savoir du deuxième, portent l'histoire.</summary>
@@ -80,6 +83,7 @@ public sealed class QuestBook
         }
         // Le cheval sorti de la brume : dès que l'ancien a commencé son histoire, et à n'importe quel moment ensuite.
         if (Horse is { } horse && (horse.Village, horse.Person) == (village, person) && !journal.Open(_story[0]) && journal.Open(horse)) return horse;
+        if (Isles.TryGetValue((village, person), out Quest[]? chain)) return chain.FirstOrDefault(q => !journal.Finished(q.Id)) is { } next && journal.Open(next) ? next : null;
         return _side.TryGetValue((village, person), out Quest? s) && journal.Open(s) ? s : null;
     }
 
@@ -111,7 +115,8 @@ public sealed class QuestBook
             {
                 Id = "histoire:1", Kind = QuestKind.Story, Title = "Dix ans de retard", Village = 0, Person = FirstWalker, EndVillage = v2, EndPerson = p2,
                 Pitch = "Ma soupe ! Non, ce n'est rien, ce n'est que de la soupe. Tu me rappelles un palefrenier que j'ai connu. Un incapable. Je l'aimais beaucoup. "
-                    + "Il a disparu il y a dix ans, la nuit où une bête a emporté la princesse Aélis. Morcant, le magicien en chef, est mort en la combattant. Depuis, la brume a tout pris : le château, le roi, la cour. "
+                    + "Il a disparu il y a dix ans, la nuit où une bête a emporté la princesse Aélis. Morcant, le magicien en chef, est mort en la combattant. "
+                    + (Many ? "La terre s'est fendue : d'une île, elle en a fait cinq. " : "") + "Depuis, la brume a tout pris : le château, le roi, la cour. "
                     + $"{sage.Name} tient les chroniques de ce temps-là. Va l'écouter, {road}. Et mange quelque chose, tu as la mine de qui a dormi dix ans.",
                 Thanks = $"C'est donc {elder.Name} qui t'envoie. Tu… Pardon. Pendant un instant, j'ai cru voir quelqu'un. Il sentait le foin, lui aussi. Le château n'a pas disparu : un voile le cache, noué par quatre sceaux. Par qui ? Les chroniques ne le disent pas. "
                     + "Enfin, pas celles que je montre. Prends cette boussole, elle sent les vieilles pierres. Nous en reparlerons tout de suite, si tu veux bien.",
@@ -121,12 +126,15 @@ public sealed class QuestBook
             new Quest
             {
                 Id = "histoire:2", Kind = QuestKind.Story, Title = "Les quatre sceaux", Village = v2, Person = p2, EndVillage = v2, EndPerson = p2,
-                Pitch = "Quatre éléments, quatre sceaux. Chacun dort dans la poitrine d'un gardien de donjon. Brise un gardien de chaque élément, et la brume n'aura plus rien pour la tenir. "
+                Pitch = (Many ? "Quatre éléments, quatre sceaux, quatre îles. La nuit de la Bête, chaque élément s'est arraché à la terre, et il en a emporté un morceau. Son sceau dort là-bas, au fond d'un sanctuaire, dans la poitrine d'un gardien. Un premier donjon en cache la clef : il te faudra les deux. "
+                        + $"Margot, la passeuse, est sur la place {De(home.Name)}. Elle a une barque. Ou ce qu'il en reste. "
+                        : "Quatre éléments, quatre sceaux. Chacun dort dans la poitrine d'un gardien de donjon. Brise un gardien de chaque élément, et la brume n'aura plus rien pour la tenir. ")
                     + "Ces gardiens sont vieux, et ils ont de la mémoire : quand l'un d'eux tombe, regarde bien ce qu'il te montre. "
-                    + "Ne te hâte pas : choisis tes sorts, porte du fer, et commence par les donjons les plus proches. Ceux que tu as déjà vaincus comptent.",
+                    + (Many ? $"Ne te hâte pas : aguerris-toi d'abord ici, porte du fer, et commence par {_gen.Isles[1].Name}. Les autres viendront après, de la moins mauvaise à la pire."
+                        : "Ne te hâte pas : choisis tes sorts, porte du fer, et commence par les donjons les plus proches. Ceux que tu as déjà vaincus comptent."),
                 Thanks = "Je l'ai senti d'ici : trois fois la terre a soupiré, et la quatrième, elle a grondé. Les sceaux sont brisés. Ne dors plus dehors, les nuits seront mauvaises. "
                     + "Une voix t'a félicité, dis-tu ? Une voix courtoise ? Ah. Non, rien. Il reste à trouver le chemin du château, et ce chemin-là, quelqu'un l'a volé.",
-                Goals = [.. elements.Select(e => new Goal { Kind = GoalKind.Seal, Target = e.Id(), Text = $"Sceau {A(e)} : vaincs un gardien {A(e)}" })],
+                Goals = [.. elements.Select(e => new Goal { Kind = GoalKind.Seal, Target = e.Id(), Text = Many ? $"Sceau {A(e)} : vaincs le gardien du sanctuaire, sur {_gen.Isles.First(i => i.Element == e).Name}" : $"Sceau {A(e)} : vaincs un gardien {A(e)}" })],
                 Gold = 100, Points = 1, Items = Pack(("fiole_ether", 3)),
             },
             new Quest
@@ -245,12 +253,13 @@ public sealed class QuestBook
     {
         public WorldGen Gen => gen;
         public VillageSite Home => home;
-        public int Rank => home.Index;
+        /// <summary>Difficulté du coin : le numéro du village, ou le rang de son île.</summary>
+        public int Rank => gen.IslandAt(home.Position.X, home.Position.Z)?.Rank ?? home.Index;
 
         public Vector3? Spot(int salt, float near = 90, float far = 210, bool high = false) => QuestSites.Spot(gen, home, near, far, salt + person * 37, high);
         public string Way(Vector3 to) => $"{Gossip.Way(home.Position, to)}, à {Gossip.Far(home.Position, to)}";
         /// <summary>Le village voisin, pour les messages. Chaque habitant y connaît quelqu'un d'autre.</summary>
-        public VillageSite? Neighbour => gen.Villages.Where(v => v != home).MinBy(v => v.Position.DistanceSquaredTo(home.Position));
+        public VillageSite? Neighbour => gen.Villages.Where(v => v != home && gen.Across(home.Position, v.Position) == null).MinBy(v => v.Position.DistanceSquaredTo(home.Position));
         public int Friend => FirstWalker + 1 + person % (Walkers - 1);
 
         public Goal At(Vector3 p, GoalKind kind, string target, string text, string speech = "", int guards = 0) =>
@@ -349,7 +358,7 @@ public sealed class QuestBook
 
         (2, t =>
         {
-            DungeonSite? d = t.Gen.Dungeons.OrderBy(d => d.Position.DistanceSquaredTo(t.Home.Position)).FirstOrDefault();
+            DungeonSite? d = t.Gen.Dungeons.Where(d => d.Before < 0).OrderBy(d => d.Position.DistanceSquaredTo(t.Home.Position)).FirstOrDefault();
             return d == null ? null : t.Make("gardien", "Ce qui gronde sous terre", $"La nuit, les assiettes tremblent. Cela vient de là-dessous, {t.Way(d.Position)} : {d.Name}. Quelque chose de lourd y tourne en rond. Fais-le taire.",
                 "Les assiettes n'ont pas bougé de la nuit. J'ai mis de côté de quoi te remettre d'aplomb.", 58, Pack(("fiole_ether", 2), ("ragout", 2)),
                 new Goal { Kind = GoalKind.Clear, Target = d.Index.ToString(), Placed = true, X = d.Position.X, Z = d.Position.Z, Text = $"Vaincs le gardien : {d.Name}, niveau {d.Level}" });
@@ -411,17 +420,17 @@ public sealed class QuestBook
             (string item, int count, string title, string pitch) = Errands[i];
             return Post(k, title, pitch, Fee(item, count), Bring(item, count));
         }
-        int hunted = 4 + village;
+        int rough = Many ? _gen.IslandAt(v.Position.X, v.Position.Z)!.Rank : village, hunted = 4 + rough;
         // Un jour sur deux, la prime vise la bête qui hante la région.
         Entities.MonsterKind dread = (day + village) % 2 == 0 ? Entities.MonsterKind.Goblin : Entities.Wilds.Dread(_gen.BiomeAt(v.Position.X, v.Position.Z));
         Quest Hunt(string title, string pitch, int count, int each, string text) => Post(2, title, pitch, each * count, Slay(Entities.Monster.DefOf(dread).Id, count, text));
         Quest hunt = dread switch
         {
-            Entities.MonsterKind.Wolf => Hunt("Les loups rôdent", "Ils viennent la nuit, en meute, et repartent avec un mouton. Une torche en main, on dort mieux.", 3 + village, 8, "Vaincs des loups"),
-            Entities.MonsterKind.Boar => Hunt("Potagers retournés", "Des sangliers labourent nos rangs de choux. On les trouve en prairie et en forêt, de jour.", 2 + village / 2, 9, "Vaincs des sangliers"),
-            Entities.MonsterKind.Scorpion => Hunt("Sous les pierres", "Secoue tes bottes avant de les mettre. Mieux : va régler le problème dans les dunes.", 2 + village / 2, 11, "Vaincs des scorpions géants"),
-            Entities.MonsterKind.Toad => Hunt("Le chœur du marais", "Ils coassent toute la nuit et crachent sur le linge. Plus personne n'ose aller au lavoir.", 3 + village / 2, 9, "Vaincs des crapauds géants"),
-            Entities.MonsterKind.Golem => Hunt("La montagne marche", "Un rocher a traversé la route, puis il est revenu. Les convois ne passent plus.", 1 + village / 2, 24, "Vaincs des golems de pierre"),
+            Entities.MonsterKind.Wolf => Hunt("Les loups rôdent", "Ils viennent la nuit, en meute, et repartent avec un mouton. Une torche en main, on dort mieux.", 3 + rough, 8, "Vaincs des loups"),
+            Entities.MonsterKind.Boar => Hunt("Potagers retournés", "Des sangliers labourent nos rangs de choux. On les trouve en prairie et en forêt, de jour.", 2 + rough / 2, 9, "Vaincs des sangliers"),
+            Entities.MonsterKind.Scorpion => Hunt("Sous les pierres", "Secoue tes bottes avant de les mettre. Mieux : va régler le problème dans les dunes.", 2 + rough / 2, 11, "Vaincs des scorpions géants"),
+            Entities.MonsterKind.Toad => Hunt("Le chœur du marais", "Ils coassent toute la nuit et crachent sur le linge. Plus personne n'ose aller au lavoir.", 3 + rough / 2, 9, "Vaincs des crapauds géants"),
+            Entities.MonsterKind.Golem => Hunt("La montagne marche", "Un rocher a traversé la route, puis il est revenu. Les convois ne passent plus.", 1 + rough / 2, 24, "Vaincs des golems de pierre"),
             _ => Hunt("Chasse aux gobelins", $"Le village paie pour chaque gobelin de moins entre ici et la mer. Il en faut {hunted}.", hunted, 5, "Vaincs des gobelins"),
         };
         return _notices[(village, day)] = [Errand(0, first), Errand(1, second), hunt];

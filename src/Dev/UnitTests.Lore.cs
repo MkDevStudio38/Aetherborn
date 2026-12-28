@@ -62,7 +62,7 @@ public static partial class UnitTests
         var trouble = new List<string>();
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
-            var g = new WorldGen(seed);
+            var g = Land(seed);
             var book = new QuestBook(g);
             var r = new Registry(g, book);
             Vector3 home = g.FindSpawn();
@@ -78,7 +78,7 @@ public static partial class UnitTests
             }
             float d = camps[0].At.DistanceTo(home);
             if (d < 90) close++; else far++;
-            if (!new Registry(new WorldGen(seed), new QuestBook(new WorldGen(seed))).All.SequenceEqual(r.All)) doubled++;
+            if (!new Registry(Land(seed), new QuestBook(Land(seed))).All.SequenceEqual(r.All)) doubled++;
             // Chaque savoir doit se trouver chez quelqu'un que l'on peut rencontrer.
             if (Lessons.All.Any(l => !r.By(r.Of(l)).Contains(l))) bad++;
             // Les premiers donjons, ouverts avant l'harmonie, donnent au moins deux éléments.

@@ -102,7 +102,7 @@ public partial class MentorKeeper : Node3D
     {
         Posting p = Registry.Of(l);
         Vector3 me = _dungeons.Viewer;
-        string way = $"{Gossip.Way(me, p.At)} d'ici, à {Gossip.Far(me, p.At)}";
+        string way = _world.Gen.Across(me, p.At) is { } isle ? $"sur {isle.Name}" : $"{Gossip.Way(me, p.At)} d'ici, à {Gossip.Far(me, p.At)}";
         if (p.Dungeon >= 0) return $"{p.Title}, au fond d'un donjon : {_world.Gen.Dungeons[p.Dungeon].Name}, {way}";
         if (p.Village < 0) return $"{p.Title}, dans un camp {way}";
         VillageSite v = _world.Gen.Villages[p.Village];

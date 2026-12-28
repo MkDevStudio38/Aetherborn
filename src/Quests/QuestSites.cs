@@ -19,12 +19,14 @@ public static class QuestSites
     {
         Vector3? best = null;
         float score = float.MaxValue;
+        Island? isle = gen.IslandAt(center.X, center.Z);
         for (int i = 0, good = 0; i < 90 && good < (high ? 30 : 5); i++)
         {
             float a = Noise.Unit(i, salt, seed + 311) * MathF.Tau, r = near + (far - near) * Noise.Unit(i, salt, seed + 313);
             float x = center.X + MathF.Cos(a) * r, z = center.Z + MathF.Sin(a) * r;
             GroundSample s = gen.Natural(x, z);
             if (s.Height < 3 || s.Height > (high ? 48 : 34) || gen.Classify(s, x, z) is Biome.Ocean or Biome.Beach) continue;
+            if (gen.IslandAt(x, z) != isle || gen.Taken(x, z, 12)) continue;
             float rough = Rough(gen, x, z, s.Height, 7);
             if (rough > (high ? 5f : 2.6f) || gen.NaturalEntrance(x, z) > 0) continue;
             if (gen.VillageNear(x, z, VillageSites.Blend + 22) != null || gen.DungeonNear(x, z, 32) != null || gen.CastleNear(x, z, Castle.CastleSite.Blend + 26) != null) continue;

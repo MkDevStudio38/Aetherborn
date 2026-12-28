@@ -63,7 +63,12 @@ public partial class DungeonKeeper : Node3D
     public Vector3 Viewer => Inside?.Site.Doorstep ?? _player.GlobalPosition;
 
     /// <summary>Donjon le plus proche qui garde encore son gardien.</summary>
-    public DungeonSite? Guide => Inside != null ? null : _world.Gen.Dungeons.Where(d => !_states.TryGetValue(d.Index, out DungeonState? s) || !s.Cleared).MinBy(d => d.Position.DistanceSquaredTo(_player.GlobalPosition));
+    public DungeonSite? Guide => Inside != null ? null : _world.Gen.Dungeons.Where(d => !Cleared(d) && !Sealed(d)).MinBy(d => d.Position.DistanceSquaredTo(_player.GlobalPosition) + (Isle(d.Position) == Isle(_player.GlobalPosition) ? 0 : 1e9f));
+
+    private Island? Isle(Vector3 at) => _world.Gen.IslandAt(at.X, at.Z);
+    private bool Cleared(DungeonSite site) => _states.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
+    /// <summary>Un sanctuaire ne s'ouvre qu'avec la clef que porte le gardien du premier donjon de son île.</summary>
+    public bool Sealed(DungeonSite site) => site.Before >= 0 && !Cleared(_world.Gen.Dungeons[site.Before]);
 
     private void AddGate(DungeonSite site)
     {
@@ -97,6 +102,12 @@ public partial class DungeonKeeper : Node3D
     /// <summary>Frappe à la porte : elle ne s'ouvre qu'à qui sait se battre et manier l'éther à la hauteur du lieu.</summary>
     private void Knock(DungeonSite site)
     {
+        if (Sealed(site))
+        {
+            Sfx.Play("pierre", 0.7f);
+            _events.OnMessage($"Un sceau tient la porte close. Le gardien de {_world.Gen.Dungeons[site.Before].Name} en porte la clef.");
+            return;
+        }
         if (Barred(site) is not { } need) { Enter(site); return; }
         Sfx.Play("pierre", 0.7f);
         _events.OnMessage($"La porte te repousse. Apprends d'abord {need} [{Controls.Label(Controls.Lore)}].");
@@ -107,8 +118,8 @@ public partial class DungeonKeeper : Node3D
 
     private void Label(DungeonSite site)
     {
-        bool cleared = _states.TryGetValue(site.Index, out DungeonState? s) && s.Cleared;
-        _doors[site.Index].Prompt = Barred(site) is { } need ? $"{site.Name}, niveau {site.Level} : il faut savoir {need}" : $"entrer : {site.Name}, niveau {site.Level}{(cleared ? " (vaincu)" : "")}";
+        bool cleared = Cleared(site);
+        _doors[site.Index].Prompt = Sealed(site) ? $"{site.Name}, niveau {site.Level} : scellé" : Barred(site) is { } need ? $"{site.Name}, niveau {site.Level} : il faut savoir {need}" : $"entrer : {site.Name}, niveau {site.Level}{(cleared ? " (vaincu)" : "")}";
         _beacons[site.Index].Visible = !cleared;
     }
 
@@ -174,7 +185,8 @@ public partial class DungeonKeeper : Node3D
     private void Close()
     {
         if (Inside == null) return;
-        Label(Inside.Site);
+        // Un gardien de moins peut ouvrir un sanctuaire.
+        Relabel();
         Inside.QueueFree();
         Inside = null;
         _player.Shelter = null;

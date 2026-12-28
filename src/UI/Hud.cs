@@ -48,6 +48,8 @@ public partial class Hud : Control
     private bool _told;
     /// <summary>La carte, qui connaît le repère posé par le joueur.</summary>
     public Maps.AtlasKeeper? Atlas { get; set; }
+    /// <summary>Bateau et cercles : ils disent par où passer quand le but est sur une autre île.</summary>
+    public Voyages.VoyageKeeper? Voyages { get; set; }
     /// <summary>Quête ou savoir que montre la boussole.</summary>
     public (Vector3 To, string Label)? Errand { get; private set; }
 
@@ -281,8 +283,10 @@ public partial class Hud : Control
         // Rien d'autre à suivre : l'ancien attend.
         errand ??= _quests.Calling;
         Errand = errand;
+        if (errand is { } far && Voyages != null) errand = Voyages.Route(far.To, far.Label);
         // Deux repères au même endroit se gêneraient : celui du joueur l'emporte, puis celui de la quête.
         (Vector3 To, string Label)? pin = Atlas?.Guide;
+        if (pin is { } mark && Voyages != null) pin = Voyages.Route(mark.To, mark.Label);
         static bool Close((Vector3 To, string)? mark, Vector3 at) => mark is { } m && new Vector2(m.To.X - at.X, m.To.Z - at.Z).Length() < 30;
         if (errand is { } first && Close(pin, first.To)) errand = null;
         bool Shared(Vector3 at) => Close(errand, at) || Close(pin, at);
@@ -336,6 +340,7 @@ public partial class Hud : Control
     private string Hint()
     {
         if (_player.Riding) return _player.Halted ? $"[{Controls.Label(Controls.Interact)}] descendre" : "";
+        if (_player.Sailing) return _player.CanLand ? $"[{Controls.Label(Controls.Interact)}] débarquer" : "";
         if (_player.Near is { } near) return $"[{Controls.Label(Controls.Interact)}] {near.Prompt}";
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)

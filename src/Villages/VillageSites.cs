@@ -43,7 +43,8 @@ public static class VillageSites
 
     public static VillageSite[] Find(WorldGen gen)
     {
-        Vector3 spawn = gen.FindSpawn();
+        Vector3 spawn = gen.Start;
+        if (gen.Isles.Length > 0) return Scatter(gen, spawn);
         List<(Vector3 At, float Far, float Rough, Biome Biome)> spots = Spots(gen, spawn, 1);
         var chosen = new List<(Vector3 At, float Far, float Rough, Biome Biome)>();
         if (spots.Count > 0)
@@ -57,11 +58,43 @@ public static class VillageSites
                     if (chosen.Count < Count && chosen.All(c => new Vector2(c.At.X - s.At.X, c.At.Z - s.At.Z).Length() > gap)) chosen.Add(s);
         }
         chosen.Sort((a, b) => a.Far.CompareTo(b.Far));
+        return Name(gen, chosen.Select(c => (c.At, c.Biome, spawn)));
+    }
+
+    private static VillageSite[] Name(WorldGen gen, IEnumerable<(Vector3 At, Biome Biome, Vector3 Toward)> found)
+    {
         int first = (int)(Noise.Unit(3, 5, gen.Seed + 811) * Names.Length);
-        return [.. chosen.Select((c, i) =>
+        return [.. found.Select((c, i) => new VillageSite(i, c.At, Road(gen, c.At, c.Toward), c.Biome, Names[(first + i * 7) % Names.Length], unchecked(gen.Seed * 31 + i * 977 + 5)))];
+    }
+
+    /// <summary>
+    /// Deux villages par île. Les deux premiers sont chez le roi : l'histoire y commence avant qu'on prenne la mer.
+    /// Viennent ensuite celui où l'on accoste dans chaque île, dans l'ordre conseillé, puis ceux de l'autre côté.
+    /// </summary>
+    private static VillageSite[] Scatter(WorldGen gen, Vector3 spawn)
+    {
+        var near = new List<(Vector3, Biome, Vector3)>();
+        var beyond = new List<(Vector3, Biome, Vector3)>();
+        foreach (Island isle in gen.Isles)
         {
-            return new VillageSite(i, c.At, Road(gen, c.At, spawn), c.Biome, Names[(first + i * 7) % Names.Length], unchecked(gen.Seed * 31 + i * 977 + 5));
-        })];
+            (Vector3 At, float Far, float Rough, Biome Biome)? one = null, two = null;
+            // Terrain difficile : on nivelle davantage, et on rapproche les deux villages.
+            for (float slack = 1; two == null && slack < 12; slack *= 1.35f)
+            {
+                var spots = Spots(gen, spawn, slack, isle);
+                if (spots.Count == 0) continue;
+                one = isle.Rank == 0 ? spots.MinBy(s => MathF.Max(0, s.Far - 120) * 0.15f + s.Rough) : spots.MinBy(s => s.Far * 0.012f + s.Rough);
+                Vector3 a = one.Value.At;
+                float Apart(Vector3 p) => new Vector2(p.X - a.X, p.Z - a.Z).Length();
+                var rest = spots.Where(s => Apart(s.At) > 330 / slack).ToList();
+                if (rest.Count > 0) two = rest.MinBy(s => MathF.Abs(Apart(s.At) - 560) * 0.02f + s.Rough);
+            }
+            if (one is not { } o || two is not { } t) throw new InvalidOperationException($"Aucune place pour les villages de {isle.Name} (graine {gen.Seed}).");
+            var hub = new Vector3(isle.Center.X, 0, isle.Center.Y);
+            near.Add((o.At, o.Biome, isle.Rank == 0 ? spawn : hub));
+            (isle.Rank == 0 ? near : beyond).Add((t.At, t.Biome, isle.Rank == 0 ? spawn : hub));
+        }
+        return Name(gen, near.Concat(beyond));
     }
 
     /// <summary>Direction de la route : vers le départ de l'île, en évitant les pentes raides.</summary>
@@ -77,17 +110,18 @@ public static class VillageSites
     }
 
     /// <param name="slack">Tolérance sur le relief : 1 pour un terrain facile, davantage pour un terrain à niveler.</param>
-    private static List<(Vector3 At, float Far, float Rough, Biome Biome)> Spots(WorldGen gen, Vector3 spawn, float slack)
+    private static List<(Vector3 At, float Far, float Rough, Biome Biome)> Spots(WorldGen gen, Vector3 spawn, float slack, Island? isle = null)
     {
         const float Cell = 21f;
         var spots = new List<(Vector3, float, float, Biome)>();
-        int n = (int)(WorldGen.IslandRadius * 0.85f / Cell);
+        int n = (int)((isle?.Radius ?? WorldGen.IslandRadius) * 0.85f / Cell), salt = (isle?.Index ?? 0) * 1000;
+        Vector2 center = isle?.Center ?? Vector2.Zero;
         for (int j = -n; j <= n; j++)
         for (int i = -n; i <= n; i++)
         {
-            float x = (i + Noise.Unit(i, j, gen.Seed + 801)) * Cell, z = (j + Noise.Unit(i, j, gen.Seed + 803)) * Cell;
+            float x = center.X + (i + Noise.Unit(i + salt, j, gen.Seed + 801)) * Cell, z = center.Y + (j + Noise.Unit(i + salt, j, gen.Seed + 803)) * Cell;
             float far = new Vector2(x - spawn.X, z - spawn.Z).Length();
-            if (far < FirstRing || slack > 1 && far > Reach || gen.DungeonNear(x, z, 80) != null) continue;
+            if (far < FirstRing || slack > 1 && far > Reach && isle == null || gen.DungeonNear(x, z, 80) != null) continue;
             if (Survey(gen, x, z, slack) is { } s) spots.Add((new Vector3(x, s.Level, z), far, s.Rough, s.Biome));
         }
         return spots;

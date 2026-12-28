@@ -20,7 +20,7 @@ public static partial class UnitTests
         bool same = true;
         foreach (int seed in new[] { 1, 2, 3, 77, 20260, 991234, 1234567, 2000000000 })
         {
-            var g = new WorldGen(seed);
+            var g = Land(seed);
             var book = new QuestBook(g);
             SagaBook sagas = book.Sagas;
             forced += sagas.Forced;
@@ -29,12 +29,12 @@ public static partial class UnitTests
                 bool free = pick == 1;
                 var log = new QuestLog();
                 var bag = new Inventory();
-                var j = new Journal(log, bag, _ => 0);
+                var j = new Journal(log, bag, o => o.Count);
                 var told = new List<Quest>();
-                if (sagas.All.Count(s => sagas.Next(s, j, free) != null) != 1) trouble.Add($"{seed} : un seul récit s'ouvre avant l'histoire");
+                if (sagas.All.Count(s => sagas.Next(s, j, free) != null) != (g.Isles.Length > 0 ? 2 : 1)) trouble.Add($"{seed} : un seul récit s'ouvre avant l'histoire");
                 log.Done.Add("histoire:1");
                 // Les récits avancent de front, chapitre par chapitre.
-                for (int turn = 0; turn < 60 && !j.Finished(SagaBook.Id(SagaBook.Feast, 1)); turn++)
+                for (int turn = 0; turn < 60 && !(j.Finished(SagaBook.Id(SagaBook.Feast, 1)) && (g.Isles.Length == 0 || j.Finished(SagaBook.Id(SagaBook.Sea, 2)))); turn++)
                 {
                     Quest[] next = [.. sagas.All.Select(s => sagas.Next(s, j, free)).OfType<Quest>()];
                     if (next.Length == 0) { trouble.Add($"{seed} : plus rien à faire"); break; }
@@ -62,7 +62,7 @@ public static partial class UnitTests
                     void Is(int person, int village, string role) { if (Fellows.Is(person) && sagas.Whereabouts(j, free).GetValueOrDefault(person, -1) != village) trouble.Add($"{seed} {q.Id} : {Fellows.Who(person).Name} {role}, mais n'est pas là"); }
                 }
                 if (!j.Finished(SagaBook.Id(SagaBook.Feast, 1))) trouble.Add($"{seed} : la tablée n'a pas lieu");
-                else if (sagas.Whereabouts(j, free) is var at && (at.Count != Fellows.Count || at.Values.Any(v => v != 0))) trouble.Add($"{seed} : il manque quelqu'un à table");
+                else if (sagas.Whereabouts(j, free) is var at && (at.Count != (g.Isles.Length > 0 ? Fellows.Count : Fellows.Guests) || at.Values.Any(v => v != 0))) trouble.Add($"{seed} : il manque quelqu'un à table");
                 if (log.Choices.Count != 4) trouble.Add($"{seed} : {log.Choices.Count} choix retenus");
                 chapters = told.Count;
                 foreach (Quest q in told)
@@ -71,7 +71,7 @@ public static partial class UnitTests
                     if (q.Items.Concat(q.Choices.SelectMany(c => c.Items)).Any(i => !Catalog.Items.ContainsKey(i.Id) || i.Count > Catalog.Items[i.Id].MaxStack) || q.Goals.Any(o => o.Kind == GoalKind.Bring && !Catalog.Items.ContainsKey(o.Target))) trouble.Add($"{seed} {q.Id} : objet inconnu");
                     foreach (Goal o in q.Goals.Where(o => o.Placed))
                     {
-                        if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0) trouble.Add($"{seed} {q.Id} : mauvais terrain");
+                        if (g.Height(o.X, o.Z) < 2 || g.VillageNear(o.X, o.Z, 60) != null || g.DungeonNear(o.X, o.Z, 25) != null || g.Entrance(o.X, o.Z) > 0 || g.Across(g.Villages[q.Village].Position, new Vector3(o.X, 0, o.Z)) != null) trouble.Add($"{seed} {q.Id} : mauvais terrain");
                         far = Math.Max(far, (int)new Vector2(o.X - g.Villages[q.Village].Position.X, o.Z - g.Villages[q.Village].Position.Z).Length());
                     }
                 }
@@ -84,7 +84,7 @@ public static partial class UnitTests
                 if (new Journal(back, bag, _ => 0).Chosen(SagaBook.Id(SagaBook.Hero, 4)) != (pick == 0 ? "verite" : "legende")) trouble.Add($"{seed} : choix oublié");
             }
         }
-        Check(trouble.Count == 0 && chapters == 17, $"les {chapters} chapitres des récits s'enchaînent sur chaque île, et tout le monde finit à table " + string.Join(" ; ", trouble.Distinct().Take(8)));
+        Check(trouble.Count == 0 && chapters == (Shape == Layout.Single ? 17 : 19), $"les {chapters} chapitres des récits s'enchaînent sur chaque île, et tout le monde finit à table " + string.Join(" ; ", trouble.Distinct().Take(8)));
         Check(forced == 0, $"les lieux des récits ont tous un bon terrain ({forced} forcés, au plus à {far} m)");
         Check(same, "la même graine redonne les mêmes récits");
     }
