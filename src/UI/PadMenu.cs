@@ -51,6 +51,7 @@ public partial class PadMenu : CanvasLayer
     private float _wait, _scroll;
     private JoyButton? _armed;
     private bool _away;
+    private Control? _told;
 
     /// <summary>Ce que désigne le cadre.</summary>
     public Control? At => IsInstanceValid(_at) ? _at : null;
@@ -86,6 +87,9 @@ public partial class PadMenu : CanvasLayer
     {
         if (e is not (InputEventJoypadButton or InputEventJoypadMotion))
         {
+            if (e is InputEventScreenTouch or InputEventScreenDrag) { Controls.Touch(); Point(e); return; }
+            // Le moteur double chaque toucher d'un clic de souris, pour les menus : ce n'est pas une vraie souris.
+            if (e.Device == InputEvent.DeviceIdEmulation) return;
             if (e is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true } || e is InputEventMouseMotion m && m.ScreenRelative.Length() > 3) Controls.Hold(false);
             return;
         }
@@ -127,6 +131,14 @@ public partial class PadMenu : CanvasLayer
             if (button.Pressed && Flip(b == JoyButton.RightShoulder ? 1 : -1)) Sfx.Play("clic", 0.6f);
             Done();
         }
+    }
+
+    /// <summary>Au doigt, pas de survol : toucher une case ou une ligne montre sa description, toucher ailleurs l'efface.</summary>
+    private void Point(InputEvent e)
+    {
+        if (e is not InputEventScreenTouch { Pressed: true } touch) return;
+        _told = Root() is not { } root ? null : root.FindChildren("*", "Control", true, false).OfType<Control>()
+            .LastOrDefault(c => c.TooltipText != "" && c.IsVisibleInTree() && !c.IsQueuedForDeletion() && Seen(c) is { } r && r.HasPoint(touch.Position));
     }
 
     private void Done() => GetViewport().SetInputAsHandled();
@@ -261,7 +273,9 @@ public partial class PadMenu : CanvasLayer
     public override void _Process(double delta)
     {
         Control? root = Controls.OnPad ? Sync() : null;
-        _frame.Visible = root != null;
+        if (!Controls.OnTouch || _told != null && (!IsInstanceValid(_told) || !_told.IsVisibleInTree())) _told = null;
+        if (_told != null) _frame.QueueRedraw();
+        _frame.Visible = root != null || _told != null;
         if (root == null) { _held = null; return; }
         float dt = (float)delta;
         _frame.QueueRedraw();
@@ -288,7 +302,7 @@ public partial class PadMenu : CanvasLayer
         if (text == "" && at is BaseButton && at.GetParent() is HBoxContainer row) text = row.GetChildren().OfType<Control>().Select(c => c.TooltipText).FirstOrDefault(t => t != "") ?? "";
         // Les descriptions parlent de clic droit : à la manette, c'est le bouton X.
         string use = Controls.PadName(JoyButton.X);
-        return text.Replace("Clic droit", use).Replace("clic droit", use);
+        return Controls.OnTouch ? text.Replace("Clic droit", "Toucher deux fois").Replace("clic droit", "deux touchers") : text.Replace("Clic droit", use).Replace("clic droit", use);
     }
 
     private string Hint(Control root)
@@ -322,8 +336,9 @@ public partial class PadMenu : CanvasLayer
 
         public override void _Draw()
         {
-            if (menu._root is not { } root || !IsInstanceValid(root)) return;
             Vector2 page = Size;
+            if (menu._told is { } told) { if (IsInstanceValid(told) && Seen(told) is { } spot) Describe(told, spot, page, page.Y - 8); return; }
+            if (menu._root is not { } root || !IsInstanceValid(root)) return;
             if (ControlsView.Listening) return;
             string hint = menu.Hint(root);
             float wide = UiKit.Bold.GetStringSize(hint, HorizontalAlignment.Left, -1, 17).X;
@@ -336,6 +351,11 @@ public partial class PadMenu : CanvasLayer
             ring.SetBorderWidthAll(3);
             DrawStyleBox(ring, r.Grow(3));
             if (menu._held is SlotView { Holds: { } stack } && UiKit.Icon(stack.Id) is { } icon) { DrawTextureRect(icon, new Rect2(r.End - new Vector2(26, 26), new Vector2(44, 44)), false); return; }
+            Describe(at, r, page, page.Y - 40);
+        }
+
+        private void Describe(Control at, Rect2 r, Vector2 page, float bottom)
+        {
             string about = About(at);
             if (about == "") return;
             const float Wide = 330;
@@ -345,7 +365,7 @@ public partial class PadMenu : CanvasLayer
             if (box.End.X > page.X - 8) box.Position = box.Position with { X = r.Position.X - 12 - box.Size.X };
             // Rien de chaque côté : sous la case.
             if (box.Position.X < 8) box.Position = new Vector2(Math.Clamp(r.Position.X, 8, page.X - 8 - box.Size.X), r.End.Y + 10);
-            box.Position = box.Position with { Y = Math.Clamp(box.Position.Y, 8, MathF.Max(8, page.Y - 40 - box.Size.Y)) };
+            box.Position = box.Position with { Y = Math.Clamp(box.Position.Y, 8, MathF.Max(8, bottom - box.Size.Y)) };
             DrawStyleBox(UiKit.Box(UiKit.Ink, UiKit.Gold.Darkened(0.4f)), box);
             DrawMultilineString(UiKit.Bold, box.Position + new Vector2(12, 10 + UiKit.Bold.GetAscent(Text)), about, HorizontalAlignment.Left, Wide, Text, -1, UiKit.Text);
         }

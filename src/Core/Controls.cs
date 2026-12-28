@@ -46,7 +46,10 @@ public readonly record struct Bind(char Kind, long Code)
     /// <summary>Vrai si les deux désignent la même touche, même si l'une l'est par sa place et l'autre par sa lettre.</summary>
     public bool Same(Bind o) => !None && (this == o || Kind == 'l' && o.Kind == 'k' && Code == Written(o.Code) || Kind == 'k' && o.Kind == 'l' && o.Code == Written(Code));
 
-    private static long Written(long place) => DisplayServer.GetName() == "headless" ? place : (long)DisplayServer.KeyboardGetKeycodeFromPhysical((Key)place);
+    /// <summary>Le système sait dire ce qui est gravé sur une touche. Ni Android ni les essais sans écran ne le savent.</summary>
+    public static readonly bool Mapped = !Settings.Mobile && DisplayServer.GetName() != "headless";
+
+    private static long Written(long place) => !Mapped ? place : (long)DisplayServer.KeyboardGetKeycodeFromPhysical((Key)place);
 }
 
 /// <summary>Une commande du jeu, sa touche et son bouton d'origine.</summary>
@@ -223,6 +226,8 @@ public static class Controls
 
     /// <summary>Le joueur se sert de la manette ; faux dès qu'il revient au clavier ou à la souris.</summary>
     public static bool OnPad { get; private set; }
+    /// <summary>Le joueur se sert de l'écran tactile, sur un téléphone ou une tablette.</summary>
+    public static bool OnTouch { get; private set; }
     /// <summary>Les noms à afficher ont changé : autre appareil, ou autres touches.</summary>
     public static event Action? Changed;
 
@@ -230,13 +235,27 @@ public static class Controls
     {
         Maker maker = !pad ? _maker : Regex.IsMatch(name, "ps[2-5]|sony|dualsense|dualshock|playstation|^wireless controller", RegexOptions.IgnoreCase) ? Maker.Sony
             : Regex.IsMatch(name, "nintendo|switch|joy-?con", RegexOptions.IgnoreCase) ? Maker.Nintendo : Maker.Xbox;
-        if (pad == OnPad && maker == _maker) return;
-        (OnPad, _maker) = (pad, maker);
+        if (pad == OnPad && maker == _maker && !OnTouch) return;
+        (OnPad, OnTouch, _maker) = (pad, false, maker);
         Changed?.Invoke();
     }
 
+    public static void Touch()
+    {
+        if (OnTouch) return;
+        (OnPad, OnTouch) = (false, true);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Boutons dessinés sur l'écran tactile, avec le nom qu'ils portent. Les autres commandes passent par « Plus ».</summary>
+    public static readonly Dictionary<string, string> TouchNames = new()
+    {
+        [Attack] = "Frapper", [Use] = "Parer", [Jump] = "Sauter", [Interact] = "Agir", [Dodge] = "Esquive", [Smash] = "Puissant", [Cast] = "Sort",
+        [NextSpell] = "Changer", [NextArrow] = "Flèche", [Bag] = "Sac", [Shortcuts] = "Plus", [Pause] = "Pause",
+    };
+
     /// <summary>Nom de la touche telle qu'elle est gravée sur le clavier, ou du bouton de la manette, selon l'appareil utilisé.</summary>
-    public static string Label(string action) => Label(action, OnPad);
+    public static string Label(string action) => OnTouch ? TouchNames.GetValueOrDefault(action) ?? (All[action].Stick != "" ? "manche" : action == Sprint ? "manche à fond" : $"Plus, {All[action].Name}") : Label(action, OnPad);
 
     public static string Label(string action, bool pad)
     {
@@ -249,6 +268,7 @@ public static class Controls
     /// <summary>La même, avec son article, pour une phrase : « le clic gauche », « la touche V », « le bouton A ».</summary>
     public static string Named(string action)
     {
+        if (OnTouch) return TouchNames.ContainsKey(action) ? $"le bouton « {Label(action)} »" : All[action].Stick != "" ? "le manche" : action == Sprint ? "le manche poussé à fond" : $"« {Label(action)} »";
         Bind b = Of(action, OnPad);
         return b.None ? Label(action) : b.Kind switch
         {
@@ -263,8 +283,8 @@ public static class Controls
     public static string Fill(string text) => Regex.Replace(text, @"\{(le:)?(\w+)\}", m => m.Groups[1].Success ? Named(m.Groups[2].Value) : Label(m.Groups[2].Value));
 
     /// <summary>De quoi se déplacer : quatre touches ou un stick.</summary>
-    public static string Moves => OnPad ? "stick gauche" : $"{Label(Forward)} {Label(Left)} {Label(Back)} {Label(Right)}";
-    public static string Looks => OnPad ? "stick droit" : "souris";
+    public static string Moves => OnTouch ? "manche, à gauche de l'écran" : OnPad ? "stick gauche" : $"{Label(Forward)} {Label(Left)} {Label(Back)} {Label(Right)}";
+    public static string Looks => OnTouch ? "glisser un doigt à droite" : OnPad ? "stick droit" : "souris";
 
     private static readonly Dictionary<Key, string> French = new()
     {
@@ -295,7 +315,7 @@ public static class Controls
         // En AZERTY, la rangée du haut est gravée « & é " » : le chiffre se retient mieux.
         if (k is >= Key.Key0 and <= Key.Key9) return $"{k - Key.Key0}";
         if (k is >= Key.Kp0 and <= Key.Kp9) return $"Pavé {k - Key.Kp0}";
-        if (!letter && DisplayServer.GetName() != "headless" && DisplayServer.KeyboardGetLabelFromPhysical(k) is var shown and not Key.None) k = shown;
+        if (!letter && Bind.Mapped && DisplayServer.KeyboardGetLabelFromPhysical(k) is var shown and not Key.None) k = shown;
         return k > Key.Space && (long)k < 0x10000 ? char.ToUpper((char)k).ToString() : OS.GetKeycodeString(k);
     }
 

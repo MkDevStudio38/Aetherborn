@@ -44,7 +44,7 @@ public partial class SkillPanel : Control
             foreach (SkillDef d in branch) tree.AddChild(SkillRow(d, events));
         }
 
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(UiKit.Row(16).With(new PanelContainer().With(spells), new PanelContainer().With(tree))));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         player.Skills.Changed += Refresh;

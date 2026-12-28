@@ -12,11 +12,11 @@ public static partial class DevTools
         foreach (string arg in Godot.OS.GetCmdlineUserArgs())
         {
             if (arg == "--tests") { Active = true; UnitTests.Run(game); return true; }
-            if (arg.StartsWith("--publier="))
+            if (arg.StartsWith("--publier=") || arg.StartsWith("--publier-android="))
             {
                 Active = true;
                 int code = 0;
-                try { Publisher.Run(arg.Split('=', 2)[1]); }
+                try { if (arg.StartsWith("--publier=")) Publisher.Run(arg.Split('=', 2)[1]); else Publisher.RunAndroid(arg.Split('=', 2)[1]); }
                 catch (System.Exception e) { Godot.GD.PrintErr(e); code = 1; }
                 game.GetTree().Quit(code);
                 return true;

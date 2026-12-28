@@ -67,7 +67,7 @@ public partial class RecipeBook : Control
 
         var all = UiKit.Column(12).With(UiKit.Row().With(UiKit.Label("Recettes", 24, UiKit.Gold, true), gap, _ready), tabs, _recipes = UiKit.Row(20).With(scroll.With(list), right.With(_page)), _house = Pieces());
         _house.Visible = false;
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(all)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         player.Bag.Changed += Refresh;

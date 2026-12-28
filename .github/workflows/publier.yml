@@ -62,3 +62,63 @@ jobs:
           gh release create "v$version" --draft --target "$GITHUB_SHA" --title "Aetherborn $version" --notes-file /tmp/notes.md \
             build/Aetherborn-windows.zip build/Aetherborn-linux.tar.gz build/publication/*
           gh release edit "v$version" --draft=false --latest
+  # À part, et après : si Android échoue, les versions Windows et Linux sont déjà en ligne.
+  # Relancer ce flux de travail à la main ajoute le fichier Android à la dernière version, s'il y manque.
+  android:
+    needs: publier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # Le mot de passe sur la première ligne, puis la clé en base64. Sans ce secret, rien n'est fabriqué pour Android.
+      SIGNATURE: ${{ secrets.ANDROID_SIGNATURE }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Chercher ce qui manque
+        id: reste
+        run: |
+          etiquette=$(gh release view --json tagName --jq .tagName)
+          fichiers=$(gh release view "$etiquette" --json assets --jq '.assets[].name')
+          echo "etiquette=$etiquette" >> "$GITHUB_OUTPUT"
+          if [ -z "$SIGNATURE" ]; then echo "::warning::Pas de fichier Android : le secret ANDROID_SIGNATURE n'est pas réglé."
+          elif grep -qx android.liste <<< "$fichiers"; then echo "::notice::$etiquette a déjà son fichier Android."
+          elif [ "$(printf '%s\n' v0.29.0 "$etiquette" | sort -V | head -1)" = v0.29.0 ]; then echo "faire=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.reste.outputs.faire
+        with:
+          ref: ${{ steps.reste.outputs.etiquette }}
+      - uses: actions/setup-dotnet@v5
+        if: steps.reste.outputs.faire
+        with:
+          dotnet-version: 10.0.x
+      - name: Installer Godot et son modèle pour Android
+        if: steps.reste.outputs.faire
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -sSfL --retry 3 -o /tmp/godot.zip "$base/Godot_v${GODOT}_mono_linux_x86_64.zip"
+          curl -sSfL --retry 3 -o /tmp/modeles.tpz "$base/Godot_v${GODOT}_mono_export_templates.tpz"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo ln -s /tmp/godot/*/Godot_v*.x86_64 /usr/local/bin/godot
+          modeles=~/.local/share/godot/export_templates/${GODOT/-/.}.mono
+          mkdir -p "$modeles"
+          unzip -qj /tmp/modeles.tpz 'templates/version.txt' 'templates/android_release.apk' -d "$modeles"
+          rm /tmp/modeles.tpz
+      - name: Exporter pour Android
+        if: steps.reste.outputs.faire
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/cle.keystore GODOT_ANDROID_KEYSTORE_RELEASE_USER=essai
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(head -1 <<< "$SIGNATURE" | tr -d '\r ')
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+          echo "::add-mask::$GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD"
+          tail -n +2 <<< "$SIGNATURE" | base64 -di > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          godot --headless --import >/dev/null
+          tools/exporter-android.sh
+      - name: Ajouter à la version
+        if: steps.reste.outputs.faire
+        run: |
+          # La liste en dernier : c'est elle qui annonce la version aux téléphones.
+          gh release upload "$ETIQUETTE" build/Aetherborn-android.apk build/publication-android/android.paquet --clobber
+          gh release upload "$ETIQUETTE" build/publication-android/android.liste --clobber
+        env:
+          ETIQUETTE: ${{ steps.reste.outputs.etiquette }}

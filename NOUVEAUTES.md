@@ -2,6 +2,10 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
+## 0.29.0
+
+Le jeu existe maintenant aussi pour Android, avec des commandes tactiles, des textes agrandis et ses propres mises à jour. Sur ordinateur, un menu trop grand pour la fenêtre se réduit au lieu de déborder.
+
 ## 0.28.0
 
 L'aventure se répartit maintenant sur cinq îles : celle du château au centre, et une île pour chaque élément, à rejoindre en barque puis par des cercles de pierres. Chaque île a son climat, deux villages, deux donjons et sa propre histoire en trois quêtes. Les îles demandent une nouvelle partie : celles déjà commencées gardent leur île unique, sans rien perdre.

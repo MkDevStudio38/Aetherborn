@@ -1,7 +1,7 @@
 # Aetherborn
 
 Jeu d'aventure heroic fantasy en 3D, solo, en vue à la troisième personne. Chaque partie génère un archipel différent.
-Le style est réaliste, avec des textures tirées de photos, et le jeu vise les PC modestes, sous Windows et Linux.
+Le style est réaliste, avec des textures tirées de photos, et le jeu vise les PC modestes, sous Windows et Linux, ainsi que les téléphones Android récents.
 
 ## Jouer
 
@@ -9,6 +9,7 @@ Le style est réaliste, avec des textures tirées de photos, et le jeu vise les 
 2. Lance `Aetherborn.exe` (Windows) ou `Aetherborn.x86_64` (Linux).
 
 Le jeu se met ensuite à jour tout seul. Au lancement, puis toutes les dix minutes, il cherche une version plus récente, télécharge en arrière-plan les seuls morceaux qui ont changé, puis s'installe quand on relance le jeu.
+Sur Android, ouvre `Aetherborn-android.apk` et autorise l'installation. Les mises à jour se lancent ensuite depuis le menu du jeu, et Android demande de les confirmer.
 Une option coupe le téléchargement automatique. Les parties sont enregistrées ailleurs que dans le dossier du jeu : une mise à jour n'y touche pas.
 
 | Touche (clavier AZERTY) | Action |
@@ -332,6 +333,17 @@ Un texte ne nomme jamais une touche en dur : `Controls.Label(action)`, `Controls
 Les choix du joueur sont dans `options.cfg`, seulement là où ils diffèrent de l'origine.
 `PadMenu` conduit les menus à la manette : il trouve lui-même les boutons d'un écran. Une case particulière met en œuvre `IPadSlot`, un écran qui se conduit seul `IPadScreen`, et un bouton de retour se marque avec `AsBack`.
 `--essai --manette` joue et parcourt les menus à la manette, puis change des touches.
+
+### Fonctionnement sur Android
+
+`tools/exporter-android.sh` produit `build/Aetherborn-android.apk` et les fichiers de sa mise à jour. Il travaille sur une copie du projet : les versions Windows et Linux n'en dépendent pas. L'export C# vers Android reste expérimental dans Godot 4.7, et tourne avec .NET 9.
+`publier.yml` l'ajoute à chaque version, dans un travail à part qui suit la publication pour ordinateur. Il lui faut le secret `ANDROID_SIGNATURE` du dépôt : le mot de passe sur la première ligne, puis la clé en base64. Sans lui, seul Android manque.
+La clé de signature n'est jamais dans le dépôt, qui est public. Sans la même clé, Android refuse la mise à jour : il faudrait désinstaller le jeu, et perdre ses parties. L'identifiant `fr.aetherborn.essai` date de la version d'essai, et ne doit plus changer, pour la même raison.
+Le jeu installé est un seul fichier, `base.apk`. La mise à jour le découpe comme les autres (voir plus haut) et reconstitue le nouveau dans les données du jeu. Android demande ensuite au joueur de confirmer l'installation. Le téléchargement automatique est coupé au départ, pour ménager un forfait mobile.
+`TouchPad` dessine le manche et les boutons, et joue les commandes par leur nom. Il n'apparaît qu'au premier toucher ; une manette le fait disparaître. En jeu, il coupe la souris que le moteur simule au doigt, sinon chaque toucher frapperait.
+`Settings.Natural` choisit la taille de l'interface d'après celle de l'écran, et `Fit` réduit un menu qui déborderait. Tout nouvel écran centré passe par `Fit`, qui laisse aussi la place du bouton « Fermer ».
+Sur un téléphone, le jeu démarre en qualité légère et se limite à 60 images par seconde. Android ne mesure pas la carte graphique : `AutoScaler` baisse alors la finesse à l'essai. Le diagnostic donne aussi le modèle et les images par seconde de chaque minute, pour voir l'effet de la chaleur.
+`--essai --tactile` joue avec des doigts simulés, sur un écran de téléphone.
 
 ### Fonctionnement de la musique
 

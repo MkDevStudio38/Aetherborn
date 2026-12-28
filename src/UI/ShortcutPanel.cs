@@ -19,7 +19,7 @@ public partial class ShortcutPanel : Control
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
         foreach (string id in Controls.InShortcuts) grid.AddChild(UiKit.Button(Controls.Of(id).Name, act(id), 230));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(UiKit.Column(14).With(UiKit.Label("Raccourcis", 24, UiKit.Gold, true), grid))));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;

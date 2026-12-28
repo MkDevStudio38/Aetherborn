@@ -71,7 +71,7 @@ public partial class BagPanel : Control
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(row));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
@@ -144,7 +144,7 @@ public partial class WornView : PanelContainer, IPadSlot
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) { _player.TakeOff(_slot); AcceptEvent(); }
+        if (e is InputEventMouseButton { Pressed: true } b && (b.ButtonIndex == MouseButton.Right || Controls.OnTouch && b.DoubleClick)) { _player.TakeOff(_slot); AcceptEvent(); }
     }
 
     public override bool _CanDropData(Vector2 at, Variant data) => data.VariantType == Variant.Type.Int && _player.Bag.Slots[(int)data]?.Def.Slot == _slot;

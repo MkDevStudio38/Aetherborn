@@ -173,7 +173,9 @@ public partial class Hud : Control
     /// <summary>Écrit dans chaque case la touche ou le bouton qui y mène.</summary>
     private void NameKeys()
     {
-        for (int i = 0; i < _slots.Length; i++) _slots[i].Key = Controls.Of(Controls.Slot(i), Controls.OnPad) is { None: false } b ? Controls.Name(b) : "";
+        for (int i = 0; i < _slots.Length; i++) _slots[i].Key = Controls.OnTouch ? "" : Controls.Of(Controls.Slot(i), Controls.OnPad) is { None: false } b ? Controls.Name(b) : "";
+        // Les messages laissent la place aux boutons de l'écran tactile.
+        if (_toasts != null) _toasts.Position = _toasts.Position with { Y = Controls.OnTouch ? 100 : 18 };
         _arrows.Key = Short(Controls.NextArrow);
         _spell.Key = Short(Controls.Cast);
         if (_objective != null && !_told) _objective.Text = _objectives.Text;
@@ -181,6 +183,9 @@ public partial class Hud : Control
         // Une case est étroite : une flèche y suffit.
         static string Short(string action) => Controls.Label(action).Replace("flèche haut", "▲").Replace("flèche bas", "▼").Replace("flèche gauche", "◀").Replace("flèche droite", "▶");
     }
+
+    /// <summary>Case de la barre d'action à cet endroit de l'écran, ou -1.</summary>
+    public int SlotAt(Vector2 at) => _bottom.IsVisibleInTree() ? Array.FindIndex(_slots, s => s.GetGlobalRect().Grow(3).HasPoint(at)) : -1;
 
     private string? _lastHand;
 

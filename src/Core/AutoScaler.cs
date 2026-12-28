@@ -22,6 +22,7 @@ public sealed class AutoScaler
     public double DrawMs { get; private set; }
     /// <summary>Suspend l'ajustement, le temps d'un diagnostic.</summary>
     public bool Paused { get; set; }
+    public bool Blind { get; init; } = Settings.Mobile;
 
     public void Update(Viewport viewport, Settings settings, double delta)
     {
@@ -59,7 +60,8 @@ public sealed class AutoScaler
             else if (frameMs > Slow) { _ceiling = t.From; _ceilingWait = Retry; return t.From; }
         }
         // Certains pilotes ne mesurent pas la carte graphique ; et si elle attend le processeur, baisser la finesse ne sert à rien.
-        if (frameMs > Slow && gpuMs > frameMs * 0.5 && now > Lowest && _wait <= 0)
+        // Un téléphone ne mesure jamais sa puce graphique : on tente la baisse, l'essai dira si elle sert.
+        if (frameMs > Slow && (gpuMs > frameMs * 0.5 || Blind && gpuMs <= 0) && now > Lowest && _wait <= 0)
         {
             _calm = 0;
             _trial = (now, frameMs, gpuMs);

@@ -13,15 +13,25 @@ public static class Publisher
     {
         string output = Path.Combine(build, "publication");
         Directory.CreateDirectory(output);
-        foreach ((string system, string program) in new[] { ("windows", "Aetherborn.exe"), ("linux", "Aetherborn.x86_64") })
-        {
-            using FileStream pack = File.Create(Path.Combine(output, Listing.PackName(system)));
-            Listing list = Listing.Build(Path.Combine(build, system, "Aetherborn"), Updater.Current, program, pack);
-            byte[] packed = list.Pack();
-            File.WriteAllBytes(Path.Combine(output, Listing.ListName(system)), packed);
-            GD.Print($"{system} : {list.Files.Count} fichiers, liste de {packed.Length / 1024} Ko, paquet de {pack.Length / 1_000_000} Mo");
-        }
+        foreach ((string system, string program) in new[] { ("windows", "Aetherborn.exe"), ("linux", "Aetherborn.x86_64") }) Pack(build, output, system, program);
         File.WriteAllText(Path.Combine(output, Release.FileName), JsonSerializer.Serialize(new Release { Version = Updater.Current, Notes = Notes() }));
+    }
+
+    /// <summary>Android se publie après coup, à part : l'application n'est qu'un fichier, que le système nomme « base.apk » une fois installé.</summary>
+    public static void RunAndroid(string build)
+    {
+        string output = Path.Combine(build, "publication-android");
+        Directory.CreateDirectory(output);
+        Pack(build, output, "android", "base.apk");
+    }
+
+    private static void Pack(string build, string output, string system, string program)
+    {
+        using FileStream pack = File.Create(Path.Combine(output, Listing.PackName(system)));
+        Listing list = Listing.Build(Path.Combine(build, system, "Aetherborn"), Updater.Current, program, pack);
+        byte[] packed = list.Pack();
+        File.WriteAllBytes(Path.Combine(output, Listing.ListName(system)), packed);
+        GD.Print($"{system} : {list.Files.Count} fichiers, liste de {packed.Length / 1024} Ko, paquet de {pack.Length / 1_000_000} Mo");
     }
 
     /// <summary>La phrase qui suit le titre de la version dans NOUVEAUTES.md.</summary>

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Aetherborn"
-config/version="0.28.0"
+config/version="0.29.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
 config/icon="res://assets/icon.svg"
@@ -33,6 +33,10 @@ project/assembly_name="Aetherborn"
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[editor]
+
+import/use_multiple_threads=false
 
 [rendering]
 

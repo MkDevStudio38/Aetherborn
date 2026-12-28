@@ -51,10 +51,11 @@ public partial class PrologueView : Control
         _tips = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Modulate = Colors.Transparent, Visible = false };
         _tips.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Ink, 0.80f), UiKit.Gold.Darkened(0.35f), 12, 6));
         AddChild(_tips.With(_keys = UiKit.Row(22)));
-        (_tips.AnchorLeft, _tips.AnchorRight, _tips.AnchorTop, _tips.AnchorBottom) = (0.5f, 0.5f, 0.64f, 0.64f);
+        // Au doigt, les boutons occupent le bas : le rappel monte au-dessus d'eux.
+        _tips.Keyed(t => { t.AnchorLeft = t.AnchorRight = 0.5f; t.AnchorTop = t.AnchorBottom = Core.Controls.OnTouch ? 0.34f : 0.64f; });
         (_tips.GrowHorizontal, _tips.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
 
-        _skip = UiKit.Overlay("", 16, UiKit.Muted).Keyed(l => l.Text = $"[{Core.Controls.Label(Core.Controls.Pause)}] passer");
+        _skip = UiKit.Overlay("", 16, UiKit.Muted).Keyed(l => l.Text = Core.Controls.OnTouch ? "" : $"[{Core.Controls.Label(Core.Controls.Pause)}] passer");
         AddChild(_skip);
         _skip.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         (_skip.GrowHorizontal, _skip.OffsetRight, _skip.OffsetTop) = (GrowDirection.Begin, -24, 18);
