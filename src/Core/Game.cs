@@ -77,6 +77,7 @@ public partial class Game : Node
 
     public override async void _Ready()
     {
+        CrashNote.Watch();
         if (Updates.Updater.Handover()) { GetTree().Quit(); return; }
         ProcessMode = ProcessModeEnum.Always;
         GetTree().AutoAcceptQuit = false;
@@ -132,6 +133,18 @@ public partial class Game : Node
         AddUi(_menu);
         _menu.Setup(Settings, SettingsChanged, StartGame, () => GetTree().Quit(), Updater, () => { if (Updater.InstallNow()) GetTree().Quit(); });
         Updater.Start(Settings.AutoUpdate);
+        if (CrashNote.Take() is { } crash) ShowCrash(crash);
+    }
+
+    private void ShowCrash(string text)
+    {
+        var screen = new Overlay();
+        AddUi(screen);
+        Label told = UiKit.Label(text.Length > 900 ? text[..900] : text, 14, UiKit.Muted);
+        told.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+        told.CustomMinimumSize = new Vector2(900, 0);
+        screen.Display(new PanelContainer().With(UiKit.Column(12).With(UiKit.Label("Le jeu s'est fermé sur une erreur. Une photo de cet écran aidera à la corriger.", 18, UiKit.Gold), told,
+            UiKit.Row(12).With(UiKit.Button("Copier", () => DisplayServer.ClipboardSet(text)), UiKit.Button("Continuer", screen.QueueFree)))));
     }
 
     /// <summary>Un thème ne traverse pas un CanvasLayer : chaque écran le reçoit ici.</summary>

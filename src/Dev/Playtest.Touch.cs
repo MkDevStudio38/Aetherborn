@@ -43,6 +43,11 @@ public partial class Playtest
         Controls.Reset();
         Game.ShowMenu();
         for (int i = 0; i < 400 && W.Readiness(W.Spawn) < 1; i++) await Frames(1);
+        await Poke("Créer une partie");
+        Check(GetViewport().GuiGetFocusOwner() is not LineEdit, "créer une partie n'ouvre pas le clavier du téléphone");
+        await Shot("t0_creer");
+        await Poke("Retour");
+        await Shot("t0_menu");
         await Poke("Options");
         Check(Controls.OnTouch && Reads("Qualité graphique"), "un doigt ouvre les options");
         await Shot("t1_options");
