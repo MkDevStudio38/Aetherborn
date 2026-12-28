@@ -78,7 +78,7 @@ public partial class Player
             bool shield = Bag.Slots[slot]!.Def.Slot == EquipSlot.Shield;
             if (!Worn.Wear(Bag, slot)) return;
             Sfx.Play("equiper");
-            if (shield) _events.OnMessage($"Maintiens le {Controls.Label(Controls.Use)} pour parer.{(Skills.AnySpell ? $" Les sorts se lancent avec [{Controls.Label(Controls.Cast)}]." : "")}");
+            if (shield) _events.OnMessage($"Maintiens {Controls.Named(Controls.Use)} pour parer.{(Skills.AnySpell ? $" Les sorts se lancent avec [{Controls.Label(Controls.Cast)}]." : "")}");
         }
         else Consume(slot);
     }

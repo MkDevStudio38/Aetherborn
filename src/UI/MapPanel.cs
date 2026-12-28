@@ -11,7 +11,7 @@ using Godot;
 namespace Aetherborn.UI;
 
 /// <summary>La carte de l'île : où l'on est, les lieux connus, et un repère à poser d'un clic.</summary>
-public partial class MapPanel : Control
+public partial class MapPanel : Control, IPadScreen
 {
     private const float Side = 268;
     private AtlasKeeper _atlas = null!;
@@ -50,7 +50,7 @@ public partial class MapPanel : Control
             legend.AddChild(UiKit.Row(4).With(new Sample(kind), UiKit.Label(name, 15, UiKit.Muted)));
         side.With(UiKit.Label("Carte de l'île", 24, UiKit.Gold, true), _aim, UiKit.Label("Ton repère", 16, AtlasKeeper.PinTint, false, true), _pin, _remove,
             new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, legend,
-            QuestView.Text("Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte", 15, UiKit.Muted, Side));
+            QuestView.Text("", 15, UiKit.Muted, Side).Keyed(l => l.Text = Controls.OnPad ? "Stick gauche : viser un lieu\nStick droit : zoomer" : "Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte"));
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         var frame = new PanelContainer();
         frame.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Panel, 0.96f), UiKit.Line, 16, 6));
@@ -66,13 +66,16 @@ public partial class MapPanel : Control
         _wait.Visible = _atlas.Sheet == null;
         Vector3 me = _atlas.Here;
         string Way(float x, float z) => $"{new Vector2(x - me.X, z - me.Z).Length():0} m, {Gossip.Way(me, new Vector3(x, me.Y, z))}";
-        Set(_aim, View.Pointed is not { } at ? "Survole la carte pour savoir ce qui s'y trouve."
+        Set(_aim, View.Pointed is not { } at ? Controls.OnPad ? "" : "Survole la carte pour savoir ce qui s'y trouve."
             : View.Over is { } m ? $"{m.Name}\n{Way(m.To.X, m.To.Y)}"
             : $"{(Atlas.Seen(_atlas.State, at.X, at.Y) ? WorldGen.BiomeName(_atlas.Gen.BiomeAt(at.X, at.Y)) : "Terre inconnue")}\n{Way(at.X, at.Y)}");
         Waypoint? pin = _atlas.State.Pin;
-        Set(_pin, pin == null ? "Aucun. Clique sur la carte : la direction s'affichera en haut de l'écran." : $"{pin.Name}\n{Way(pin.X, pin.Z)}");
+        Set(_pin, pin == null ? "Aucun. Pose-le sur la carte : la direction s'affichera en haut de l'écran." : $"{pin.Name}\n{Way(pin.X, pin.Z)}");
         if (_marked != (pin != null) || _remove.Disabled == (pin != null)) { _marked = pin != null; _remove.Disabled = !_marked; }
     }
+
+    public bool Press(JoyButton b) => View.Press(b);
+    public string PadHint => $"[{Controls.PadName(JoyButton.A)}] poser ou enlever le repère{(_marked ? $"      [{Controls.PadName(JoyButton.X)}] le retirer" : "")}";
 
     private static void Set(Label l, string text) { if (l.Text != text) l.Text = text; }
 
@@ -124,11 +127,38 @@ public partial class MapView : Control
     public void Open()
     {
         (_pressed, _dragging, Pointed, Over, _timer) = (null, false, null, null, 0);
+        _cross = null;
         using (Image mask = Image.CreateFromData(Atlas.Cells, Atlas.Cells, false, Image.Format.R8, Atlas.Mask(_atlas.State)))
         using (ImageTexture seen = ImageTexture.CreateFromImage(mask)) _shader.SetShaderParameter("parcouru", seen);
         // Une carte agrandie s'ouvre sur le héros.
         if (_zoom > 1) _focus = Atlas.ToMap(_atlas.Here.X, _atlas.Here.Z);
         Lay();
+    }
+
+    /// <summary>Croix que promène la manette ; rien à la souris.</summary>
+    private Vector2? _cross;
+
+    /// <summary>Le stick gauche promène la croix, et la carte suit quand elle touche un bord. Le stick droit zoome.</summary>
+    private void Glide(float dt)
+    {
+        Vector3 here = _atlas.Here;
+        Vector2 at = _cross ?? ToSheet(new Vector2(here.X, here.Z)), push = Controls.Move * 420 * dt, want = at + push;
+        Vector2 kept = want.Clamp(Vector2.One * 24, Size - Vector2.One * 24);
+        if (_cross != null && push == Vector2.Zero && Controls.Gaze.Y == 0) { Aim(at); return; }
+        if (push != Vector2.Zero && want != kept) { _focus += (want - kept) / (Size * _zoom); Lay(); }
+        _cross = kept;
+        if (Controls.Gaze.Y != 0) Zoom(kept, MathF.Exp(-Controls.Gaze.Y * 1.8f * dt));
+        Aim(kept);
+        _ink.QueueRedraw();
+    }
+
+    public bool Press(JoyButton b)
+    {
+        if (b == JoyButton.A && _cross is { } at) Place(at);
+        else if (b == JoyButton.X && _atlas.State.Pin != null) { _atlas.Unpin(); Sfx.Play("clic"); }
+        else return false;
+        _ink.QueueRedraw();
+        return true;
     }
 
     private void Lay()
@@ -146,6 +176,7 @@ public partial class MapView : Control
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
+        if (Controls.OnPad) Glide((float)delta);
         if (_sheet.Texture != _atlas.Sheet) _sheet.Texture = _atlas.Sheet;
         if ((_timer -= delta) > 0) return;
         _timer = 0.2;
@@ -157,6 +188,7 @@ public partial class MapView : Control
     {
         if (e is InputEventMouseMotion move)
         {
+            _cross = null;
             if (_pressed is { } from && !_dragging) _dragging = move.Position.DistanceTo(from) > 6;
             if (_dragging) { _focus -= move.Relative / (Size * _zoom); Lay(); }
             Aim(move.Position);
@@ -284,6 +316,12 @@ public partial class MapView : Control
                 DrawDashedLine(at, foot, new Color(AtlasKeeper.PinTint, 0.8f), 2, 7);
                 Flag(this, foot, 1.15f, AtlasKeeper.PinTint);
             }
+            if (Controls.OnPad && view._cross is { } cross)
+                foreach (Vector2 d in new[] { Vector2.Up, Vector2.Down, Vector2.Left, Vector2.Right })
+                {
+                    DrawLine(cross + d * 6, cross + d * 17, new Color(0.07f, 0.06f, 0.05f), 6);
+                    DrawLine(cross + d * 7, cross + d * 16, UiKit.Gold, 3);
+                }
             if (view.Over is { } over) Caption(view.ToSheet(over.At) + new Vector2(0, 27), over.Name, 16);
 
             // Rose des vents et échelle.

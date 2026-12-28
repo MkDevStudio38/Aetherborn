@@ -87,6 +87,11 @@ public partial class MountKeeper : Node3D
     {
         if (!e.IsActionPressed(Controls.Whistle) || !_player.Controllable || _player.Dead) return;
         GetViewport().SetInputAsHandled();
+        Whistle();
+    }
+
+    public void Whistle()
+    {
         if (_player.Riding) { Sfx.At("cheval", _player.GlobalPosition + Vector3.Up * 1.5f, 0.5f); return; }
         if (Horseback is { Coming: true }) return;
         Sfx.Play("siffler", 0.8f);

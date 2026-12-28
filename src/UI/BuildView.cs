@@ -46,7 +46,9 @@ public partial class BuildView : Control
         _info = UiKit.Label("", 15, UiKit.Muted);
         var gap = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         string K(string a) => Controls.Label(a);
-        Label keys = UiKit.Label($"Clic gauche : poser      Clic droit : démonter, tout est rendu      Molette : pièce      {K(Controls.NextSpell)} : tourner      {K(Controls.Matter)} : matière      {K(Controls.Build)} : finir", 14, UiKit.Muted);
+        Label keys = UiKit.Label("", 14, UiKit.Muted).Keyed(l => l.Text = string.Join("      ", $"{Controls.Cap(K(Controls.Attack))} : poser", $"{K(Controls.Use)} : démonter, tout est rendu",
+            Controls.OnPad ? $"{K(Controls.SlotBack)} ou droite : pièce      {K(Controls.Smash)}, {K(Controls.Cast)} : famille" : "molette : pièce",
+            $"{K(Controls.NextSpell)} : tourner", $"{K(Controls.Matter)} : matière", $"{(Controls.OnPad ? K(Controls.Dodge) : K(Controls.Build))} : finir"));
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         var page = UiKit.Column(8).With(tabs, _cards, UiKit.Row(12).With(_name, _matter, gap, _cost), _info, keys);
         page.CustomMinimumSize = new Vector2(830, 0);
@@ -110,7 +112,7 @@ public partial class BuildView : Control
         if (!Visible) return;
         string why = _builder.Current is { } o ? o.Why ?? "" : _builder.Hint;
         if (why != _whyText) _why.Text = _whyText = why;
-        string aimed = (_builder.Aimed.Part?.Def ?? _builder.Aimed.Thing?.Def)?.Name is { } name ? $"[clic droit] démonter : {name}" : "";
+        string aimed = (_builder.Aimed.Part?.Def ?? _builder.Aimed.Thing?.Def)?.Name is { } name ? $"[{Controls.Label(Controls.Use)}] démonter : {name}" : "";
         if (_aimed.Text != aimed) _aimed.Text = aimed;
     }
 }

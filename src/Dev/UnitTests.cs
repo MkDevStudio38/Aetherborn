@@ -55,6 +55,7 @@ public static partial class UnitTests
         Charts();
         Fluidity();
         Updating();
+        Handling();
         GD.Print($"{_passed} réussis, {_failed} échoués");
         game.GetTree().Quit(_failed == 0 ? 0 : 1);
     }

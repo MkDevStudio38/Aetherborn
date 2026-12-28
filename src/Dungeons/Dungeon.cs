@@ -194,7 +194,7 @@ public partial class Dungeon : Node3D
         if (_player.LearnSpell(e))
         {
             _announce($"Sort appris : {Spells.Of(e).Name}");
-            _events.OnMessage($"Lance-le avec le {Controls.Label(Controls.Use)} ou la touche {Controls.Label(Controls.Cast)}.");
+            _events.OnMessage($"Lance-le avec {Controls.Named(Controls.Use)} ou {Controls.Named(Controls.Cast)}.");
             _events.OnFeat("autel");
         }
         else _player.Refill();
@@ -210,7 +210,7 @@ public partial class Dungeon : Node3D
     private void Award(int points)
     {
         _player.Skills.Award(points);
-        _events.OnMessage($"+{points} point{(points > 1 ? "s" : "")} de compétence (touche {Controls.Label(Controls.Skills)})");
+        _events.OnMessage($"+{points} point{(points > 1 ? "s" : "")} de compétence [{Controls.Label(Controls.Skills)}]");
         Sfx.Play("niveau");
     }
 

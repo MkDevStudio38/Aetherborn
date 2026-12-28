@@ -8,7 +8,7 @@ public sealed class Settings
     private const string File = "user://options.cfg";
     /// <summary>0 = légère, 1 = moyenne, 2 = haute.</summary>
     public int Quality = 1;
-    public float RenderScale = 1f, Sensitivity = 1f, Volume = 0.7f, MusicVolume = 0.6f;
+    public float RenderScale = 1f, Sensitivity = 1f, PadSensitivity = 1f, Volume = 0.7f, MusicVolume = 0.6f;
     public bool Fullscreen, InvertY;
     /// <summary>Baisse la finesse de l'image 3D quand la carte graphique ne suit plus.</summary>
     public bool AutoScale = true;
@@ -29,10 +29,12 @@ public sealed class Settings
         s.AutoScale = (bool)c.GetValue("video", "echelle_auto", s.AutoScale);
         s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
+        s.PadSensitivity = (float)c.GetValue("jeu", "manette", s.PadSensitivity);
         s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
         s.AutoUpdate = (bool)c.GetValue("jeu", "maj_auto", s.AutoUpdate);
         s.Volume = (float)c.GetValue("son", "volume", s.Volume);
         s.MusicVolume = Math.Clamp((float)c.GetValue("son", "musique", s.MusicVolume), 0f, 1f);
+        Controls.Read(c);
         return s;
     }
 
@@ -44,10 +46,12 @@ public sealed class Settings
         c.SetValue("video", "echelle_auto", AutoScale);
         c.SetValue("video", "plein_ecran", Fullscreen);
         c.SetValue("jeu", "souris", Sensitivity);
+        c.SetValue("jeu", "manette", PadSensitivity);
         c.SetValue("jeu", "inverser_y", InvertY);
         c.SetValue("jeu", "maj_auto", AutoUpdate);
         c.SetValue("son", "volume", Volume);
         c.SetValue("son", "musique", MusicVolume);
+        Controls.Write(c);
         c.Save(File);
     }
 

@@ -77,6 +77,11 @@ public partial class Builder : Node3D
         Changed?.Invoke();
     }
 
+    private void Open(PartGroup g) => Choose(In(g)[_last.GetValueOrDefault(g)]);
+
+    /// <summary>Famille de pièces suivante ou précédente.</summary>
+    private void Shift(int by) => Open((PartGroup)Mathf.PosMod((int)Group + by, Enum.GetValues<PartGroup>().Length));
+
     public void Turn() => _turn = (_turn + 1) % 24;
 
     public override void _UnhandledInput(InputEvent e)
@@ -86,17 +91,19 @@ public partial class Builder : Node3D
         else if (e.IsActionPressed(Controls.Use)) TakeDown();
         else if (e.IsActionPressed(Controls.NextSpell)) { Turn(); Sfx.Play("clic", 0.5f); }
         else if (e.IsActionPressed(Controls.Matter)) { if (Def.Finishes.Length > 1) { NextFinish(); Sfx.Play("clic", 0.5f); } }
-        else if (e.IsActionPressed(Controls.Cast)) { }
-        else if (e is InputEventMouseButton { Pressed: true, CtrlPressed: false, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } b)
+        else if (Controls.OnPad && e.IsActionPressed(Controls.Dodge)) Toggle();
+        else if (e.IsActionPressed(Controls.Cast)) Shift(1);
+        else if (e.IsActionPressed(Controls.Smash)) Shift(-1);
+        else if (Controls.Step(e) is not 0 and int step)
         {
             PartDef[] all = In(Group);
-            Choose(all[Mathf.PosMod(Array.IndexOf(all, Def) + (b.ButtonIndex == MouseButton.WheelUp ? -1 : 1), all.Length)]);
+            Choose(all[Mathf.PosMod(Array.IndexOf(all, Def) + step, all.Length)]);
         }
         else
         {
             int slot = Enumerable.Range(0, Items.Inventory.HotbarSize).FirstOrDefault(i => e.IsActionPressed(Controls.Slot(i)), -1);
             if (slot < 0) return;
-            if (slot < Enum.GetValues<PartGroup>().Length) Choose(In((PartGroup)slot)[_last.GetValueOrDefault((PartGroup)slot)]);
+            if (slot < Enum.GetValues<PartGroup>().Length) Open((PartGroup)slot);
         }
         GetViewport().SetInputAsHandled();
     }

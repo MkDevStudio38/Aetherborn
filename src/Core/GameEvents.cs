@@ -53,7 +53,7 @@ public sealed class Objectives
         new("Un ermite campe tout près, suis la boussole : apprends à faire des outils", "learn", "outils", 1),
         new("Fabrique une hache de pierre", "craft", "hache", 1),
         new("Fabrique une pioche de pierre", "craft", "pioche", 1),
-        new("Terrasse un monstre. Ton bâton pare aussi : maintiens le clic droit", "kill", "*", 1),
+        new("Terrasse un monstre. Ton bâton pare aussi : maintiens {le:utiliser}", "kill", "*", 1),
         new("Retourne voir l'ermite : il sait tailler des armes", "learn", "armes", 1),
         new("Fabrique une épée de pierre", "craft", "epee", 1),
         // Le premier village.
@@ -127,7 +127,7 @@ public sealed class Objectives
     public static IEnumerable<string> Path => Steps.Where(s => s.Kind == "learn").Select(s => s.Target);
 
     public string Text => Index >= Steps.Length ? "Explore l'île librement"
-        : Steps[Index].Count > 1 ? $"{Steps[Index].Text}  {Math.Min(Done(Steps[Index]), Steps[Index].Count)}/{Steps[Index].Count}" : Steps[Index].Text;
+        : Core.Controls.Fill(Steps[Index].Text) + (Steps[Index].Count > 1 ? $"  {Math.Min(Done(Steps[Index]), Steps[Index].Count)}/{Steps[Index].Count}" : "");
 
     private void Report(string kind, string target, int n)
     {

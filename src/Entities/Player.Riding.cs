@@ -121,7 +121,7 @@ public partial class Player
     private void Ride(float dt)
     {
         bool active = Controllable && !Dead;
-        Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
+        Vector2 input = active ? Controls.Move : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
         _sinceSprint += dt;
@@ -134,7 +134,7 @@ public partial class Player
             float off = Mathf.AngleDifference(Heading, MathF.Atan2(-dir.X, -dir.Z)), rate = Mathf.Lerp(4.6f, 2.1f, Math.Clamp(_gait / GallopSpeed, 0, 1));
             bend = Math.Clamp(off * 6, -rate, rate);
             Heading = Mathf.Wrap(Heading + bend * dt, -MathF.PI, MathF.PI);
-            bool gallop = Input.IsActionPressed(Controls.Sprint) && !_swimming && !Guarding && _casting < 0;
+            bool gallop = Hurried(input) && !_swimming && !Guarding && _casting < 0;
             want = (_swimming ? SwimSpeed * 1.15f : gallop ? GallopSpeed : TrotSpeed) * MathF.Min(1, input.Length()) * Math.Clamp(MathF.Cos(off) + 0.25f, 0.18f, 1);
         }
         _gait = Mathf.MoveToward(_gait, want, dt * (want > _gait ? 7.5f : 13));

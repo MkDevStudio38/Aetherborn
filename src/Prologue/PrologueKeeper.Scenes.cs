@@ -197,7 +197,7 @@ public partial class PrologueKeeper
         _set.AddChild(saddle);
         await Talk(_master, Script.WakeUp(_elder));
 
-        _view.Tips(($"{K(Controls.Forward)} {K(Controls.Left)} {K(Controls.Back)} {K(Controls.Right)}", "te déplacer"), ("souris", "regarder"), (K(Controls.Interact), "prendre, parler, utiliser"));
+        _view.Tips((() => Controls.Moves, "te déplacer"), (() => Controls.Looks, "regarder"), (() => K(Controls.Interact), "prendre, parler, utiliser"));
         Aim("Prends une brassée de foin", At(Aubeclaire.Hay), "Foin");
         await Use("prendre une brassée de foin", Aubeclaire.Hay + V(0, 0.4f, 0.3f), 2.4f);
         P.Carry(Aubeclaire.Armful());
@@ -239,7 +239,7 @@ public partial class PrologueKeeper
         Scholar();
         Actor captain = Captain(V(-4.7f, 0, 15.4f), 1.2f);
         Actor colin = Put(Cast.Colin(), Script.Recruit, V(-11.0f, 0, 14.6f), -1.2f, Script.ColinBarks);
-        _view.Tips((K(Controls.Sprint), "courir"), (K(Controls.Jump), "sauter"));
+        _view.Tips((() => K(Controls.Sprint), "courir"), (() => K(Controls.Jump), "sauter"));
         await Meet(captain, "Parle à la capitaine Bertille, au terrain d'exercice");
         _view.Tips();
         await Talk(captain, Script.Drill);
@@ -250,7 +250,7 @@ public partial class PrologueKeeper
         Wield();
 
         foreach (Vector3 d in Aubeclaire.Dummies) Foe(MonsterKind.Dummy, d, Aubeclaire.Drill);
-        _view.Tips((K(Controls.Attack), "frapper"));
+        _view.Tips((() => K(Controls.Attack), "frapper"));
         int left = 3;
         await Until(() =>
         {
@@ -272,7 +272,7 @@ public partial class PrologueKeeper
         foe.Wake();
         (_parries, _perfect) = (0, false);
         bool praised = false;
-        _view.Tips((K(Controls.Use), "maintenir pour parer, face à lui"));
+        _view.Tips((() => K(Controls.Use), "maintenir pour parer, face à lui"));
         await Until(() =>
         {
             Aim($"Pare les coups de Colin  {Math.Min(_parries, 3)}/3");
@@ -281,7 +281,7 @@ public partial class PrologueKeeper
         });
         foe.Warded = false;
         _hud.Say(Script.Captain, Script.Strike);
-        _view.Tips((K(Controls.Use), "parer"), (K(Controls.Attack), "puis frapper"));
+        _view.Tips((() => K(Controls.Use), "parer"), (() => K(Controls.Attack), "puis frapper"));
         Aim("Rends ses coups à Colin");
         Vector3 fell = default;
         await Until(() => { if (Standing(foe)) { fell = foe.GlobalPosition; return false; } return true; });
@@ -542,7 +542,7 @@ public partial class PrologueKeeper
         Open(false);
         Mood = Mood.Beast;
         Aim("Fuis par l'escalier, derrière le trône", At(Aubeclaire.Stairs), "Escalier");
-        _view.Tips((K(Controls.Sprint), "courir"));
+        _view.Tips((() => K(Controls.Sprint), "courir"));
         Nag();
         await Use("descendre l'escalier", Aubeclaire.Stairs + V(0, 0.4f, 0.4f), 2.1f);
         _view.Tips();
@@ -609,7 +609,7 @@ public partial class PrologueKeeper
             bread.QueueFree();
             loaf.QueueFree();
             P.Gain("pain", 2);
-            _events.OnMessage($"Pour manger : choisis le pain dans la barre, puis {K(Controls.Use)}.");
+            _events.OnMessage($"Pour manger : choisis le pain dans la barre, puis {Controls.Named(Controls.Use)}.");
         }) { Position = Cellars.Bread, Reach = 1.8f };
         _set.AddChild(bread);
 
@@ -660,7 +660,7 @@ public partial class PrologueKeeper
             }
             Sfx.Play("enclume");
             Sfx.Play("rune", 0.8f);
-            _view.Tips((K(Controls.Use), "parer"), (K(Controls.Attack), "frapper"));
+            _view.Tips((() => K(Controls.Use), "parer"), (() => K(Controls.Attack), "frapper"));
             await Until(() => { int left = _foes.Count(Standing); Aim(left > 1 ? $"Des armures s'éveillent : défends-toi ({left})" : "Une armure s'éveille : défends-toi"); return left == 0; });
             await Wait(1.1f);
         }

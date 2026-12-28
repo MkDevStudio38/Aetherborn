@@ -28,7 +28,7 @@ public partial class SkillPanel : Control
         spells.CustomMinimumSize = new Vector2(400, 0);
         spells.AddChild(UiKit.Label("Sorts", 24, UiKit.Gold, true));
         foreach (Element e in Elements.All) spells.AddChild(SpellRow(e));
-        Label hint = UiKit.Label($"Un élément blesse davantage son opposé : feu et eau, terre et air. {Controls.Label(Controls.NextSpell)} change de sort en jeu.", 15, UiKit.Muted);
+        Label hint = UiKit.Label("", 15, UiKit.Muted).Keyed(l => l.Text = $"Un élément blesse davantage son opposé : feu et eau, terre et air. [{Controls.Label(Controls.NextSpell)}] change de sort en jeu.");
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         spells.AddChild(hint);
 

@@ -130,7 +130,7 @@ public partial class RecipeBook : Control
         _pieces = UiKit.Column(6);
         _pieces.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(940, 420), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        return UiKit.Column(8).With(QuestView.Text($"Ces pièces se posent dehors : la touche {Controls.Label(Controls.Build)} ouvre la construction. Démonter une pièce rend tous ses matériaux.", 16, UiKit.Muted, 930), scroll.With(_pieces));
+        return UiKit.Column(8).With(QuestView.Text("", 16, UiKit.Muted, 930).Keyed(l => l.Text = $"Ces pièces se posent dehors : [{Controls.Label(Controls.Build)}] ouvre la construction. Démonter une pièce rend tous ses matériaux."), scroll.With(_pieces));
     }
 
     private void Price()
