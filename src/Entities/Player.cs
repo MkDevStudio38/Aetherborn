@@ -361,6 +361,7 @@ public partial class Player : CharacterBody3D
             if (!Controllable || Dead || Building || Dodging || !(asked || Input.IsActionPressed(Controls.Attack))) return;
             if (InHand?.Def.Consumable == true) { if (asked) Consume(Slot); return; }
             if (Stamina < 4) return;
+            if (asked && InHand is { Broken: true } spent) TellBroken(spent);
             _swing = 0;
             _smash = _struck = false;
             _body.Blow = NextBlow();
@@ -375,7 +376,7 @@ public partial class Player : CharacterBody3D
 
     private void Strike()
     {
-        ItemDef? tool = InHand?.Def;
+        ItemDef? tool = Tool;
         float damage = (tool?.Damage ?? 3) * MeleePower;
         Vector3 forward = -_yaw.GlobalBasis.Z;
         bool hit = false;
@@ -392,7 +393,8 @@ public partial class Player : CharacterBody3D
             if (_smash) g.Stun(1.1f);
             hit = true;
         }
-        if (hit | SmashUrns(forward) || Riding) return;          // le reste se travaille les pieds au sol
+        if (hit | SmashUrns(forward)) { StrainHand(_smash ? 2 : 1); return; }
+        if (Riding) return;          // le reste se travaille les pieds au sol
         if (Farm?.Work(tool, forward, damage) == true) return;
         if (FindTarget() is { } prop) { Harvest(prop, tool); return; }
         if (tool?.Tool == ToolKind.Pickaxe) DigTerrain(tool);
@@ -414,6 +416,7 @@ public partial class Player : CharacterBody3D
         p.Damage += kind != ToolKind.None && right ? (tier >= 3 ? 14f : tier >= 2 ? 7.5f : 4f) * Jobs.Vigour(p.Type) : 1.8f;
         Sfx.Play(def.Pickable ? "ramasser" : def.Needs == ToolKind.Pickaxe ? "pierre" : "bois");
         Effects.Burst(_world, at + (GlobalPosition - p.Position).Normalized() * def.Radius, def.ChipColor, def.Pickable ? 5 : 10);
+        if (!def.Pickable) StrainHand();
         if (p.Damage < def.Health) return;
         Effects.Fell(_world, p, p.Position - GlobalPosition);
         _world.RemoveProp(p);
@@ -446,6 +449,7 @@ public partial class Player : CharacterBody3D
             case DigResult.House: _events.OnMessage("Creuser ici ferait tomber ta maison."); return;
             case DigResult.NotLoaded: return;
         }
+        StrainHand();
         Farm?.Dug(hit, radius);
         bool stone = depth > 3f;
         Sfx.Play(stone ? "pierre" : "terre");
@@ -525,6 +529,7 @@ public partial class Player : CharacterBody3D
         Parry parry = Block(ref amount, ref push, foe, heavy);
         if (parry == Parry.Perfect) return parry;
         amount *= 1 - Armor / 100;
+        if (push != Vector3.Zero && parry == Parry.None) StrainArmor(heavy ? 2 : 1);
         Health -= amount;
         _sinceHurt = 0;
         _knock = push * 2f;

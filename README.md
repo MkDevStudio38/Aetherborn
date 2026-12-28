@@ -86,6 +86,7 @@ Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 - Des points de compétences gagnés dans les donjons, à répartir entre neuf compétences.
 - De l'équipement à porter : tête, torse, pieds, amulette et armes élémentaires.
 - Quatre boucliers, pour parer les coups et les traits magiques, ou les renvoyer en levant le bouclier au dernier moment.
+- Une usure des outils, armes, boucliers et armures : une jauge montre leur état, un message prévient avant la fin. Un objet hors d'usage n'est jamais perdu, il se répare avec des matériaux ou chez un forgeron.
 - Trois arcs et trois sortes de flèches, à fabriquer ou à acheter. Le carquois en tient vingt-quatre de chaque sorte, et celles qui ne se brisent pas se ramassent.
 - Cinq villages par île, bâtis selon la région. Une petite maison sur la boussole montre le plus proche.
 - Des maisons où l'on entre : foyers, grange et auberge, avec leurs habitants le soir. Un lit s'y loue pour la nuit.
@@ -230,6 +231,15 @@ Les poses s'appliquent dans l'ordre de `Humanoid.Animate`, chacune par-dessus le
 Levé moins d'un quart de seconde avant le coup, il l'annule, déséquilibre l'attaquant et renvoie les traits à leur tireur. Les coups au sol et les charges s'amortissent, sans parade parfaite.
 `Player.TakeDamage` lit la direction du coup dans son élan : une nouvelle attaque se pare d'elle-même si son élan va de l'attaquant vers le héros.
 `--essai --bouclier` vérifie tout, et photographie les modèles avec `--images=dossier`. `--garde=1` avec `--melee`, ou `--garde=bouclier_fer` avec `--fauve`, fait combattre le robot au bouclier.
+
+### Fonctionnement de l'usure
+
+`src/Items/Upkeep.cs` contient toutes les règles : pour chaque équipement, les coups qu'il supporte et les matériaux qui le remettent à neuf. Ajouter un outil, une arme ou une tenue = une ligne de plus, sinon un test échoue. Les bijoux ne s'usent pas.
+Un coup qui porte use l'outil d'un point, un coup dans le vide de rien. Un coup paré use le bouclier, sauf parade parfaite ; un coup reçu use chaque pièce d'armure ; un sort use le bâton d'éther.
+Hors d'usage, un objet reste dans le sac, mais ne donne plus rien : `Player.Tool` est alors vide, et `Equipment.Sum` l'ignore. Lire `Tool`, et non `InHand.Def`, pour savoir ce que l'objet en main permet de faire.
+L'usure est portée par `ItemStack.Wear` : déplacer ou copier un objet doit la garder (`ItemStack.Copy`). Une partie d'avant la 0.27 reprend avec un équipement neuf, et rien ne s'use pendant le préambule.
+Le forgeron demande jusqu'à 30 % du prix d'achat, et un objet usé se revend jusqu'à moitié moins cher.
+`--essai --usure` vérifie tout, et photographie les écrans avec `--images=dossier`.
 
 ### Fonctionnement de l'arc
 

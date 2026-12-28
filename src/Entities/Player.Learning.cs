@@ -105,7 +105,7 @@ public partial class Player
     private void AskSmash()
     {
         if (!Lore.Has(Lessons.Smash)) { _events.OnMessage("Ce coup-là s'apprend auprès d'un vétéran."); return; }
-        if (_swing >= 0 || _casting >= 0 || Dodging || Building || _climbing || _swimming || InHand?.Def.Tool is null or ToolKind.None or ToolKind.Bow) return;
+        if (_swing >= 0 || _casting >= 0 || Dodging || Building || _climbing || _swimming || Tool?.Tool is null or ToolKind.None or ToolKind.Bow) return;
         if (Stamina < SmashCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
         Stamina -= SmashCost * Effort;
         (_smash, _swing, _struck, _raised, _sinceSprint) = (true, 0, false, -1, 0);

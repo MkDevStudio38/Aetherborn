@@ -35,7 +35,7 @@ public static partial class UnitTests
         // --part=1/4 : un quart des vérifications, pour les lancer côte à côte.
         Action[] all =
         [
-            Worlds, Isles, Terrain, Bags, Saves, Dungeons, Places, Rooms, Trading, () => Tell(Layout.Single), () => Tell(Layout.Archipelago), Bowmanship, Strongholds, Trades, Husbandry, Chests, Heroes, Prowlers, Homesteads, Feast, Tunes, Charts, Fluidity, Updating, Handling,
+            Worlds, Isles, Terrain, Bags, Wearing, Saves, Dungeons, Places, Rooms, Trading, () => Tell(Layout.Single), () => Tell(Layout.Archipelago), Bowmanship, Strongholds, Trades, Husbandry, Chests, Heroes, Prowlers, Homesteads, Feast, Tunes, Charts, Fluidity, Updating, Handling,
         ];
         int[] part = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--part="))?[7..].Split('/').Select(int.Parse).ToArray() ?? [1, 1];
         for (int i = part[0] - 1; i < all.Length; i += part[1]) all[i]();

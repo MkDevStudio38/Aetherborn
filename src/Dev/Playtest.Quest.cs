@@ -216,7 +216,7 @@ public partial class Playtest
                     break;
                 case GoalKind.Hold:
                     // Une meute se tient en armure, comme dans les longs récits.
-                    foreach (string id in new[] { "casque_fer", "plastron_fer", "bottes_fer" }.Where(id => P.Worn.Values.All(w => w?.Id != id)))
+                    foreach (string id in new[] { "casque_fer", "plastron_fer", "bottes_fer" }.Where(id => P.Worn[Items.Catalog.Items[id].Slot]?.Id != id))
                     {
                         P.Bag.Add(id, 1);
                         P.UseSlot(Array.FindIndex(P.Bag.Slots, x => x?.Id == id));

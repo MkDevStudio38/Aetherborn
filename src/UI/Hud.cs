@@ -344,7 +344,7 @@ public partial class Hud : Control
         if (_player.Near is { } near) return $"[{Controls.Label(Controls.Interact)}] {near.Prompt}";
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
-            return t.Def.Pickable ? $"{t.Def.Name}  [{Controls.Label(Controls.Interact)}] ramasser" : t.Def.Needs == ToolKind.Pickaxe && _player.InHand?.Def.Tool != ToolKind.Pickaxe ? $"{t.Def.Name} (pioche nécessaire)" : t.Def.Name;
+            return t.Def.Pickable ? $"{t.Def.Name}  [{Controls.Label(Controls.Interact)}] ramasser" : t.Def.Needs == ToolKind.Pickaxe && _player.Tool?.Tool != ToolKind.Pickaxe ? $"{t.Def.Name} (pioche nécessaire)" : t.Def.Name;
         if (_player.InHand?.Def is { Slot: EquipSlot.Shield } s && _player.Shield == null) return $"[{Controls.Label(Controls.Use)}] porter : {s.Name}";
         return _player.InHand?.Def is { Consumable: true } f ? $"[{Controls.Label(Controls.Use)}] consommer : {f.Name}" : "";
     }

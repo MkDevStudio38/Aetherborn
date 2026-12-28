@@ -12,7 +12,7 @@ namespace Aetherborn.UI;
 /// <summary>Étal d'un marchand : acheter, vendre ou troquer.</summary>
 public partial class TradePanel : Control
 {
-    private enum Tab { Buy, Sell, Swap }
+    private enum Tab { Buy, Sell, Swap, Mend }
 
     private Player _player = null!;
     private GameEvents _events = null!;
@@ -46,7 +46,7 @@ public partial class TradePanel : Control
         var gap = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         purses.With(CoinIcon(26), _gold = UiKit.Label("", 19, UiKit.Gold, false, true), gap, _purse = UiKit.Label("", 16, UiKit.Muted), _learn = UiKit.Button("", () => Learn(_stall!)));
         var tabs = UiKit.Row(8);
-        foreach ((Tab tab, string text) in new[] { (Tab.Buy, "Acheter"), (Tab.Sell, "Vendre"), (Tab.Swap, "Troquer") })
+        foreach ((Tab tab, string text) in new[] { (Tab.Buy, "Acheter"), (Tab.Sell, "Vendre"), (Tab.Swap, "Troquer"), (Tab.Mend, "Réparer") })
         {
             Button b = UiKit.Button(text, () => Choose(tab));
             b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -72,6 +72,7 @@ public partial class TradePanel : Control
         int lessons = Lessons(stall);
         _learn.Visible = lessons > 0;
         _learn.Text = lessons > 1 ? $"Apprendre ({lessons} savoirs)" : "Apprendre un savoir";
+        _tabs[Tab.Mend].Visible = stall.Kind == Merchant.Smith;
         Visible = true;
         Choose(Tab.Buy);
     }
@@ -106,9 +107,10 @@ public partial class TradePanel : Control
                 List<Ware> mine = [.. _player.Bag.Slots.Where(s => s != null).Select(s => s!.Id).Distinct().Where(id => Market.Wants(_stall.Kind, id)).Select(id => Market.Of(id)!)];
                 foreach (Ware w in mine)
                 {
-                    int have = _player.Bag.CountOf(w.Item), price = Market.Offer(_stall.Kind, w);
+                    int have = _player.Bag.CountOf(w.Item), price = _stall.Pays(_player.Bag, w);
+                    ItemStack? old = _player.Bag.Oldest(w.Item);
                     bool can = have >= w.Lot && _stall.Purse >= price;
-                    string about = have < w.Lot ? $"Tu en as {have}, il en faut {w.Lot}" : _stall.Purse < price ? "Le marchand n'a plus assez d'or" : $"Tu en as {have}";
+                    string about = have < w.Lot ? $"Tu en as {have}, il en faut {w.Lot}" : _stall.Purse < price ? "Le marchand n'a plus assez d'or" : old is { Wear: > 0 } ? $"Tu en as {have}, l'usure en baisse le prix" : $"Tu en as {have}";
                     Control buttons = UiKit.Row(6).With(Deal("Vendre", can, () => _stall.Sell(_player.Bag, w)), Deal("Tout", can && have >= w.Lot * 2, () => SellAll(w)));
                     _list.AddChild(Row(w.Item, w.Lot, about, Price(price, true), buttons));
                 }
@@ -120,6 +122,17 @@ public partial class TradePanel : Control
                     _ => "Le marchand prend presque tout. Le forgeron et l'herboriste paient mieux ce qu'ils connaissent.",
                 }));
                 break;
+            case Tab.Mend:
+                List<ItemStack> damaged = _player.Damaged;
+                int all = damaged.Sum(Stall.Fee);
+                if (damaged.Count > 1) _list.AddChild(UiKit.Row(12).With(Fill(UiKit.Label("Tout remettre à neuf", 18, null, false, true)), Price(all, gold >= all), Deal("Tout réparer", gold >= all, () => MendAll(damaged)), new Control { CustomMinimumSize = new Vector2(6, 0) }));
+                foreach (ItemStack s in damaged)
+                {
+                    int fee = Stall.Fee(s);
+                    _list.AddChild(Row(s.Id, 1, WearBar.State(s), Price(fee, gold >= fee), Deal("Réparer", gold >= fee, () => MendAll([s]))));
+                }
+                _list.AddChild(Note(damaged.Count == 0 ? "Tout ton équipement est en parfait état." : "Le prix dépend de l'usure. Avec les bons matériaux, tu peux aussi réparer toi-même depuis ton sac."));
+                break;
             default:
                 foreach ((Barter b, bool left) in _stall.Swaps)
                     _list.AddChild(Row(b.Result, b.Count, left ? "" : "Déjà conclu, reviens demain", Cost(b),
@@ -128,6 +141,17 @@ public partial class TradePanel : Control
                 break;
         }
     }
+
+    private Deal MendAll(List<ItemStack> pieces)
+    {
+        foreach (ItemStack s in pieces)
+            if (_stall!.Repair(_player.Bag, s) is var deal && deal != Villages.Deal.Done) return deal;
+        _player.Worn.Touch();
+        Sfx.Play("enclume", 0.7f);
+        return Villages.Deal.Done;
+    }
+
+    private static Label Fill(Label l) { l.SizeFlagsHorizontal = SizeFlags.ExpandFill; l.SizeFlagsVertical = SizeFlags.ShrinkCenter; return l; }
 
     private Deal SellAll(Ware w)
     {

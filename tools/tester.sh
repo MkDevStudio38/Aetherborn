@@ -18,6 +18,7 @@ godot --headless --fixed-fps 60 -- --essai --foyers
 godot --headless --fixed-fps 60 -- --essai --metiers
 godot --headless --fixed-fps 60 -- --essai --bouclier
 godot --headless --fixed-fps 60 -- --essai --arc
+godot --headless --fixed-fps 60 -- --essai --usure
 godot --headless --fixed-fps 60 -- --essai --savoirs
 godot --headless --fixed-fps 60 -- --essai --recettes
 godot --headless --fixed-fps 60 -- --essai --carte
@@ -35,5 +36,16 @@ godot --headless --fixed-fps 60 -- --essai --ferme
 godot --headless --fixed-fps 60 -- --essai --maison
 godot --headless --fixed-fps 60 -- --essai --monture
 godot --headless --fixed-fps 60 -- --essai --nature
+# Les cinq îles : la traversée, puis les mêmes essais que sur l'île unique.
+for g in 1234 3 991234; do
+  godot --headless --fixed-fps 60 -- --essai --iles --graine=$g
+done
+for essai in --village --savoirs --carte --quetes --chateau --monture --nature --coffres --usure "--donjon --numero=9" "--recits --numero=5"; do
+  godot --headless --fixed-fps 60 -- --essai $essai --archipel
+done
+for n in 8 9; do
+  godot --headless --fixed-fps 60 -- --essai --epreuves --numero=$n --archipel
+  godot --headless --fixed-fps 60 -- --essai --gardiens --numero=$n --manches=2 --archipel
+done
 godot --headless -- --essai --bruits
 godot --headless -- --essai --musique          # en temps réel : le son ne s'accélère pas

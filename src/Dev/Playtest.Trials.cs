@@ -235,7 +235,7 @@ public partial class Playtest
     /// <summary>De vrais duels contre les gardiens, avec l'équipement que l'on a à ce niveau : --gardiens --numero=N --manches=N.</summary>
     private async Task Wardens(int seed, int number)
     {
-        string spell = new Aetherborn.World.WorldGen(seed).Dungeons[number].Element.Id();
+        string spell = new Aetherborn.World.WorldGen(seed, OS.GetCmdlineUserArgs().Contains("--archipel") ? Aetherborn.World.Layout.Archipelago : Aetherborn.World.Layout.Single).Dungeons[number].Element.Id();
         int rounds = int.Parse(Arg("manches") ?? "2"), won = 0;
         for (int round = 0; round < rounds; round++)
         {

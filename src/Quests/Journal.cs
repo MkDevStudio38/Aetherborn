@@ -103,7 +103,7 @@ public sealed class Journal(QuestLog log, Inventory bag, Func<Goal, int> cleared
     {
         if (!log.Active.Contains(a) || !Ready(a) || a.Quest.Choices.Count > 0 && (choice == null || !a.Quest.Choices.Contains(choice))) return false;
         int gold = a.Quest.Gold + (choice?.Gold ?? 0);
-        ItemStack?[] before = [.. bag.Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
+        ItemStack?[] before = [.. bag.Slots.Select(s => s?.Copy())];
         foreach (Goal g in a.Quest.Goals.Where(g => g.Kind == GoalKind.Bring)) bag.Remove(g.Target, g.Count);
         bool room = gold == 0 || bag.Add("or", gold) == 0;
         foreach (SavedStack s in a.Quest.Items.Concat(choice?.Items ?? [])) room = room && (!Catalog.Items.ContainsKey(s.Id) || bag.Add(s.Id, s.Count) == 0);

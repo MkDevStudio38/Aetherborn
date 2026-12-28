@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Aetherborn.Items;
 
@@ -9,6 +10,14 @@ public sealed class ItemStack(string id, int count)
     public string Id { get; } = id;
     public int Count { get; set; } = count;
     public ItemDef Def => Catalog.Items[Id];
+
+    /// <summary>Coups déjà encaissés. Seuls les objets qui ne s'empilent pas s'usent.</summary>
+    public int Wear { get; set; }
+    /// <summary>Solidité restante, de 0 à 1.</summary>
+    public float Solid => Def.Endurance == 0 ? 1 : Math.Clamp(1 - (float)Wear / Def.Endurance, 0, 1);
+    public bool Broken => Def.Endurance > 0 && Wear >= Def.Endurance;
+    public bool Tired => Solid <= Upkeep.Low;
+    public ItemStack Copy() => new(Id, Count) { Wear = Wear };
 }
 
 /// <summary>32 emplacements ; les 8 premiers forment la barre d'action.</summary>
@@ -29,7 +38,8 @@ public sealed class Inventory
     public int CountOf(string id) => Slots.Where(s => s?.Id == id).Sum(s => s!.Count);
 
     /// <summary>Ajoute des objets et renvoie la quantité qui n'a pas trouvé de place.</summary>
-    public int Add(string id, int count)
+    /// <param name="wear">Usure de l'objet, quand on déplace un objet déjà abîmé.</param>
+    public int Add(string id, int count, int wear = 0)
     {
         int max = Catalog.Items[id].MaxStack, over = Math.Max(0, count - Allowance(id));
         count -= over;
@@ -45,7 +55,7 @@ public sealed class Inventory
         {
             if (Slots[i] != null) continue;
             int n = Math.Min(count, max);
-            Slots[i] = new ItemStack(id, n);
+            Slots[i] = new ItemStack(id, n) { Wear = wear };
             count -= n;
         }
         Changed?.Invoke();
@@ -55,12 +65,16 @@ public sealed class Inventory
     /// <summary>Signale une modification faite directement dans <see cref="Slots"/>.</summary>
     public void Touch() => Changed?.Invoke();
 
+    /// <summary>L'exemplaire le plus usé : celui qui part le premier.</summary>
+    public ItemStack? Oldest(string id) => Slots.Where(s => s?.Id == id).MaxBy(s => s!.Wear);
+
     public bool Remove(string id, int count)
     {
         if (CountOf(id) < count) return false;
-        for (int i = Size - 1; i >= 0 && count > 0; i--)
+        // Entre deux objets semblables, le plus usé part le premier.
+        foreach (int i in Enumerable.Range(0, Size).Where(i => Slots[i]?.Id == id).OrderByDescending(i => Slots[i]!.Wear).ThenByDescending(i => i).ToArray())
         {
-            if (Slots[i]?.Id != id) continue;
+            if (count == 0) break;
             int n = Math.Min(count, Slots[i]!.Count);
             if ((Slots[i]!.Count -= n) == 0) Slots[i] = null;
             count -= n;
@@ -105,7 +119,7 @@ public sealed class Inventory
     public bool Exchange(IReadOnlyCollection<(string Item, int Count)> cost, string result, int count)
     {
         if (cost.Any(c => CountOf(c.Item) < c.Count)) return false;
-        ItemStack?[] backup = [.. Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
+        ItemStack?[] backup = [.. Slots.Select(s => s?.Copy())];
         foreach ((string item, int n) in cost) Remove(item, n);
         if (Add(result, count) == 0) return true;
         backup.CopyTo(Slots, 0);
@@ -116,7 +130,7 @@ public sealed class Inventory
     /// <summary>Ajoute plusieurs objets : tous, ou aucun s'ils ne tiennent pas.</summary>
     public bool AddAll(IReadOnlyCollection<(string Item, int Count)> items)
     {
-        ItemStack?[] backup = [.. Slots.Select(s => s == null ? null : new ItemStack(s.Id, s.Count))];
+        ItemStack?[] backup = [.. Slots.Select(s => s?.Copy())];
         if (items.Sum(i => Add(i.Item, i.Count)) == 0) return true;
         backup.CopyTo(Slots, 0);
         Changed?.Invoke();
@@ -130,20 +144,20 @@ public sealed class Inventory
         if (to.Allowance(s.Id) < s.Count) slot = -1;
         if (slot >= 0 && to.Slots[slot] == null) (to.Slots[slot], Slots[from]) = (s, null);
         else if (slot >= 0 && to.Slots[slot] is { } there && there.Id != s.Id) (to.Slots[slot], Slots[from]) = (s, there);
-        else if ((s.Count = to.Add(s.Id, s.Count)) == 0) Slots[from] = null;
+        else if ((s.Count = to.Add(s.Id, s.Count, s.Wear)) == 0) Slots[from] = null;
         Changed?.Invoke();
         to.Changed?.Invoke();
     }
 
-    public List<SavedStack> Save() => [.. Slots.Select((s, i) => (s, i)).Where(p => p.s != null).Select(p => new SavedStack(p.i, p.s!.Id, p.s.Count))];
+    public List<SavedStack> Save() => [.. Slots.Select((s, i) => (s, i)).Where(p => p.s != null).Select(p => new SavedStack(p.i, p.s!.Id, p.s.Count, p.s.Wear))];
 
     public void Load(IEnumerable<SavedStack> saved)
     {
         Array.Clear(Slots);
         foreach (SavedStack s in saved)
-            if (s.Slot is >= 0 and < Size && Catalog.Items.ContainsKey(s.Id)) Slots[s.Slot] = new ItemStack(s.Id, s.Count);
+            if (s.Slot is >= 0 and < Size && Catalog.Items.ContainsKey(s.Id)) Slots[s.Slot] = new ItemStack(s.Id, s.Count) { Wear = Math.Max(0, s.Wear) };
         Changed?.Invoke();
     }
 }
 
-public sealed record SavedStack(int Slot, string Id, int Count);
+public sealed record SavedStack(int Slot, string Id, int Count, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Wear = 0);
