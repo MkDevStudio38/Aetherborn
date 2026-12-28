@@ -108,7 +108,7 @@ public partial class Diagnostic : Control
     }
 
     /// <summary>Sur un téléphone : le modèle, sa version d'Android, et la fluidité minute par minute depuis le début de la partie.</summary>
-    private string Phone() => !Settings.Mobile ? "" : $"\n{OS.GetModelName()}, Android {OS.GetVersion()}, écran {DisplayServer.ScreenGetRefreshRate():0} Hz, {_game.Endurance}";
+    private string Phone() => !Settings.Mobile ? "" : $"\n{OS.GetModelName()}, Android {OS.GetVersion()}, écran {DisplayServer.ScreenGetRefreshRate():0} Hz{(_game.Endurance.Minutes.Count > 0 ? $"\n{_game.Endurance}" : "")}";
 
     /// <summary>Taille réelle des écrans sous Linux : un bureau agrandi fait dessiner plus de points que la dalle n'en montre.</summary>
     private static string Panel()
