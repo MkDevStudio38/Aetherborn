@@ -52,7 +52,7 @@ public partial class UpdateNote : VBoxContainer
             UpdateState.Available => ($"{here}. La version {next} est disponible.", _updater.Next!.Notes, "Télécharger la mise à jour", _updater.Fetch),
             UpdateState.Preparing => ($"Préparation de la version {next}…", "", "", null),
             UpdateState.Downloading => (_text.Text, "", "", null),
-            UpdateState.Ready when Settings.Mobile => ($"La version {next} est prête. Android te demandera de confirmer, puis rouvre le jeu.", _updater.Next!.Notes, "Installer", Install),
+            UpdateState.Ready when Settings.Mobile => ($"La version {next} est prête. Android te demandera de confirmer. Rouvre ensuite le jeu : tes parties t'attendent.", _updater.Next!.Notes, "Installer", Install),
             UpdateState.Ready => ($"La version {next} est prête. Sinon, elle s'installera au prochain lancement.", _updater.Next!.Notes, "Installer et relancer le jeu", Install),
             UpdateState.Failed => ($"La version {next} n'a pas pu s'installer. Ton jeu et tes parties sont intacts.", "", "Ouvrir la page de téléchargement", Browse),
             UpdateState.Locked => ($"La version {next} est disponible, mais le dossier du jeu est protégé. Déplace-le, par exemple dans tes documents.", "", "Ouvrir la page de téléchargement", Browse),

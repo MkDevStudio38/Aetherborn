@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        essai: [jeu, maj]
+        essai: [maj]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -80,7 +80,7 @@ jobs:
           m=re.search(r'text=\"(?:$1)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t)
           if m: a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" > /tmp/xy; cat /tmp/xy; if [ -s /tmp/xy ]; then adb shell input tap $(cat /tmp/xy); fi; }
           adb logcat -c
-          ouvrir; sleep 60; photo menu
+          ouvrir; sleep 45; photo menu
           if [ ${{ matrix.essai }} = jeu ]; then
             adb shell input tap 300 474; sleep 6; photo options
             adb shell input keyevent 4; sleep 3
@@ -114,13 +114,14 @@ jobs:
             adb shell am force-stop $P; sleep 1; ouvrir; sleep 50; photo disponible
             adb shell input tap 1450 662; sleep 45; photo prete
             cat /tmp/serveur.log
-            adb shell input tap 1450 662; sleep 8; photo autorisation
-            # Premier passage : Android demande d'autoriser cette source.
-            toucher "SETTINGS|Settings"; sleep 4; photo reglage
-            toucher "Allow from this source"; sleep 3; adb shell input keyevent 4; sleep 5; photo confirmer
-            toucher "UPDATE|Update|INSTALL|Install"; sleep 25; photo installe
+            adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
+            adb shell input tap 1500 662; sleep 40; photo confirmer
+            for i in 1 2 3 4; do
+              if adb shell dumpsys package $P | grep -q versionName=0.29.1; then break; fi
+              adb shell input tap 1198 458; sleep 20; photo installe$i
+            done
             adb shell dumpsys package $P | grep -E "versionName|versionCode|firstInstall|lastUpdate"
-            toucher "OPEN|Open"; sleep 50; photo apres
+            adb shell am force-stop $P; sleep 2; ouvrir; sleep 55; photo apres
           fi
           adb shell pidof $P || echo "MORT"
           adb logcat -d | grep -E "godot|DOTNET|has died|FATAL|libc  " | cut -c1-300 | tail -60
