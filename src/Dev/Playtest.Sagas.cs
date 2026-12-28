@@ -94,7 +94,7 @@ public partial class Playtest
         if (number == 4)
         {
             await Greet(0, Fellows.Grignote);
-            Check(Q.Company.Count == Fellows.Count, $"tout le monde est à table ({string.Join(", ", Q.Company.Values.Select(f => f.Title))})");
+            Check(Enumerable.Range(Fellows.First, Fellows.Guests).All(Q.Company.ContainsKey), $"tout le monde est à table ({string.Join(", ", Q.Company.Values.Select(f => f.Title))})");
             VillageSite home = W.Gen.Villages[0];
             P.Teleport(home.ToWorld(new Vector2(3.5f, 8.2f), 0.3f), home.Position - home.ToWorld(new Vector2(3.5f, 8.2f)));
             for (int i = 0; i < 3; i++) { P.LookAtPoint(home.ToWorld(Vector2.Zero, 0.9f)); await Physics(8); await Frames(8); }

@@ -57,12 +57,13 @@ public partial class Playtest
         return ok;
     }
 
-    private async Task Slay(Room room, bool magic)
+    private async Task Slay(Room room, bool magic, bool mend = false)
     {
         for (int i = 0; i < 160; i++)
         {
             Monster? m = Monster.Alive(GetTree()).Where(m => !m.Def.Boss && room.Distance(new Vector2(m.Position.X, m.Position.Z)) < 3).MinBy(m => m.GlobalPosition.DistanceTo(P.GlobalPosition));
             if (m == null) return;
+            if (mend) Mend();
             P.LookAtPoint(m.Heart);
             if (magic && P.Ether > 30) { await Press(Key.Q); await Physics(28); }
             else if (m.Heart.DistanceTo(P.GlobalPosition + Vector3.Up) > 2.2f) await Hold(Controls.Forward, 8);
