@@ -130,6 +130,12 @@ public partial class Player : CharacterBody3D
         RefreshHand();
     }
 
+    public void SwitchTorch()
+    {
+        if (Bag.CountOf("torche") == 0) _events.OnMessage("Il te faut une torche : fabrique-la avec du bois et des fibres.");
+        else { SetTorch(!TorchLit); Sfx.Play("clic"); }
+    }
+
     private void SetTorch(bool on)
     {
         TorchLit = on;
@@ -151,29 +157,39 @@ public partial class Player : CharacterBody3D
         else if (e.IsActionPressed(Controls.Dodge)) AskDodge();
         else if (e.IsActionPressed(Controls.Smash)) AskSmash();
         else if (e is InputEventMouseMotion m && Input.MouseMode == Input.MouseModeEnum.Captured) Look(m.ScreenRelative);
-        else if (e is InputEventMouseButton { Pressed: true } b)
-        {
-            int step = b.ButtonIndex == MouseButton.WheelUp ? -1 : b.ButtonIndex == MouseButton.WheelDown ? 1 : 0;
-            if (step == 0) return;
-            if (b.CtrlPressed) _zoom = Math.Clamp(_zoom + step * 0.4f, 1.8f, 7f);
-            else Select(Slot + step);
-        }
-        else if (e.IsActionPressed(Controls.Torch))
-        {
-            if (Bag.CountOf("torche") == 0) _events.OnMessage("Il te faut une torche : fabrique-la avec du bois et des fibres.");
-            else { SetTorch(!TorchLit); Sfx.Play("clic"); }
-        }
+        else if (Controls.Step(e) is not 0 and int step) Select(Slot + step);
+        else if (e is InputEventMouseButton { Pressed: true, CtrlPressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } b) _zoom = Math.Clamp(_zoom + (b.ButtonIndex == MouseButton.WheelUp ? -0.4f : 0.4f), 1.8f, 7f);
+        // À la manette, on ne garde pas le stick enfoncé : un appui lance la course, qui dure tant que l'on avance.
+        else if (Controls.OnPad && e.IsActionPressed(Controls.Sprint)) _hurry = !_hurry;
+        else if (e.IsActionPressed(Controls.Torch)) SwitchTorch();
         else if (e.IsActionPressed(Controls.Interact)) PickUp();
         else
             for (int i = 0; i < Inventory.HotbarSize; i++)
                 if (e.IsActionPressed(Controls.Slot(i))) Select(i);
     }
 
-    public void Look(Vector2 pixels)
+    private bool _hurry;
+
+    /// <summary>Le joueur veut-il courir ? S'arrêter met fin à une course lancée à la manette.</summary>
+    private bool Hurried(Vector2 input)
     {
-        const float Speed = 0.0024f;
-        _yaw.RotateY(-pixels.X * Speed * _settings.Sensitivity);
-        _pitch = Math.Clamp(_pitch - pixels.Y * Speed * _settings.Sensitivity * (_settings.InvertY ? -1 : 1), -1.35f, 1.1f);
+        if (input.Length() < 0.3f || !Controls.OnPad) _hurry = false;
+        return _hurry || !Controls.OnPad && Input.IsActionPressed(Controls.Sprint);
+    }
+
+    public void Look(Vector2 pixels) => Turn(pixels * 0.0024f * _settings.Sensitivity);
+
+    /// <summary>Regard à la manette : vif d'un côté à l'autre, plus calme de haut en bas et l'arc bandé.</summary>
+    private void Gaze(float dt)
+    {
+        if (!Controllable || Dead || !Controls.OnPad) return;
+        Turn(Controls.Gaze * new Vector2(3.6f, 2.3f) * _settings.PadSensitivity * (Drawing ? 0.45f : 1) * dt);
+    }
+
+    private void Turn(Vector2 by)
+    {
+        _yaw.RotateY(-by.X);
+        _pitch = Math.Clamp(_pitch - by.Y * (_settings.InvertY ? -1 : 1), -1.35f, 1.1f);
     }
 
     /// <summary>Tourne la caméra vers un point (essais automatisés, dialogues à venir).</summary>
@@ -211,6 +227,7 @@ public partial class Player : CharacterBody3D
     public override void _Process(double delta)
     {
         float dt = (float)delta;
+        Gaze(dt);
         _arm.Rotation = new Vector3(_pitch, 0, 0);
         _arm.SpringLength = Mathf.Lerp(_arm.SpringLength, _zoom + (Riding ? 1.6f : 0), 1 - MathF.Exp(-dt * 8));
         AimBow(dt);
@@ -237,10 +254,10 @@ public partial class Player : CharacterBody3D
     {
         if (Riding) { Ride(dt); return; }
         bool active = Controllable && !Dead;
-        Vector2 input = active ? Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back) : Vector2.Zero;
+        Vector2 input = active ? Controls.Move : Vector2.Zero;
         Vector3 dir = _yaw.Basis * new Vector3(input.X, 0, input.Y);
         _swimming = _world.IsWater(Position + Vector3.Up * 0.9f);
-        bool sprint = active && input.Y < 0.1f && input != Vector2.Zero && Input.IsActionPressed(Controls.Sprint) && !_swimming && !Guarding && !Drawing && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
+        bool sprint = Hurried(input) && active && input.Y < 0.1f && input != Vector2.Zero && !_swimming && !Guarding && !Drawing && Stamina > (_sinceSprint < 0.1f ? 0 : 15) && Hunger > 0;
         _sinceSprint = sprint ? 0 : _sinceSprint + dt;
         if (sprint) Stamina = MathF.Max(0, Stamina - 13 * Effort * dt);
         else if (_sinceSprint > 0.6f && _swing < 0) Stamina = MathF.Min(100, Stamina + (Guarding ? 6 : 22) * dt);
@@ -407,7 +424,7 @@ public partial class Player : CharacterBody3D
         if (Farm?.Harvest() == true) { _body.Do(Gesture.PickUp); return; }
         if (Target is not { } p) return;
         if (p.Def.Pickable) { _body.Do(Gesture.PickUp); Harvest(p, null); }
-        else _events.OnMessage($"{p.Def.Name} : frappe avec le {Controls.Label(Controls.Attack)}.");
+        else _events.OnMessage($"{p.Def.Name} : frappe avec {Controls.Named(Controls.Attack)}.");
     }
 
     private void DigTerrain(ItemDef tool)

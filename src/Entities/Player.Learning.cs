@@ -45,13 +45,13 @@ public partial class Player
 
     private static string? Advice(string lesson) => lesson switch
     {
-        Lessons.Dodge => $"Esquive : touche {Controls.Label(Controls.Dodge)}, dans la direction où tu marches.",
-        Lessons.Smash => $"Coup puissant : touche {Controls.Label(Controls.Smash)}, une arme en main.",
+        Lessons.Dodge => $"Esquive : {Controls.Named(Controls.Dodge)}, dans la direction où tu marches.",
+        Lessons.Smash => $"Coup puissant : {Controls.Named(Controls.Smash)}, une arme en main.",
         Lessons.Riposte => "Riposte : frappe juste après une parade parfaite.",
         Lessons.Awaken => "Touche l'autel d'un donjon pour apprendre son sort.",
         Lessons.Harmony => $"Harmonie : change de sort [{Controls.Label(Controls.NextSpell)}] avant de lancer le suivant.",
-        Lessons.Archery => $"Arc : maintiens le {Controls.Label(Controls.Attack)} pour viser, relâche pour tirer. [{Controls.Label(Controls.NextArrow)}] change de flèche.",
-        Lessons.Carpentry => $"Construire : touche {Controls.Label(Controls.Build)}.",
+        Lessons.Archery => $"Arc : maintiens {Controls.Named(Controls.Attack)} pour viser, relâche pour tirer. [{Controls.Label(Controls.NextArrow)}] change de flèche.",
+        Lessons.Carpentry => $"Construire : {Controls.Named(Controls.Build)}.",
         _ => null,
     };
 
@@ -68,7 +68,7 @@ public partial class Player
         if (!Lore.Has(Lessons.Dodge)) { _events.OnMessage("Tu ne sais pas encore esquiver : cherche qui pourrait te l'apprendre."); return; }
         if (Riding || Dodging || _dodgeRest > 0 || Building || _climbing || _swimming || !IsOnFloor() || _casting >= 0 || Smashing) return;
         if (Stamina < DodgeCost * Effort) { _events.OnMessage("À bout de souffle."); return; }
-        Vector2 input = Input.GetVector(Controls.Left, Controls.Right, Controls.Forward, Controls.Back);
+        Vector2 input = Controls.Move;
         // Sans direction, un bond en arrière : c'est de là que vient le salut le plus souvent.
         _dodgeWay = (_yaw.Basis * (input == Vector2.Zero ? Vector3.Back : new Vector3(input.X, 0, input.Y))).Normalized();
         Stamina -= DodgeCost * Effort;

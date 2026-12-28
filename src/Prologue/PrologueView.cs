@@ -54,7 +54,7 @@ public partial class PrologueView : Control
         (_tips.AnchorLeft, _tips.AnchorRight, _tips.AnchorTop, _tips.AnchorBottom) = (0.5f, 0.5f, 0.64f, 0.64f);
         (_tips.GrowHorizontal, _tips.GrowVertical) = (GrowDirection.Both, GrowDirection.Both);
 
-        _skip = UiKit.Overlay("[Échap] passer", 16, UiKit.Muted);
+        _skip = UiKit.Overlay("", 16, UiKit.Muted).Keyed(l => l.Text = $"[{Core.Controls.Label(Core.Controls.Pause)}] passer");
         AddChild(_skip);
         _skip.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         (_skip.GrowHorizontal, _skip.OffsetRight, _skip.OffsetTop) = (GrowDirection.Begin, -24, 18);
@@ -146,7 +146,7 @@ public partial class PrologueView : Control
     }
 
     /// <summary>Rappel des touches utiles à ce moment ; rien pour l'effacer.</summary>
-    public void Tips(params (string Key, string What)[] keys)
+    public void Tips(params (Func<string> Key, string What)[] keys)
     {
         _tipTween?.Kill();
         _tipTween = CreateTween();
@@ -157,11 +157,11 @@ public partial class PrologueView : Control
             return;
         }
         foreach (Node n in _keys.GetChildren()) { _keys.RemoveChild(n); n.QueueFree(); }
-        foreach ((string key, string what) in keys)
+        foreach ((Func<string> key, string what) in keys)
         {
             var cap = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             cap.AddThemeStyleboxOverride("panel", UiKit.Box(UiKit.Raised, UiKit.Muted, 7, 5));
-            _keys.AddChild(UiKit.Row(9).With(cap.With(UiKit.Label(key, 18, UiKit.Gold, false, true)), UiKit.Label(what, 19)));
+            _keys.AddChild(UiKit.Row(9).With(cap.With(UiKit.Label("", 18, UiKit.Gold, false, true).Keyed(l => l.Text = key())), UiKit.Label(what, 19)));
         }
         _tips.Visible = true;
         _tips.ResetSize();

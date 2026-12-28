@@ -2,6 +2,10 @@
 
 La première phrase de chaque version s'affiche dans le menu du jeu, au moment de la mise à jour.
 
+## 0.26.0
+
+Le jeu se joue maintenant à la manette, menus compris, et toutes les touches se changent dans les options. Les indications à l'écran suivent l'appareil utilisé, avec les noms des boutons Xbox, PlayStation ou Nintendo.
+
 ## 0.25.3
 
 Le jeu cherche les mises à jour toutes les dix minutes pendant qu'il tourne, et un bouton du menu permet de chercher tout de suite.

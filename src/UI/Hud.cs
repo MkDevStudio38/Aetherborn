@@ -81,11 +81,12 @@ public partial class Hud : Control
         var bars = UiKit.Row(8);
         bars.With(Gauge("Vie", UiKit.Red, out _health), Gauge("Faim", UiKit.Amber, out _hunger), Gauge("Énergie", UiKit.Green, out _stamina), _etherBox = Gauge("Éther", new Color("6d8fe0"), out _ether));
         var hotbar = UiKit.Row(6);
-        for (int i = 0; i < _slots.Length; i++) hotbar.AddChild(_slots[i] = new SlotView(58, (i + 1).ToString()) { MouseFilter = MouseFilterEnum.Ignore });
+        for (int i = 0; i < _slots.Length; i++) hotbar.AddChild(_slots[i] = new SlotView(58, "") { MouseFilter = MouseFilterEnum.Ignore });
         // Le sort choisi, à droite de la barre d'action.
         // Les flèches prêtes à partir, quand un arc est en main.
-        hotbar.AddChild(_arrows = new SlotView(58, Controls.Label(Controls.NextArrow)) { MouseFilter = MouseFilterEnum.Ignore, Visible = false });
-        hotbar.AddChild(_spell = new SpellView(58) { MouseFilter = MouseFilterEnum.Ignore, Key = Controls.Label(Controls.Cast) });
+        hotbar.AddChild(_arrows = new SlotView(58) { MouseFilter = MouseFilterEnum.Ignore, Visible = false });
+        hotbar.AddChild(_spell = new SpellView(58) { MouseFilter = MouseFilterEnum.Ignore });
+        this.Keyed(_ => NameKeys());
         bottom.With(_handName, bars, hotbar);
         AddChild(_bottom = bottom);
         bottom.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom);
@@ -165,6 +166,18 @@ public partial class Hud : Control
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         col.MouseFilter = MouseFilterEnum.Ignore;
         return col.With(UiKit.Overlay(name, 14), bar);
+    }
+
+    /// <summary>Écrit dans chaque case la touche ou le bouton qui y mène.</summary>
+    private void NameKeys()
+    {
+        for (int i = 0; i < _slots.Length; i++) _slots[i].Key = Controls.Of(Controls.Slot(i), Controls.OnPad) is { None: false } b ? Controls.Name(b) : "";
+        _arrows.Key = Short(Controls.NextArrow);
+        _spell.Key = Short(Controls.Cast);
+        if (_objective != null && !_told) _objective.Text = _objectives.Text;
+
+        // Une case est étroite : une flèche y suffit.
+        static string Short(string action) => Controls.Label(action).Replace("flèche haut", "▲").Replace("flèche bas", "▼").Replace("flèche gauche", "◀").Replace("flèche droite", "▶");
     }
 
     private string? _lastHand;
@@ -327,8 +340,8 @@ public partial class Hud : Control
         if (_player.Farm?.Hint is { Length: > 0 } farm) return farm;
         if (_player.Target is { } t)
             return t.Def.Pickable ? $"{t.Def.Name}  [{Controls.Label(Controls.Interact)}] ramasser" : t.Def.Needs == ToolKind.Pickaxe && _player.InHand?.Def.Tool != ToolKind.Pickaxe ? $"{t.Def.Name} (pioche nécessaire)" : t.Def.Name;
-        if (_player.InHand?.Def is { Slot: EquipSlot.Shield } s && _player.Shield == null) return $"[clic droit] porter : {s.Name}";
-        return _player.InHand?.Def is { Consumable: true } f ? $"[clic droit] consommer : {f.Name}" : "";
+        if (_player.InHand?.Def is { Slot: EquipSlot.Shield } s && _player.Shield == null) return $"[{Controls.Label(Controls.Use)}] porter : {s.Name}";
+        return _player.InHand?.Def is { Consumable: true } f ? $"[{Controls.Label(Controls.Use)}] consommer : {f.Name}" : "";
     }
 }
 

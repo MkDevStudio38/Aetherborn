@@ -89,6 +89,22 @@ public static class UiKit
         return b;
     }
 
+    public const string BackMark = "retour";
+
+    /// <summary>Marque le bouton qui ramène à l'écran précédent : la manette le presse d'elle-même.</summary>
+    public static Button AsBack(this Button b) { b.SetMeta(BackMark, true); return b; }
+
+    /// <summary>Un texte qui nomme des touches : il se réécrit quand le joueur les change, ou passe du clavier à la manette.</summary>
+    public static T Keyed<T>(this T node, Action<T> write) where T : Node
+    {
+        void Again() => write(node);
+        Again();
+        if (node.IsInsideTree()) Controls.Changed += Again;
+        node.TreeEntered += () => { Controls.Changed += Again; Again(); };
+        node.TreeExiting += () => Controls.Changed -= Again;
+        return node;
+    }
+
     public static VBoxContainer Column(int gap = 10)
     {
         var v = new VBoxContainer();
@@ -158,7 +174,7 @@ public static class UiKit
 }
 
 /// <summary>Case d'objet : icône, quantité, glisser-déposer.</summary>
-public partial class SlotView : PanelContainer
+public partial class SlotView : PanelContainer, IPadSlot
 {
     private readonly TextureRect _icon = new() { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _count = UiKit.Overlay("", 15);
@@ -186,6 +202,19 @@ public partial class SlotView : PanelContainer
         AddChild(_count);
         AddChild(_key);
         Restyle();
+    }
+
+    /// <summary>Touche écrite dans le coin.</summary>
+    public string Key { set => _key.Text = value; }
+
+    public ItemStack? Holds => Bag?.Slots[Index];
+    public string UseName => Used == null || Holds is not { } s ? "" : UseHint != "" ? UseHint[(UseHint.LastIndexOf(' ') + 1)..] : s.Def.Consumable ? "consommer" : s.Def.Slot != EquipSlot.None ? "porter" : "";
+    public void UseItem() { if (Holds != null) Used?.Invoke(Index); }
+    public bool Lift()
+    {
+        if (Holds == null) return false;
+        _source = Bag;
+        return true;
     }
 
     private void Restyle()

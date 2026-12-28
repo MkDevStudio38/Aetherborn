@@ -38,6 +38,32 @@ Une option coupe le téléchargement automatique. Les parties sont enregistrées
 | F3 | Afficher les images par seconde |
 
 Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort. Seul le M de la carte suit sa lettre.
+Toutes se changent dans Options, « Touches et manette », sauf Échap.
+
+### À la manette
+
+Il suffit d'appuyer sur un bouton : l'affichage suit le dernier appareil utilisé. Les boutons aussi se changent dans les options. Noms Xbox, avec l'équivalent PlayStation :
+
+| Bouton | En jeu |
+| --- | --- |
+| Stick gauche, stick droit | Se déplacer, regarder |
+| L3 (appui sur le stick gauche) | Courir, jusqu'à l'arrêt |
+| A (Croix) | Sauter |
+| B (Rond) | Esquiver ; finir de construire |
+| X (Carré) | Ramasser, ouvrir, parler |
+| Y (Triangle) | Sac |
+| RT (R2) | Frapper, tirer à l'arc, poser une pièce |
+| LT (L2) | Parer, manger, lancer le sort ; démonter une pièce |
+| LB (L1) | Coup puissant |
+| RB (R1) | Lancer le sort |
+| Croix, gauche et droite | Choisir un objet, ou une pièce |
+| Croix, haut et bas | Changer de sort, de flèche ; tourner la pièce, changer sa matière |
+| R3 | Torche |
+| View (Create) | Raccourcis : carte, journal, métiers, siffler, construire… |
+| Menu (Options) | Pause |
+
+Dans les menus : croix ou stick gauche pour se déplacer, A pour choisir ou déplacer un objet, X pour l'utiliser, B pour revenir, LB et RB pour passer d'un écran à l'autre, stick droit pour faire défiler.
+Seuls les textes à écrire (nom d'une partie, graine) demandent un clavier.
 
 ## Ce que contient cette étape
 
@@ -278,6 +304,14 @@ Les monstres n'apparaissent pas près d'une maison, et ne frappent ni ne voient 
 `AtlasKeeper.Marks` dit quels lieux sont connus : découverts, vus de près, ou déjà montrés par la boussole. Ajouter un lieu = une ligne à cet endroit, et un symbole dans `MapView.Symbol`.
 La sauvegarde (`MapState`) ne retient que les cases parcourues et le repère. Un repère s'efface quand le héros y arrive, après s'en être éloigné.
 `--essai --carte` vérifie tout, et photographie la carte avec `--images=dossier`.
+
+### Fonctionnement des commandes
+
+`Controls` contient toutes les commandes, avec leur touche et leur bouton d'origine : ajouter une commande = une ligne dans `Groups`. Elle apparaît seule dans l'écran « Touches et manette », et un test refuse une touche déjà prise.
+Un texte ne nomme jamais une touche en dur : `Controls.Label(action)`, `Controls.Named(action)` avec l'article, ou `{commande}` dans un texte passé à `Controls.Fill`. `Keyed` réécrit une étiquette quand le joueur change de touche ou d'appareil.
+Les choix du joueur sont dans `options.cfg`, seulement là où ils diffèrent de l'origine.
+`PadMenu` conduit les menus à la manette : il trouve lui-même les boutons d'un écran. Une case particulière met en œuvre `IPadSlot`, un écran qui se conduit seul `IPadScreen`, et un bouton de retour se marque avec `AsBack`.
+`--essai --manette` joue et parcourt les menus à la manette, puis change des touches.
 
 ### Fonctionnement de la musique
 

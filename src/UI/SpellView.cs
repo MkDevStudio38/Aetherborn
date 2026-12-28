@@ -9,7 +9,8 @@ public partial class SpellView : Control
 {
     private Element _element = Element.None;
     private bool _ready = true;
-    public string Key { get; init; } = "";
+    private string _key = "";
+    public string Key { get => _key; set { _key = value; QueueRedraw(); } }
 
     public SpellView() { }
     public SpellView(int size) => CustomMinimumSize = new Vector2(size, size);

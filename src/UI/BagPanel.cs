@@ -55,7 +55,7 @@ public partial class BagPanel : Control
             list.AddChild(view);
         }
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(470, 386), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        craft.With(scroll.With(list), UiKit.Button($"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]", () => Browse()));
+        craft.With(scroll.With(list), UiKit.Button("", () => Browse()).Keyed(b => b.Text = Controls.OnPad ? "Voir toutes les recettes" : $"Voir toutes les recettes [{Controls.Label(Controls.Recipes)}]"));
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));
@@ -83,8 +83,11 @@ public partial class BagPanel : Control
 }
 
 /// <summary>Emplacement d'équipement : on y dépose un objet du sac, un clic droit le retire.</summary>
-public partial class WornView : PanelContainer
+public partial class WornView : PanelContainer, IPadSlot
 {
+    public string UseName => _player.Worn[_slot] == null ? "" : "retirer";
+    public void UseItem() => _player.TakeOff(_slot);
+
     private readonly EquipSlot _slot;
     private readonly Player _player = null!;
     private readonly TextureRect _icon = new() { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
@@ -115,7 +118,7 @@ public partial class WornView : PanelContainer
 }
 
 /// <summary>Zone où déposer un objet pour s'en débarrasser.</summary>
-public partial class TrashView : PanelContainer
+public partial class TrashView : PanelContainer, IPadSlot
 {
     public Inventory Bag { get; init; } = null!;
 

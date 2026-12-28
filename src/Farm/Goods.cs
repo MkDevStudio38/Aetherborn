@@ -8,7 +8,7 @@ public static class Goods
 {
     public static readonly ItemDef[] Items =
     [
-        new("houe", "Houe", "Clic gauche sur l'herbe : laboure une parcelle à semer.") { MaxStack = 1, Tool = ToolKind.Hoe, Tier = 1, Damage = 6 },
+        new("houe", "Houe", "Frappe l'herbe avec : elle laboure une parcelle à semer.") { MaxStack = 1, Tool = ToolKind.Hoe, Tier = 1, Damage = 6 },
         new("arrosoir", "Arrosoir", "En terre humide, tout pousse deux fois plus vite. Se remplit au bord de l'eau ou au puits d'un village.") { MaxStack = 1 },
         new("mangeoire", "Mangeoire", "À poser au sol. Les bêtes apprivoisées installées autour s'y nourrissent seules.") { MaxStack = 5 },
 

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Aetherborn.Dungeons;
 using Aetherborn.Entities;
 using Aetherborn.Quests;
@@ -57,6 +58,8 @@ public partial class Game : Node
     private LorePanel? _lore;
     private ChestPanel? _chest;
     private MapPanel? _map;
+    private ShortcutPanel? _shortcuts;
+    public PadMenu Pad { get; private set; } = null!;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -78,6 +81,9 @@ public partial class Game : Node
         AddChild(new Sfx());
         AddChild(Music = new Music(Listen));
         FrameClock.Install(this);
+        // Avant l'interface : l'écran qui attend une touche doit la recevoir le premier.
+        AddChild(Pad = new PadMenu { Root = OpenMenu, Close = () => { if (Playing && _overlay == null && PanelOpen) ClosePanels(); }, Flip = Flip, Unplugged = () => { if (Playing && Pausable) { ClosePanels(); Pause(); } } });
+        Controls.Changed += ShowPointer;
         AddChild(_ui = new CanvasLayer());
         _theme = UiKit.BuildTheme();
         await UiKit.RenderIcons(this);
@@ -90,6 +96,7 @@ public partial class Game : Node
     /// <summary>Range la mémoire avant que le moteur ne s'arrête : un nettoyage en cours à cet instant ferait planter la fermeture.</summary>
     public override void _ExitTree()
     {
+        Controls.Changed -= ShowPointer;
         Updater.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -100,7 +107,7 @@ public partial class Game : Node
     public void ShowMenu()
     {
         Clear();
-        Input.MouseMode = Input.MouseModeEnum.Visible;
+        ShowPointer();
         BuildWorld(MenuSeed, null);
         Sky!.Clock = 0.33;
         float best = float.MinValue;
@@ -134,7 +141,7 @@ public partial class Game : Node
         foreach (Node n in _ui.GetChildren()) n.QueueFree();
         World?.QueueFree(); Villages?.QueueFree(); Treasures?.QueueFree(); Sky?.QueueFree(); Player?.QueueFree(); Spawner?.QueueFree(); Keeper?.QueueFree(); Quests?.QueueFree(); Mentors?.QueueFree(); Atlas?.QueueFree(); Castle?.QueueFree(); Farm?.QueueFree(); Stable?.QueueFree(); Homes?.QueueFree(); Builder?.QueueFree(); _menuCamera?.QueueFree(); if (IsInstanceValid(Prologue)) Prologue!.QueueFree();
         Prologue = null; World = null; Sky = null; Villages = null; Treasures = null; Player = null; Spawner = null; Keeper = null; Quests = null; Mentors = null; Atlas = null; Castle = null; Farm = null; Stable = null; Homes = null; Builder = null; _menuCamera = null; _menu = null;
-        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _map = null; _overlay = null; _loading = null; _menuVeil = null;
+        _hud = null; _bag = null; _skills = null; _trade = null; _journal = null; _talk = null; _jobs = null; _book = null; _lore = null; _chest = null; _map = null; _shortcuts = null; _overlay = null; _loading = null; _menuVeil = null;
     }
 
     private void BuildWorld(int seed, SaveData? save)
@@ -247,6 +254,8 @@ public partial class Game : Node
         _chest.Setup(Player);
         AddUi(_map = new MapPanel());
         _map.Setup(Atlas, Player);
+        AddUi(_shortcuts = new ShortcutPanel());
+        _shortcuts.Setup(Shortcut);
         Villages!.Work = OpenBench;
         Villages.Slept = Sleep;
         Villages!.Join(Player, events, save, Cleared, _hud.Banner, _hud.Say, OpenTrade);
@@ -308,8 +317,44 @@ public partial class Game : Node
     private void SetMenuOpen(bool open)
     {
         Player!.Controllable = !open && !Player.Dead;
-        Input.MouseMode = open ? Input.MouseModeEnum.Visible : Input.MouseModeEnum.Captured;
+        _menuOpen = open;
+        ShowPointer();
     }
+
+    private bool _menuOpen;
+
+    /// <summary>Le pointeur s'efface en jeu, et dans les menus conduits à la manette.</summary>
+    private void ShowPointer() => Input.MouseMode = !_menuOpen && Player != null ? Input.MouseModeEnum.Captured : Controls.OnPad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+
+    // ----- Manette -----
+
+    /// <summary>L'écran que la manette conduit, ou rien quand elle conduit le héros.</summary>
+    private Control? OpenMenu() => _loading != null || Diagnosing ? null
+        : IsInstanceValid(_overlay) && _overlay is { Visible: true } over && !over.IsQueuedForDeletion() ? over
+        : IsInstanceValid(_menu) && _menu != null ? _menu
+        : Playing ? Panels.FirstOrDefault(p => p.Visible) : null;
+
+    private Control[] Panels => [_bag!, _skills!, _jobs!, _lore!, _book!, _journal!, _map!, _trade!, _talk!, _chest!, _shortcuts!];
+
+    /// <summary>Feuillette les écrans du héros, du sac à la carte. Avec 0, dit seulement si c'est possible.</summary>
+    private bool Flip(int by)
+    {
+        if (!Playing || _overlay != null || Prelude || _lore is { Visible: true, Taught: true }) return false;
+        Action[] pages = [ToggleBag, ToggleSkills, ToggleJobs, ToggleLore, ToggleBook, ToggleJournal, ToggleMap];
+        int at = Array.FindIndex(Panels, 0, pages.Length, p => p.Visible);
+        if (at < 0) return false;
+        if (by != 0) pages[Mathf.PosMod(at + by, pages.Length)]();
+        return true;
+    }
+
+    private Action Shortcut(string action) => action switch
+    {
+        Controls.Map => ToggleMap, Controls.Quests => ToggleJournal, Controls.Bag => ToggleBag, Controls.Recipes => ToggleBook, Controls.Skills => ToggleSkills,
+        Controls.Jobs => ToggleJobs, Controls.Lore => ToggleLore, Controls.Build => () => { ClosePanels(); ToggleBuilder(); },
+        Controls.Torch => () => { ClosePanels(); Player!.SwitchTorch(); }, _ => () => { ClosePanels(); Stable!.Whistle(); },
+    };
+
+    private bool Pausable => _overlay == null && _loading == null && Player is { Dead: false } && !Keeper!.Busy;
 
     public void ToggleBag() => Toggle(_bag!);
     public void ToggleSkills() => Toggle(_skills!);
@@ -422,9 +467,9 @@ public partial class Game : Node
         SetMenuOpen(panel.Visible);
     }
 
-    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible || _map!.Visible;
+    private bool PanelOpen => _bag!.Visible || _skills!.Visible || _trade!.Visible || _journal!.Visible || _talk!.Visible || _jobs!.Visible || _book!.Visible || _lore!.Visible || _chest!.Visible || _map!.Visible || _shortcuts!.Visible;
 
-    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = _map!.Visible = false;
+    private void HidePanels() => _bag!.Visible = _skills!.Visible = _trade!.Visible = _journal!.Visible = _talk!.Visible = _jobs!.Visible = _book!.Visible = _lore!.Visible = _chest!.Visible = _map!.Visible = _shortcuts!.Visible = false;
 
     private void ClosePanels()
     {
@@ -442,8 +487,11 @@ public partial class Game : Node
     }
 
     private void ShowPauseHome() => _overlay!.Display(Overlay.PauseMenu(Resume,
-        () => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, ShowPauseHome, () => Diagnose()))),
-        () => _overlay!.Display(Overlay.Help(ShowPauseHome)), Leave));
+        ShowOptions, ShowHelp, Leave));
+
+    private void ShowOptions() => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, () => ShowControls(ShowOptions), ShowPauseHome, () => Diagnose())));
+    private void ShowHelp() => _overlay!.Display(Overlay.Help(() => ShowControls(ShowHelp), ShowPauseHome));
+    private void ShowControls(Action back) => _overlay!.Display(new ControlsView(Settings, SettingsChanged, back));
 
     public void ShowHud(bool on) => _hud!.Visible = on;
 
@@ -598,6 +646,7 @@ public partial class Game : Node
         else if (e.IsActionPressed(Controls.Recipes)) { ToggleBook(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Map)) { ToggleMap(); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Jobs)) { ToggleJobs(); GetViewport().SetInputAsHandled(); }
+        else if (e.IsActionPressed(Controls.Shortcuts)) { Toggle(_shortcuts!); GetViewport().SetInputAsHandled(); }
         else if (e.IsActionPressed(Controls.Pause))
         {
             if (PanelOpen) ClosePanels();

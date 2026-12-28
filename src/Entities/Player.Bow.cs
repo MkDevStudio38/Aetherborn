@@ -83,7 +83,7 @@ public partial class Player
         Relax();
         if (power < Archery.Least)
         {
-            if (!_toldDraw) _events.OnMessage($"Maintiens le {Controls.Label(Controls.Attack)} pour bander l'arc, puis relâche.");
+            if (!_toldDraw) _events.OnMessage($"Maintiens {Controls.Named(Controls.Attack)} pour bander l'arc, puis relâche.");
             _toldDraw = true;
             return;
         }

@@ -49,7 +49,7 @@ public partial class LorePanel : Control
         _list = UiKit.Column(12);
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll = new ScrollContainer { CustomMinimumSize = new Vector2(Wide + 16, 430), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        var page = UiKit.Column(12).With(UiKit.Row(14).With(_title, _count = UiKit.Label("", 17, UiKit.Muted), _purse), _greeting, _tabRow, _scroll.With(_list), UiKit.Button("Fermer", () => _close(), 130));
+        var page = UiKit.Column(12).With(UiKit.Row(14).With(_title, _count = UiKit.Label("", 17, UiKit.Muted), _purse), _greeting, _tabRow, _scroll.With(_list), UiKit.Button("Fermer", () => _close(), 130).AsBack());
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center.With(new PanelContainer().With(page)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -57,6 +57,9 @@ public partial class LorePanel : Control
         VisibilityChanged += Refresh;
         Visible = false;
     }
+
+    /// <summary>Un maître parle : ce n'est pas le livre que l'on feuillette.</summary>
+    public bool Taught => _with != null;
 
     /// <summary>Montre le livre entier la prochaine fois que le panneau s'ouvre.</summary>
     public void Browse() => _with = null;

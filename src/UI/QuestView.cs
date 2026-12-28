@@ -125,7 +125,7 @@ public partial class TalkPanel : Control
         _notice.Visible = text != "";
     }
 
-    private Button Leave(string text) => UiKit.Button(text, _close, 130);
+    private Button Leave(string text) => UiKit.Button(text, _close, 130).AsBack();
 
     private Control Card(Quest q, ActiveQuest? mine, float width)
     {

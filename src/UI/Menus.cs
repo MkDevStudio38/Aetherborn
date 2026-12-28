@@ -10,7 +10,7 @@ namespace Aetherborn.UI;
 public partial class OptionsView : VBoxContainer
 {
     public OptionsView() { }
-    public OptionsView(Settings s, Action changed, Action back, Action? diagnose = null)
+    public OptionsView(Settings s, Action changed, Action controls, Action back, Action? diagnose = null)
     {
         CustomMinimumSize = new Vector2(480, 0);
         AddThemeConstantOverride("separation", 14);
@@ -22,16 +22,15 @@ public partial class OptionsView : VBoxContainer
         AddChild(Line("Qualité graphique", quality));
         AddChild(Toggle("Ajuster la finesse pour rester fluide", s.AutoScale, v => { s.AutoScale = v; changed(); }));
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
-        AddChild(Slider("Sensibilité de la souris", 0.2, 3, 0.1, s.Sensitivity, v => $"{v:0.0}", v => { s.Sensitivity = (float)v; changed(); }));
         AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
         AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
-        AddChild(Toggle("Inverser l'axe vertical", s.InvertY, v => { s.InvertY = v; changed(); }));
         AddChild(Toggle("Télécharger les mises à jour toutes seules", s.AutoUpdate, v => { s.AutoUpdate = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);
         AddChild(tip);
+        AddChild(UiKit.Button("Touches et manette", controls));
         if (diagnose != null) AddChild(UiKit.Button("Chercher ce qui ralentit le jeu", diagnose));
-        AddChild(UiKit.Button("Retour", back));
+        AddChild(UiKit.Button("Retour", back).AsBack());
     }
 
     private static Control Line(string name, Control input)
@@ -41,7 +40,7 @@ public partial class OptionsView : VBoxContainer
         return UiKit.Row(16).With(l, input);
     }
 
-    private static Control Slider(string name, double min, double max, double step, double value, Func<double, string> show, Action<double> set)
+    public static Control Slider(string name, double min, double max, double step, double value, Func<double, string> show, Action<double> set)
     {
         var s = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = value, CustomMinimumSize = new Vector2(160, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         Label shown = UiKit.Label(show(value), 16, UiKit.Muted);
@@ -51,7 +50,7 @@ public partial class OptionsView : VBoxContainer
         return Line(name, UiKit.Row(10).With(s, shown));
     }
 
-    private static Control Toggle(string name, bool value, Action<bool> set)
+    public static Control Toggle(string name, bool value, Action<bool> set)
     {
         var c = new CheckButton { ButtonPressed = value };
         c.Toggled += on => set(on);
@@ -102,12 +101,14 @@ public partial class MainMenu : Control
             col.AddChild(UiKit.Button("Créer une partie", ShowNew, 320));
         }
         else col.AddChild(first = UiKit.Button("Créer une partie", ShowNew, 320));
-        col.AddChild(UiKit.Button("Options", () => Show(new PanelContainer().With(new OptionsView(_settings, _changed, ShowHome))), 320));
+        col.AddChild(UiKit.Button("Options", ShowOptions, 320));
         col.AddChild(UiKit.Button("Quitter", _quit, 320));
         foreach (Node n in col.GetChildren()) if (n is Button b) b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         Show(col);
         first.GrabFocus();
     }
+
+    private void ShowOptions() => Show(new PanelContainer().With(new OptionsView(_settings, _changed, () => Show(new ControlsView(_settings, _changed, ShowOptions)), ShowHome)));
 
     private void ShowNew()
     {
@@ -125,7 +126,7 @@ public partial class MainMenu : Control
             UiKit.Label("Nom de la partie"), name,
             UiKit.Label("Graine du monde (facultatif)"), seed,
             UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted), prelude,
-            UiKit.Row().With(UiKit.Button("Partir à l'aventure", Create, 230), UiKit.Button("Retour", ShowHome, 120)));
+            UiKit.Row().With(UiKit.Button("Partir à l'aventure", Create, 230), UiKit.Button("Retour", ShowHome, 120).AsBack()));
         Show(new PanelContainer().With(col));
         name.GrabFocus();
     }
@@ -153,7 +154,7 @@ public partial class MainMenu : Control
             list.AddChild(UiKit.Row().With(info, UiKit.Button("Jouer", () => _play(s), 90), remove));
         }
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(640, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        Show(new PanelContainer().With(UiKit.Column(14).With(UiKit.Label("Charger une partie", 26, UiKit.Gold, true), scroll.With(list), UiKit.Button("Retour", ShowHome, 120))));
+        Show(new PanelContainer().With(UiKit.Column(14).With(UiKit.Label("Charger une partie", 26, UiKit.Gold, true), scroll.With(list), UiKit.Button("Retour", ShowHome, 120).AsBack())));
     }
 }
 
@@ -180,38 +181,39 @@ public partial class Overlay : Control
     }
 
     public static Control PauseMenu(Action resume, Action options, Action help, Action leave) => new PanelContainer().With(UiKit.Column(12).With(
-        UiKit.Label("Pause", 28, UiKit.Gold, true), UiKit.Button("Reprendre", resume, 300), UiKit.Button("Voir les commandes", help, 300),
+        UiKit.Label("Pause", 28, UiKit.Gold, true), UiKit.Button("Reprendre", resume, 300).AsBack(), UiKit.Button("Voir les commandes", help, 300),
         UiKit.Button("Options", options, 300), UiKit.Button("Sauvegarder et quitter", leave, 300)));
 
-    public static Control Help(Action back)
+    /// <summary>Aide-mémoire des commandes, avec les touches ou les boutons du moment.</summary>
+    public static Control Help(Action change, Action back)
     {
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 36);
-        void Add(string keys, string what) { grid.AddChild(UiKit.Label(keys, 18, UiKit.Gold, false, true)); grid.AddChild(UiKit.Label(what)); }
-        string K(string a) => Controls.Label(a);
-        Add($"{K(Controls.Forward)} {K(Controls.Left)} {K(Controls.Back)} {K(Controls.Right)}", "Se déplacer");
-        Add($"{K(Controls.Jump)}, {K(Controls.Sprint)}", "Sauter, courir");
-        Add("Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
-        Add("Clic gauche", "Frapper, récolter, creuser avec la pioche");
-        Add("Clic droit", "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
-        Add("Arc en main", $"Maintenir le clic gauche pour viser, relâcher pour tirer ; {K(Controls.NextArrow)} : changer de flèche");
-        Add($"{K(Controls.Cast)}", "Lancer le sort choisi (ou clic droit, sans bouclier)");
-        Add($"{K(Controls.Dodge)}, {K(Controls.Smash)}", "Esquiver, porter un coup puissant (à apprendre)");
-        Add(K(Controls.Whistle), "Siffler Tonnerre, une fois retrouvé ; à cheval, courir devient galoper");
-        Add(K(Controls.NextSpell), "Changer de sort");
-        Add(K(Controls.Interact), "Ramasser, ouvrir, parler");
-        Add($"{K(Controls.Bag)}", "Sac, équipement et fabrication");
-        Add(K(Controls.Skills), "Compétences et sorts");
-        Add($"{K(Controls.Quests)}, {K(Controls.Map)}", "Journal des quêtes, carte de l'île");
-        Add(K(Controls.Jobs), "Métiers");
-        Add(K(Controls.Lore), "Savoirs : ce qui s'apprend, et auprès de qui");
-        Add(K(Controls.Recipes), "Toutes les recettes");
-        Add(K(Controls.Build), "Construire sa maison");
-        Add(K(Controls.Torch), "Allumer la torche");
-        Add("1 à 8, molette", "Choisir un objet");
-        Add("Ctrl + molette", "Rapprocher la caméra");
-        Add(K(Controls.Stats), "Afficher les images par seconde");
-        return new PanelContainer().With(UiKit.Column(16).With(UiKit.Label("Commandes", 28, UiKit.Gold, true), grid, UiKit.Button("Retour", back)));
+        void Add(Func<string> keys, string what) { grid.AddChild(UiKit.Label("", 18, UiKit.Gold, false, true).Keyed(l => l.Text = Controls.Cap(keys()))); grid.AddChild(UiKit.Label("").Keyed(l => l.Text = Controls.Fill(what))); }
+        static bool Own(string a) => !Controls.OnPad || !Controls.Of(a, true).None;
+        string K(params string[] a) => string.Join(", ", System.Linq.Enumerable.Select(a, Controls.Label));
+        Add(() => Controls.Moves, "Se déplacer");
+        Add(() => Controls.Looks, "Regarder autour de soi");
+        Add(() => K(Controls.Jump, Controls.Sprint), "Sauter, courir");
+        Add(() => "Avancer contre une paroi", "Grimper ; sauter pour aller plus vite ou lâcher prise");
+        Add(() => K(Controls.Attack), "Frapper, récolter, creuser avec la pioche");
+        Add(() => K(Controls.Use), "Maintenir pour parer, au bouclier ou au bâton ; manger, si l'objet en main se mange");
+        Add(() => "Arc en main", "Maintenir {le:frapper} pour viser, relâcher pour tirer ; {fleche_suivante} : changer de flèche");
+        Add(() => K(Controls.Cast), "Lancer le sort choisi (ou {utiliser}, sans bouclier)");
+        Add(() => K(Controls.Dodge, Controls.Smash), "Esquiver, porter un coup puissant (à apprendre)");
+        // À la manette, les raccourcis réunissent ce qui n'a pas de bouton : inutile de le répéter ligne par ligne.
+        if (Own(Controls.Whistle)) Add(() => K(Controls.Whistle), "Siffler Tonnerre, une fois retrouvé ; à cheval, courir devient galoper");
+        Add(() => K(Controls.NextSpell), "Changer de sort");
+        Add(() => K(Controls.Interact), "Ramasser, ouvrir, parler");
+        Add(() => K(Controls.Bag), "Sac, équipement et fabrication");
+        Add(() => Controls.OnPad ? K(Controls.Shortcuts) : K(Controls.Quests, Controls.Map, Controls.Skills), Controls.OnPad ? "Raccourcis : carte, journal, compétences, métiers, savoirs, construire, siffler" : "Journal des quêtes, carte de l'île, compétences et sorts");
+        if (Own(Controls.Jobs)) Add(() => K(Controls.Jobs, Controls.Lore, Controls.Recipes), "Métiers, savoirs à apprendre, toutes les recettes");
+        if (Own(Controls.Build)) Add(() => K(Controls.Build), "Construire sa maison");
+        Add(() => K(Controls.Torch), "Allumer la torche");
+        Add(() => Controls.OnPad ? K(Controls.SlotBack, Controls.SlotNext) : "1 à 8, molette", "Choisir un objet");
+        Add(() => Controls.OnPad ? "Dans un menu" : "Ctrl + molette", Controls.OnPad ? "Croix directionnelle ou stick gauche pour se déplacer, stick droit pour faire défiler" : "Rapprocher la caméra");
+        if (!Controls.OnPad) Add(() => K(Controls.Stats), "Afficher les images par seconde");
+        return new PanelContainer().With(UiKit.Column(12).With(UiKit.Label("Commandes", 28, UiKit.Gold, true), grid, UiKit.Row(12).With(UiKit.Button("Changer les touches", change), UiKit.Button("Retour", back).AsBack())));
     }
 
     /// <summary>Fin de l'histoire : ce qu'elle devient, ce que l'on a accompli, puis l'île reste ouverte.</summary>
