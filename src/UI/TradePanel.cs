@@ -58,7 +58,7 @@ public partial class TradePanel : Control
         _scroll = new ScrollContainer { CustomMinimumSize = new Vector2(660, 390), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _notice = UiKit.Label(" ", 16, UiKit.Amber);
         page.With(_who = UiKit.Label("", 24, UiKit.Gold, true), _greeting, purses, tabs, _scroll.With(_list), _notice);
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(page)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;

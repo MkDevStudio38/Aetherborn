@@ -62,10 +62,13 @@ public partial class TouchPad : CanvasLayer
         _close.Position += new Vector2(-24, 18);
     }
 
+    /// <summary>Les commandes gardent leur taille sous le doigt, quelle que soit celle des textes.</summary>
+    private float Unit => 1 / GetWindow().ContentScaleFactor;
+
     private Vector2 Center(Knob k)
     {
-        Vector2 size = _face.Size;
-        return new Vector2(size.X - k.From.X, k.From.Y < 0 ? -k.From.Y : size.Y - k.From.Y);
+        Vector2 size = _face.Size, from = k.From * Unit;
+        return new Vector2(size.X - from.X, from.Y < 0 ? -from.Y : size.Y - from.Y);
     }
 
     /// <summary>Le centre d'un bouton à l'écran, pour les essais.</summary>
@@ -90,7 +93,7 @@ public partial class TouchPad : CanvasLayer
     {
         Release(finger);          // un relâchement manqué ne laisse pas de bouton enfoncé
         // Le doigt n'est pas une souris : un peu de marge autour de chaque bouton.
-        Knob? knob = Knobs.Where(k => Center(k).DistanceTo(at) < k.Radius + 10).MinBy(k => Center(k).DistanceTo(at) - k.Radius);
+        Knob? knob = Knobs.Where(k => Center(k).DistanceTo(at) < (k.Radius + 10) * Unit).MinBy(k => Center(k).DistanceTo(at) - k.Radius * Unit);
         if (knob != null)
         {
             _held[finger] = knob;
@@ -106,11 +109,11 @@ public partial class TouchPad : CanvasLayer
     {
         if (drag.Index == _stick)
         {
-            _lean = (drag.Position - _root) / Reach;
+            _lean = (drag.Position - _root) / (Reach * Unit);
             Steer();
         }
         // Le pouce qui frappe ou bande l'arc peut aussi viser, sans se lever.
-        else if (drag.Index == _gaze || _held.TryGetValue(drag.Index, out Knob? k) && k.Action is Controls.Attack or Controls.Use) Look(drag.Relative * LookPace);
+        else if (drag.Index == _gaze || _held.TryGetValue(drag.Index, out Knob? k) && k.Action is Controls.Attack or Controls.Use) Look(drag.Relative / Unit * LookPace);
     }
 
     private void Release(int finger)
@@ -174,21 +177,25 @@ public partial class TouchPad : CanvasLayer
 
         public override void _Draw()
         {
+            float unit = _pad.Unit;
             foreach (Knob k in Knobs)
             {
                 Vector2 c = _pad.Center(k);
+                float radius = k.Radius * unit;
                 bool on = _pad._held.ContainsValue(k);
-                DrawCircle(c, k.Radius, new Color(on ? UiKit.Gold : UiKit.Ink, on ? 0.45f : 0.42f));
-                DrawArc(c, k.Radius, 0, MathF.Tau, 40, new Color(UiKit.Text, 0.55f), 2, true);
+                DrawCircle(c, radius, new Color(on ? UiKit.Gold : UiKit.Ink, on ? 0.45f : 0.42f));
+                DrawArc(c, radius, 0, MathF.Tau, 40, new Color(UiKit.Text, 0.55f), 2, true);
                 string text = k.Action == Controls.Stats ? $"{Engine.GetFramesPerSecond():0} i/s" : Controls.TouchNames[k.Action];
+                // Aussi grand que le bouton le permet.
                 int size = k.Radius > 55 ? 21 : k.Radius > 40 ? 18 : 15;
+                while (size > 10 && UiKit.Bold.GetStringSize(text, fontSize: size).X > radius * 1.8f) size--;
                 float wide = UiKit.Bold.GetStringSize(text, fontSize: size).X;
                 DrawString(UiKit.Bold, c + new Vector2(-wide / 2, size * 0.34f), text, fontSize: size, modulate: UiKit.Text);
             }
             bool pushed = _pad._stick >= 0;
-            Vector2 root = pushed ? _pad._root : new Vector2(170, Size.Y - 180);
-            DrawArc(root, Reach, 0, MathF.Tau, 48, new Color(UiKit.Text, pushed ? 0.6f : 0.3f), 2, true);
-            DrawCircle(root + _pad._lean.LimitLength() * Reach, 36, new Color(_pad._lean.Length() > Rim ? UiKit.Gold : UiKit.Text, pushed ? 0.5f : 0.22f));
+            Vector2 root = pushed ? _pad._root : new Vector2(170 * unit, Size.Y - 180 * unit);
+            DrawArc(root, Reach * unit, 0, MathF.Tau, 48, new Color(UiKit.Text, pushed ? 0.6f : 0.3f), 2, true);
+            DrawCircle(root + _pad._lean.LimitLength() * Reach * unit, 36 * unit, new Color(_pad._lean.Length() > Rim ? UiKit.Gold : UiKit.Text, pushed ? 0.5f : 0.22f));
         }
     }
 }

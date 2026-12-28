@@ -10,6 +10,8 @@ public sealed class Settings
     public int Quality = 1;
     public float RenderScale = 1f, Sensitivity = 1f, PadSensitivity = 1f, Volume = 0.7f, MusicVolume = 0.6f;
     public bool Fullscreen, InvertY;
+    /// <summary>Taille de l'interface : 1 sur un ordinateur, plus sur un petit écran.</summary>
+    public float Interface = 1f;
     /// <summary>Baisse la finesse de l'image 3D quand la carte graphique ne suit plus.</summary>
     public bool AutoScale = true;
     /// <summary>Télécharge les nouvelles versions sans attendre. Sinon, le menu les signale seulement.</summary>
@@ -23,18 +25,22 @@ public sealed class Settings
         // Puce graphique intégrée : on démarre léger, le joueur peut monter ensuite.
         string gpu = RenderingServer.GetVideoAdapterName().ToLowerInvariant();
         if (gpu.Contains("intel") || gpu.Contains("llvmpipe")) { s.Quality = 0; s.RenderScale = 0.8f; }
-        // Téléphone ou tablette : l'écran compte bien plus de points que la puce n'en dessine sans peine.
-        if (Mobile) { s.Quality = 0; s.RenderScale = 0.7f; }
+        // Téléphone ou tablette : image nette d'abord, l'ajustement automatique la réduit si la puce ne suit pas.
+        // Sans forfait illimité, un téléchargement ne se lance pas tout seul.
+        if (Mobile) (s.Quality, s.AutoUpdate, s.Interface) = (0, false, Natural(DisplayServer.WindowGetSize(), DisplayServer.ScreenGetDpi()));
         var c = new ConfigFile();
         if (c.Load(File) != Error.Ok) return s;
         s.Quality = Math.Clamp((int)c.GetValue("video", "qualite", s.Quality), 0, 2);
-        s.RenderScale = Math.Clamp((float)c.GetValue("video", "echelle", s.RenderScale), 0.5f, 1f);
+        // La version d'essai sur téléphone imposait 70 % de finesse et la notait : on l'oublie une fois.
+        bool trial = Mobile && !c.HasSectionKey("video", "interface");
+        if (!trial) s.RenderScale = Math.Clamp((float)c.GetValue("video", "echelle", s.RenderScale), 0.5f, 1f);
+        s.Interface = Math.Clamp((float)c.GetValue("video", "interface", s.Interface), 1f, 2f);
         s.AutoScale = (bool)c.GetValue("video", "echelle_auto", s.AutoScale);
         s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
         s.PadSensitivity = (float)c.GetValue("jeu", "manette", s.PadSensitivity);
         s.InvertY = (bool)c.GetValue("jeu", "inverser_y", s.InvertY);
-        s.AutoUpdate = (bool)c.GetValue("jeu", "maj_auto", s.AutoUpdate);
+        if (!trial) s.AutoUpdate = (bool)c.GetValue("jeu", "maj_auto", s.AutoUpdate);
         s.Volume = (float)c.GetValue("son", "volume", s.Volume);
         s.MusicVolume = Math.Clamp((float)c.GetValue("son", "musique", s.MusicVolume), 0f, 1f);
         Controls.Read(c);
@@ -48,6 +54,7 @@ public sealed class Settings
         c.SetValue("video", "echelle", RenderScale);
         c.SetValue("video", "echelle_auto", AutoScale);
         c.SetValue("video", "plein_ecran", Fullscreen);
+        c.SetValue("video", "interface", Interface);
         c.SetValue("jeu", "souris", Sensitivity);
         c.SetValue("jeu", "manette", PadSensitivity);
         c.SetValue("jeu", "inverser_y", InvertY);
@@ -58,8 +65,22 @@ public sealed class Settings
         c.Save(File);
     }
 
+    private static Vector2 Page(Vector2 screen) => screen / MathF.Min(screen.X / 1280, screen.Y / 720);
+
+    /// <summary>Au-delà, les boutons tactiles couvriraient la barre d'action.</summary>
+    public static float Widest(Vector2 screen) => MathF.Max(1, MathF.Floor(Page(screen).X / 1200 * 10) / 10);
+    public static float WidestInterface => Widest(DisplayServer.WindowGetSize());
+
+    /// <summary>Taille de départ : un texte courant d'au moins 2,2 mm de haut, si la largeur le permet.</summary>
+    public static float Natural(Vector2 screen, int dpi)
+    {
+        float text = 18 * screen.X / Page(screen).X / dpi * 25.4f;
+        return Math.Clamp(MathF.Round(2.2f / text * 10) / 10, 1, Widest(screen));
+    }
+
     public void Apply(Viewport viewport)
     {
+        if (Mobile) viewport.GetWindow().ContentScaleFactor = MathF.Min(Interface, WidestInterface);
         viewport.Scaling3DScale = RenderScale;
         viewport.Msaa3D = Quality switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
         // En qualité légère, les corps et les bêtes passent plus tôt à leurs versions simplifiées.

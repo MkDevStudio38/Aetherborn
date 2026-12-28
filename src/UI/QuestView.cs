@@ -97,7 +97,7 @@ public partial class TalkPanel : Control
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         page.With(_who = UiKit.Label("", 24, UiKit.Gold, true), _greeting = QuestView.Text("", 17, UiKit.Muted, Wide), _scroll.With(_list), _notice = UiKit.Label("", 16, UiKit.Amber));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(page)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;
@@ -196,7 +196,7 @@ public partial class QuestPanel : Control
         _page = UiKit.Column(12);
         _page.CustomMinimumSize = new Vector2(Wide, 0);
         var left = UiKit.Column(10).With(UiKit.Label("Journal des quêtes", 24, UiKit.Gold, true), new ScrollContainer { CustomMinimumSize = new Vector2(360, 440), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }.With(_list));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(UiKit.Row(16).With(new PanelContainer().With(left), new PanelContainer().With(_page))));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         quests.Journal.Changed += Refresh;

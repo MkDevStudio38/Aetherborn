@@ -55,7 +55,7 @@ public partial class JobPanel : Control
         _scroll = new ScrollContainer { CustomMinimumSize = new Vector2(580, 400), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         right.With(UiKit.Row().With(_name, _rank), _learn, _perk, _where, _scroll.With(_list));
 
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(UiKit.Row(16).With(new PanelContainer().With(left), new PanelContainer().With(right))));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         player.Bag.Changed += Refresh;

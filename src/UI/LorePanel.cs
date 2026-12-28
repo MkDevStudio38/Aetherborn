@@ -50,7 +50,7 @@ public partial class LorePanel : Control
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _scroll = new ScrollContainer { CustomMinimumSize = new Vector2(Wide + 16, 430), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var page = UiKit.Column(12).With(UiKit.Row(14).With(_title, _count = UiKit.Label("", 17, UiKit.Muted), _purse), _greeting, _tabRow, _scroll.With(_list), UiKit.Button("Fermer", () => _close(), 130).AsBack());
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(page)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         player.Bag.Changed += Refresh;

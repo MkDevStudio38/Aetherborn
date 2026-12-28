@@ -71,7 +71,7 @@ public partial class BagPanel : Control
 
         var row = UiKit.Row(16);
         row.With(new PanelContainer().With(bag), new PanelContainer().With(craft));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(row));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 

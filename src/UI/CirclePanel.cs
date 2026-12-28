@@ -26,7 +26,7 @@ public partial class CirclePanel : Control
         shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var page = UiKit.Column(12).With(UiKit.Label("Le cercle de pierres", 24, UiKit.Gold, true), QuestView.Text("Les pierres se répondent d'une île à l'autre. Seuls les cercles que tu as éveillés t'entendent.", 17, UiKit.Muted, Wide),
             _list = UiKit.Column(8), UiKit.Button("Rester ici", () => _close(), 160).AsBack());
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(new PanelContainer().With(page)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         Visible = false;

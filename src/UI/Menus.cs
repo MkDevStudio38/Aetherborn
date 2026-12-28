@@ -24,7 +24,19 @@ public partial class OptionsView : VBoxContainer
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
         AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
         AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
-        AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
+        if (!Settings.Mobile) AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
+        // La réglette glisserait sous le doigt pendant que tout change de taille : on choisit dans une liste.
+        if (Settings.Mobile && Settings.WidestInterface >= 1.1f)
+        {
+            var sizes = new OptionButton { CustomMinimumSize = new Vector2(220, 42) };
+            for (float v = 1; v <= Settings.WidestInterface + 0.001f; v += 0.1f)
+            {
+                sizes.AddItem($"{v * 100:0} %");
+                if (MathF.Abs(v - s.Interface) < 0.051f) sizes.Selected = sizes.ItemCount - 1;
+            }
+            sizes.ItemSelected += i => { s.Interface = 1 + i * 0.1f; changed(); };
+            AddChild(Line("Taille des textes et des boutons", sizes));
+        }
         AddChild(Toggle("Télécharger les mises à jour toutes seules", s.AutoUpdate, v => { s.AutoUpdate = v; changed(); }));
         Label tip = UiKit.Label("Si le jeu saccade, choisis la qualité « Légère ».", 15, UiKit.Muted);
         AddChild(tip);
@@ -76,14 +88,10 @@ public partial class MainMenu : Control
     private void Show(Control page)
     {
         _page?.QueueFree();
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_left", 72);
-        AddChild(margin);
-        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        page.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        page.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        margin.AddChild(page);
-        _page = margin;
+        var fit = new Fit { Left = 72, Closable = false };
+        AddChild(fit.With(page));
+        fit.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _page = fit;
     }
 
     private void ShowHome()
@@ -161,7 +169,7 @@ public partial class MainMenu : Control
 /// <summary>Panneau centré sur fond assombri : pause et mort.</summary>
 public partial class Overlay : Control
 {
-    private readonly CenterContainer _center = new();
+    private readonly Fit _center = new() { Closable = false };
 
     public Overlay() : this(new Color(0.03f, 0.05f, 0.07f, 0.6f)) { }
     public Overlay(Color shade)
@@ -210,9 +218,10 @@ public partial class Overlay : Control
         if (Own(Controls.Jobs)) Add(() => K(Controls.Jobs, Controls.Lore, Controls.Recipes), "Métiers, savoirs à apprendre, toutes les recettes");
         if (Own(Controls.Build)) Add(() => K(Controls.Build), "Construire sa maison");
         Add(() => K(Controls.Torch), "Allumer la torche");
-        Add(() => Controls.OnPad ? K(Controls.SlotBack, Controls.SlotNext) : "1 à 8, molette", "Choisir un objet");
-        Add(() => Controls.OnPad ? "Dans un menu" : "Ctrl + molette", Controls.OnPad ? "Croix directionnelle ou stick gauche pour se déplacer, stick droit pour faire défiler" : "Rapprocher la caméra");
-        if (!Controls.OnPad) Add(() => K(Controls.Stats), "Afficher les images par seconde");
+        Add(() => Controls.OnTouch ? "Toucher une case" : Controls.OnPad ? K(Controls.SlotBack, Controls.SlotNext) : "1 à 8, molette", "Choisir un objet");
+        if (Controls.OnTouch) Add(() => "Dans un menu", "Toucher pour lire une description, deux fois pour utiliser, glisser pour déplacer");
+        else Add(() => Controls.OnPad ? "Dans un menu" : "Ctrl + molette", Controls.OnPad ? "Croix directionnelle ou stick gauche pour se déplacer, stick droit pour faire défiler" : "Rapprocher la caméra");
+        if (!Controls.OnPad && !Controls.OnTouch) Add(() => K(Controls.Stats), "Afficher les images par seconde");
         return new PanelContainer().With(UiKit.Column(12).With(UiKit.Label("Commandes", 28, UiKit.Gold, true), grid, UiKit.Row(12).With(UiKit.Button("Changer les touches", change), UiKit.Button("Retour", back).AsBack())));
     }
 

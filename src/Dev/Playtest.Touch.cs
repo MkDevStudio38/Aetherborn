@@ -38,9 +38,27 @@ public partial class Playtest
         if (b != null) await Touch(b.GetGlobalRect().GetCenter());
     }
 
+    /// <summary>Aucun bouton de l'écran ouvert ne sort de la vitre ni ne se cache sous « Fermer ».</summary>
+    private void AllShown(string what)
+    {
+        Rect2 glass = GetViewport().GetVisibleRect();
+        Rect2? close = Named("Fermer") is { } f && f.GetParent() is TouchPad ? f.GetGlobalRect() : null;
+        string[] lost = [.. GetTree().Root.FindChildren("*", "Control", true, false).OfType<Control>()
+            .Where(c => c is BaseButton or Slider or Label && c.IsVisibleInTree() && !c.IsQueuedForDeletion() && c.GetParent() is not TouchPad && c.Size.X > 1)
+            .Where(c => { for (Node? n = c.GetParent(); n != null; n = n.GetParent()) { if (n is ScrollContainer or Hud) return false; if (n is Fit) return true; } return false; })
+            .Where(c => !glass.Grow(1).Encloses(c.GetGlobalRect()) || c is BaseButton && close is { } r && r.Intersects(c.GetGlobalRect())).Select(c => c is Button b ? b.Text : c is Label l ? l.Text : c.Name.ToString())];
+        Check(lost.Length == 0, $"{what} : tout tient à l'écran{(lost.Length > 0 ? " sauf " + string.Join(", ", lost.Take(4)) : "")}");
+    }
+
     private async Task Fingers(int seed)
     {
         Controls.Reset();
+        // Un téléphone : écran très allongé, interface agrandie.
+        Vector2 phone = new(2712, 1220), tablet = new(1340, 800);
+        Check(Settings.Natural(phone, 446) is > 1.25f and < 1.35f && Settings.Natural(tablet, 179) == 1, $"l'interface s'agrandit sur un téléphone ({Settings.Natural(phone, 446):0.0}), pas sur une tablette");
+        GetTree().Root.Size = new Vector2I(1600, 720);
+        GetTree().Root.ContentScaleFactor = Settings.Natural(phone, 446);
+        await Frames(3);
         Game.ShowMenu();
         for (int i = 0; i < 400 && W.Readiness(W.Spawn) < 1; i++) await Frames(1);
         await Poke("Créer une partie");
@@ -51,6 +69,7 @@ public partial class Playtest
         await Poke("Options");
         Check(Controls.OnTouch && Reads("Qualité graphique"), "un doigt ouvre les options");
         await Shot("t1_options");
+        AllShown("les options");
         await Poke("Retour");
 
         await Load(new SaveData { Name = "Tactile", Seed = seed, Clock = 0.4, Hunger = 40, Inventory = [new(0, "epee", 1), new(1, "pain", 5), new(2, "torche", 1), new(3, "arc", 1), new(9, "bouclier_bois", 1), new(10, "or", 300), new(14, "fleche_pierre", 10)] });
@@ -58,13 +77,13 @@ public partial class Playtest
         P.Teleport(Ground(0, 0), Vector3.Forward);
         await Physics(40);
         TouchPad pad = Game.Touch;
-        Vector2 view = GetViewport().GetVisibleRect().Size, root = new(170, view.Y - 180), right = new(view.X * 0.62f, view.Y * 0.4f);
+        Vector2 view = GetViewport().GetVisibleRect().Size, root = new(140, view.Y - 140), right = new(view.X * 0.62f, view.Y * 0.4f);
 
         // Deux doigts à la fois : marcher et regarder.
         float breath = P.Stamina;
         Vector3 start = P.GlobalPosition;
         Finger(0, root, true);
-        await Swipe(0, root, root + new Vector2(0, -85));
+        await Swipe(0, root, root + new Vector2(0, -85) / GetTree().Root.ContentScaleFactor);
         await Physics(60);
         float walk = P.GlobalPosition.DistanceTo(start), yaw = P.Yaw;
         Check(walk > 2.5f, $"le manche fait avancer ({walk:0.0} m)");
@@ -98,7 +117,11 @@ public partial class Playtest
         // Écrans : ouvrir, porter en touchant deux fois, fermer.
         await Touch(pad.Spot(Controls.Bag));
         Check(!P.Controllable && Reads("Fabrication"), "Sac ouvre le sac");
+        SlotView? food = GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<SlotView>().FirstOrDefault(s => s.IsVisibleInTree() && s.Holds?.Id == "pain" && s.MouseFilter != Control.MouseFilterEnum.Ignore);
+        if (food != null) await Touch(food.GetGlobalRect().GetCenter());
+        Check(Game.Pad.GetChild<Control>(0).Visible, "toucher un objet montre sa description");
         await Shot("t3_sac");
+        AllShown("le sac");
         SlotView? shield = GetTree().Root.FindChildren("*", "PanelContainer", true, false).OfType<SlotView>().FirstOrDefault(s => s.IsVisibleInTree() && s.Holds?.Id == "bouclier_bois");
         if (shield != null)
             foreach (bool down in new[] { true, false, true, false })
@@ -117,12 +140,28 @@ public partial class Playtest
         await Frames(4);
         Check(Reads("Carte de"), "Plus mène à la carte");
         await Shot("t4_carte");
+        AllShown("la carte");
         await Poke("Fermer");
+        foreach (string id in Controls.InShortcuts.Where(id => id is not (Controls.Map or Controls.Build or Controls.Whistle or Controls.Torch)))
+        {
+            string name = Controls.Of(id).Name;
+            await Touch(pad.Spot(Controls.Shortcuts));
+            await Poke(name);
+            await Frames(4);
+            Check(!P.Controllable, $"« {name} » s'ouvre");
+            AllShown($"« {name} »");
+            await Shot("t6_" + id);
+            await Poke("Fermer");
+        }
         await Touch(pad.Spot(Controls.Pause));
         Check(GetTree().Paused, "Pause met en pause");
         await Poke("Options");
         await Shot("t5_pause");
         Check(Named("Chercher ce qui ralentit") != null, "le diagnostic est à portée de doigt");
+        await Poke("Retour");
+        await Poke("Voir les commandes");
+        await Shot("t5_aide");
+        AllShown("l'aide");
         await Poke("Retour");
         await Poke("Reprendre");
         Check(!GetTree().Paused && P.Controllable, "Reprendre reprend");

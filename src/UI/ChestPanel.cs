@@ -37,7 +37,7 @@ public partial class ChestPanel : Control
         var row = UiKit.Row(16).With(new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }.With(left), new PanelContainer().With(right));
         var hint = UiKit.Overlay("", 16).Keyed(l => (l.Visible, l.Text) = (!Controls.OnPad, Controls.OnTouch ? "Glisse un objet, ou envoie-le en le touchant deux fois." : "Glisse un objet, ou envoie-le d'un clic droit."));
         hint.HorizontalAlignment = HorizontalAlignment.Center;
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         AddChild(center.With(UiKit.Column(12).With(row, hint)));
         center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         player.Bag.Changed += Refresh;

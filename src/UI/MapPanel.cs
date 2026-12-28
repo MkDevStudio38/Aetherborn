@@ -51,7 +51,7 @@ public partial class MapPanel : Control, IPadScreen
         side.With(UiKit.Label(atlas.Gen.Isles.Length > 0 ? "Carte des îles" : "Carte de l'île", 24, UiKit.Gold, true), _aim, UiKit.Label("Ton repère", 16, AtlasKeeper.PinTint, false, true), _pin, _remove,
             new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, legend,
             QuestView.Text("", 15, UiKit.Muted, Side).Keyed(l => l.Text = Controls.OnTouch ? "Toucher : poser le repère\nGlisser : déplacer la carte" : Controls.OnPad ? "Stick gauche : viser un lieu\nStick droit : zoomer" : "Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte"));
-        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var center = new Fit();
         var frame = new PanelContainer();
         frame.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Panel, 0.96f), UiKit.Line, 16, 6));
         AddChild(center.With(frame.With(UiKit.Row(20).With(View, side))));
@@ -66,7 +66,7 @@ public partial class MapPanel : Control, IPadScreen
         _wait.Visible = _atlas.Sheet == null;
         Vector3 me = _atlas.Here;
         string Way(float x, float z) => $"{new Vector2(x - me.X, z - me.Z).Length():0} m, {Gossip.Way(me, new Vector3(x, me.Y, z))}";
-        Set(_aim, View.Pointed is not { } at ? Controls.OnPad ? "" : "Survole la carte pour savoir ce qui s'y trouve."
+        Set(_aim, View.Pointed is not { } at ? Controls.OnPad ? "" : Controls.OnTouch ? "Touche un lieu de la carte pour y poser ton repère." : "Survole la carte pour savoir ce qui s'y trouve."
             : View.Over is { } m ? $"{m.Name}\n{Way(m.To.X, m.To.Y)}"
             : $"{(_atlas.Chart.Seen(_atlas.State, at.X, at.Y) ? WorldGen.BiomeName(_atlas.Gen.BiomeAt(at.X, at.Y)) + (_atlas.Gen.IslandAt(at.X, at.Y) is { } isle && _atlas.Gen.Height(at.X, at.Y) > 0 ? $", {isle.Name}" : "") : "Terre inconnue")}\n{Way(at.X, at.Y)}");
         Waypoint? pin = _atlas.State.Pin;
