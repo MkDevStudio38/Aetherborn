@@ -80,7 +80,7 @@ public partial class MemoryView : Control
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!e.IsActionPressed(Controls.Interact) && !e.IsActionPressed(Controls.Jump)) return;
+        if (!e.IsActionPressed(Controls.Interact) && !e.IsActionPressed(Controls.Jump) && !(Controls.OnTouch && e is InputEventScreenTouch { Pressed: true })) return;
         Next();
         GetViewport()?.SetInputAsHandled();
     }

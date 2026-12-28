@@ -91,7 +91,7 @@ public partial class Builder : Node3D
         else if (e.IsActionPressed(Controls.Use)) TakeDown();
         else if (e.IsActionPressed(Controls.NextSpell)) { Turn(); Sfx.Play("clic", 0.5f); }
         else if (e.IsActionPressed(Controls.Matter)) { if (Def.Finishes.Length > 1) { NextFinish(); Sfx.Play("clic", 0.5f); } }
-        else if (Controls.OnPad && e.IsActionPressed(Controls.Dodge)) Toggle();
+        else if ((Controls.OnPad || Controls.OnTouch) && e.IsActionPressed(Controls.Dodge)) Toggle();
         else if (e.IsActionPressed(Controls.Cast)) Shift(1);
         else if (e.IsActionPressed(Controls.Smash)) Shift(-1);
         else if (Controls.Step(e) is not 0 and int step)

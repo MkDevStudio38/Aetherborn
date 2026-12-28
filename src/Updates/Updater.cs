@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
+using Aetherborn.Core;
 using Godot;
 
 namespace Aetherborn.Updates;
@@ -18,8 +19,8 @@ public sealed class Updater : IDisposable
     public static readonly string Current = (string)ProjectSettings.GetSetting("application/config/version");
     private static readonly string Platform = OperatingSystem.IsWindows() ? "windows" : "linux";
     private static readonly string Installed = Path.GetDirectoryName(OS.GetExecutablePath())!;
-    /// <summary>Lancé depuis l'éditeur, le jeu n'a pas de dossier à remplacer.</summary>
-    private static readonly bool Possible = OS.HasFeature("template");
+    /// <summary>Lancé depuis l'éditeur, le jeu n'a pas de dossier à remplacer. Sur Android, seul le système installe.</summary>
+    private static readonly bool Possible = OS.HasFeature("template") && !Settings.Mobile;
 
     private readonly CancellationTokenSource _stop = new();
     private readonly ManualResetEventSlim _go = new();

@@ -333,6 +333,14 @@ Les choix du joueur sont dans `options.cfg`, seulement là où ils diffèrent de
 `PadMenu` conduit les menus à la manette : il trouve lui-même les boutons d'un écran. Une case particulière met en œuvre `IPadSlot`, un écran qui se conduit seul `IPadScreen`, et un bouton de retour se marque avec `AsBack`.
 `--essai --manette` joue et parcourt les menus à la manette, puis change des touches.
 
+### Essai sur Android
+
+`tools/exporter-android.sh` produit `build/Aetherborn-essai.apk`, pour mesurer la fluidité sur un téléphone. Il travaille sur une copie du projet : les versions Windows et Linux, et leur publication, n'en dépendent pas. L'export C# vers Android reste expérimental dans Godot 4.7, et tourne avec .NET 9.
+La clé de signature n'est jamais dans le dépôt, qui est public. Le script la reçoit par des variables d'environnement, décrites dans son en-tête. Sans la même clé, il faut désinstaller l'ancienne version, et perdre ses parties.
+`TouchPad` dessine le manche et les boutons, et joue les commandes par leur nom. Il n'apparaît qu'au premier toucher ; une manette le fait disparaître. En jeu, il coupe la souris que le moteur simule au doigt, sinon chaque toucher frapperait.
+Sur un téléphone, le jeu démarre en qualité légère, finesse 70 %, et se limite à 60 images par seconde. Le diagnostic donne aussi le modèle et les images par seconde de chaque minute, pour voir l'effet de la chaleur. Android ne mesure pas la carte graphique : `AutoScaler` baisse alors la finesse à l'essai. Pas de mise à jour intégrée.
+`--essai --tactile` joue avec des doigts simulés.
+
 ### Fonctionnement de la musique
 
 `Conductor` choisit le morceau, sans rien savoir du son, et `Music` le joue avec des fondus. `Game.Listen` leur décrit le moment.

@@ -86,6 +86,9 @@ public partial class PadMenu : CanvasLayer
     {
         if (e is not (InputEventJoypadButton or InputEventJoypadMotion))
         {
+            if (e is InputEventScreenTouch or InputEventScreenDrag) { Controls.Touch(); return; }
+            // Le moteur double chaque toucher d'un clic de souris, pour les menus : ce n'est pas une vraie souris.
+            if (e.Device == InputEvent.DeviceIdEmulation) return;
             if (e is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true } || e is InputEventMouseMotion m && m.ScreenRelative.Length() > 3) Controls.Hold(false);
             return;
         }

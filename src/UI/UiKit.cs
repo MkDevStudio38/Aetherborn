@@ -238,7 +238,8 @@ public partial class SlotView : PanelContainer, IPadSlot
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right }) { Used?.Invoke(Index); AcceptEvent(); }
+        // Au doigt, toucher deux fois remplace le clic droit.
+        if (e is InputEventMouseButton { Pressed: true } b && (b.ButtonIndex == MouseButton.Right || Controls.OnTouch && b.DoubleClick)) { Used?.Invoke(Index); AcceptEvent(); }
     }
 
     /// <summary>Sac d'où vient l'objet que l'on fait glisser.</summary>

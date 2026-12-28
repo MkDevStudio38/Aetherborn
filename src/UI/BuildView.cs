@@ -47,8 +47,8 @@ public partial class BuildView : Control
         var gap = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         string K(string a) => Controls.Label(a);
         Label keys = UiKit.Label("", 14, UiKit.Muted).Keyed(l => l.Text = string.Join("      ", $"{Controls.Cap(K(Controls.Attack))} : poser", $"{K(Controls.Use)} : démonter, tout est rendu",
-            Controls.OnPad ? $"{K(Controls.SlotBack)} ou droite : pièce      {K(Controls.Smash)}, {K(Controls.Cast)} : famille" : "molette : pièce",
-            $"{K(Controls.NextSpell)} : tourner", $"{K(Controls.Matter)} : matière", $"{(Controls.OnPad ? K(Controls.Dodge) : K(Controls.Build))} : finir"));
+            Controls.OnTouch ? $"{K(Controls.Smash)}, {K(Controls.Cast)} : famille      barre du bas : pièce" : Controls.OnPad ? $"{K(Controls.SlotBack)} ou droite : pièce      {K(Controls.Smash)}, {K(Controls.Cast)} : famille" : "molette : pièce",
+            $"{K(Controls.NextSpell)} : tourner", $"{K(Controls.Matter)} : matière", $"{(Controls.OnPad || Controls.OnTouch ? K(Controls.Dodge) : K(Controls.Build))} : finir"));
         keys.HorizontalAlignment = HorizontalAlignment.Center;
         var page = UiKit.Column(8).With(tabs, _cards, UiKit.Row(12).With(_name, _matter, gap, _cost), _info, keys);
         page.CustomMinimumSize = new Vector2(830, 0);

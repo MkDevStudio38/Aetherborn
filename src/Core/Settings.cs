@@ -14,6 +14,7 @@ public sealed class Settings
     public bool AutoScale = true;
     /// <summary>Télécharge les nouvelles versions sans attendre. Sinon, le menu les signale seulement.</summary>
     public bool AutoUpdate = true;
+    public static readonly bool Mobile = OS.HasFeature("mobile");
     public bool Shadows => Quality > 0;
 
     public static Settings Load()
@@ -22,6 +23,8 @@ public sealed class Settings
         // Puce graphique intégrée : on démarre léger, le joueur peut monter ensuite.
         string gpu = RenderingServer.GetVideoAdapterName().ToLowerInvariant();
         if (gpu.Contains("intel") || gpu.Contains("llvmpipe")) { s.Quality = 0; s.RenderScale = 0.8f; }
+        // Téléphone ou tablette : l'écran compte bien plus de points que la puce n'en dessine sans peine.
+        if (Mobile) { s.Quality = 0; s.RenderScale = 0.7f; }
         var c = new ConfigFile();
         if (c.Load(File) != Error.Ok) return s;
         s.Quality = Math.Clamp((int)c.GetValue("video", "qualite", s.Quality), 0, 2);
@@ -64,7 +67,9 @@ public sealed class Settings
         RenderingServer.DirectionalShadowAtlasSetSize(Quality == 2 ? 4096 : 2048, false);
         AudioServer.SetBusVolumeDb(0, Mathf.LinearToDb(MathF.Max(Volume, 0.0001f)));
         Music.SetVolume(MusicVolume);
-        if (DisplayServer.GetName() == "headless") return;
+        // Au-delà de 60 images par seconde, un téléphone chauffe sans que le jeu y gagne.
+        if (Mobile) Engine.MaxFps = 60;
+        if (Mobile || DisplayServer.GetName() == "headless") return;
         var mode = DisplayServer.WindowGetMode();
         bool full = mode is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
         if (Fullscreen != full) DisplayServer.WindowSetMode(Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Maximized);

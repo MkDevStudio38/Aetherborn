@@ -35,8 +35,7 @@ public partial class ChestPanel : Control
         right.With(UiKit.Label("Sac", 24, UiKit.Gold, true), grid, UiKit.Label("Barre d'action", 16, UiKit.Muted), bar, UiKit.Button("Ranger ce que le coffre contient déjà", Sort));
 
         var row = UiKit.Row(16).With(new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }.With(left), new PanelContainer().With(right));
-        var hint = UiKit.Overlay("", 16).Keyed(l => l.Visible = !Controls.OnPad);
-        hint.Text = "Glisse un objet, ou envoie-le d'un clic droit.";
+        var hint = UiKit.Overlay("", 16).Keyed(l => (l.Visible, l.Text) = (!Controls.OnPad, Controls.OnTouch ? "Glisse un objet, ou envoie-le en le touchant deux fois." : "Glisse un objet, ou envoie-le d'un clic droit."));
         hint.HorizontalAlignment = HorizontalAlignment.Center;
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(center.With(UiKit.Column(12).With(row, hint)));

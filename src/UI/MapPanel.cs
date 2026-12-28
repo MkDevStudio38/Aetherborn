@@ -50,7 +50,7 @@ public partial class MapPanel : Control, IPadScreen
             legend.AddChild(UiKit.Row(4).With(new Sample(kind), UiKit.Label(name, 15, UiKit.Muted)));
         side.With(UiKit.Label(atlas.Gen.Isles.Length > 0 ? "Carte des îles" : "Carte de l'île", 24, UiKit.Gold, true), _aim, UiKit.Label("Ton repère", 16, AtlasKeeper.PinTint, false, true), _pin, _remove,
             new Control { SizeFlagsVertical = SizeFlags.ExpandFill }, legend,
-            QuestView.Text("", 15, UiKit.Muted, Side).Keyed(l => l.Text = Controls.OnPad ? "Stick gauche : viser un lieu\nStick droit : zoomer" : "Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte"));
+            QuestView.Text("", 15, UiKit.Muted, Side).Keyed(l => l.Text = Controls.OnTouch ? "Toucher : poser le repère\nGlisser : déplacer la carte" : Controls.OnPad ? "Stick gauche : viser un lieu\nStick droit : zoomer" : "Clic : poser le repère\nClic droit : le retirer\nMolette : zoomer\nGlisser : déplacer la carte"));
         var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
         var frame = new PanelContainer();
         frame.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Panel, 0.96f), UiKit.Line, 16, 6));

@@ -128,7 +128,7 @@ public partial class MainMenu : Control
             UiKit.Label("La même graine redonne toujours la même île.", 15, UiKit.Muted), prelude,
             UiKit.Row().With(UiKit.Button("Partir à l'aventure", Create, 230), UiKit.Button("Retour", ShowHome, 120).AsBack()));
         Show(new PanelContainer().With(col));
-        name.GrabFocus();
+        if (!Controls.OnTouch) name.GrabFocus();          // le clavier du téléphone cacherait la page
     }
 
     private void ShowSaves()

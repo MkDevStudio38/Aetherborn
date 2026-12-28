@@ -45,6 +45,7 @@ public partial class Game : Node
     public Music Music { get; private set; } = null!;
     public Updates.Updater Updater { get; } = new();
     public AutoScaler Scaler { get; } = new();
+    public Endurance Endurance { get; } = new();
     private CanvasLayer _ui = null!;
     private Theme _theme = null!;
     private ColorRect? _menuVeil;
@@ -63,6 +64,7 @@ public partial class Game : Node
     private ShortcutPanel? _shortcuts;
     private CirclePanel? _circle;
     public PadMenu Pad { get; private set; } = null!;
+    public TouchPad Touch { get; private set; } = null!;
     private Overlay? _overlay;
     private Control? _loading;
     private ProgressBar? _loadingBar;
@@ -86,6 +88,9 @@ public partial class Game : Node
         FrameClock.Install(this);
         // Avant l'interface : l'écran qui attend une touche doit la recevoir le premier.
         AddChild(Pad = new PadMenu { Root = OpenMenu, Close = () => { if (Playing && _overlay == null && PanelOpen) ClosePanels(); }, Flip = Flip, Unplugged = () => { if (Playing && Pausable) { ClosePanels(); Pause(); } } });
+        // Après la manette, qui note l'appareil utilisé ; un nœud ajouté plus tard reçoit les entrées avant.
+        AddChild(Touch = new TouchPad { Driving = () => Playing && Player != null && OpenMenu() == null && !Diagnosing, Closable = () => Playing && _overlay == null && PanelOpen, Watching = () => Prelude && Prologue!.Busy, Look = by => { if (Player is { Controllable: true, Dead: false } hero) hero.Look(by); }, SlotAt = at => _hud is { Visible: true } hud ? hud.SlotAt(at) : -1 });
+        GetTree().QuitOnGoBack = false;
         Controls.Changed += ShowPointer;
         AddChild(_ui = new CanvasLayer());
         _theme = UiKit.BuildTheme();
@@ -338,7 +343,7 @@ public partial class Game : Node
     private bool _menuOpen;
 
     /// <summary>Le pointeur s'efface en jeu, et dans les menus conduits à la manette.</summary>
-    private void ShowPointer() => Input.MouseMode = !_menuOpen && Player != null ? Input.MouseModeEnum.Captured : Controls.OnPad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+    private void ShowPointer() => Input.MouseMode = Controls.OnTouch ? Input.MouseModeEnum.Visible : !_menuOpen && Player != null ? Input.MouseModeEnum.Captured : Controls.OnPad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
 
     // ----- Manette -----
 
@@ -729,6 +734,7 @@ public partial class Game : Node
             return;
         }
         if (!running) return;
+        Endurance.Count(delta);
         _save!.PlaySeconds += delta;
         if ((_autoSave -= delta) <= 0 && !Player.Dead) { _autoSave = AutoSaveEvery; Save(); }
     }
@@ -736,6 +742,9 @@ public partial class Game : Node
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest) { Save(); GetTree().Quit(); }
+        // Le geste « retour » d'Android vaut Échap. Mis en arrière-plan, le jeu peut être fermé sans prévenir : on enregistre aussitôt.
+        else if (what == NotificationWMGoBackRequest) { foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventAction { Action = Controls.Pause, Pressed = down }); }
+        else if (what == NotificationApplicationPaused) Save();
         else if (what == NotificationApplicationFocusOut && Playing && _overlay == null && Player is { Dead: false } && !Dev.DevTools.Active)
         {
             if (PanelOpen) ClosePanels();
