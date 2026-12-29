@@ -557,7 +557,7 @@ public partial class Game : Node
     private void ShowPauseHome() => _overlay!.Display(Overlay.PauseMenu(Resume,
         ShowOptions, ShowHelp, Leave));
 
-    private void ShowOptions() => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, () => ShowControls(ShowOptions), ShowPauseHome, Restart, () => Diagnose())));
+    private void ShowOptions() => _overlay!.Display(new PanelContainer().With(new OptionsView(Settings, SettingsChanged, () => ShowControls(ShowOptions), ShowPauseHome, Restart, () => Diagnose())), clear: true);
     private void ShowHelp() => _overlay!.Display(Overlay.Help(() => ShowControls(ShowHelp), ShowPauseHome));
     private void ShowControls(Action back) => _overlay!.Display(new ControlsView(Settings, SettingsChanged, back));
 

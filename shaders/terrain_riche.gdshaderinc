@@ -69,7 +69,8 @@ void fragment() {
 	// Sous les brins, le sol reste sombre et uni.
 	shade = mix(shade, vec3(mix(0.8, 0.88, smoothstep(2.0, 13.0, dist))), grassy * mix(0.5, 0.85, smoothstep(2.0, 13.0, dist)));
 	// Au bord d'un triangle lointain, une teinte peut déborder sous zéro : son exposant n'aurait pas de valeur, et ce seul point ferait un grand halo.
-	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)) * max(shade, vec3(0.05)), vec3(2.2)) * tone * mix(vec3(1.0), gilded(world_pos.xz), grassy);
+	vec3 base = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
+	ALBEDO = mix(base, pasture(base, world_pos.xz), grassy) * pow(max(shade, vec3(0.05)), vec3(2.2)) * tone;
 	vec3 wn = normalize(n + bend * mix(1.0, 0.5, max(grassy, sandy)) * (1.0 - smoothstep(6.0, 70.0, dist) * 0.8));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	// Un grain de sable ou de terre qui brille s'allume et s'éteint d'une image à l'autre : seules la roche et la neige gardent un reflet.

@@ -13,6 +13,9 @@ public sealed class Settings
     /// <summary>Le choix du joueur demande de relancer le jeu.</summary>
     public bool NeedsRestart => !Mobile && Quality == 3 != Art.Rich.On;
     public float RenderScale = 1f, Sensitivity = 1f, PadSensitivity = 1f, Volume = 0.7f, MusicVolume = 0.6f;
+    /// <summary>Clarté des tons moyens de l'image 3D, au goût du joueur : 1 ne change rien, plus éclaircit.</summary>
+    public float Gamma = 1f;
+    public const float Darkest = 0.6f, Brightest = 1.6f;
     public bool Fullscreen, InvertY;
     /// <summary>Taille de l'interface : 1 sur un ordinateur, plus sur un petit écran.</summary>
     public float Interface = 1f;
@@ -40,6 +43,7 @@ public sealed class Settings
         if (!trial) s.RenderScale = Math.Clamp((float)c.GetValue("video", "echelle", s.RenderScale), 0.5f, 1f);
         s.Interface = Math.Clamp((float)c.GetValue("video", "interface", s.Interface), 1f, 2f);
         s.AutoScale = (bool)c.GetValue("video", "echelle_auto", s.AutoScale);
+        s.Gamma = Math.Clamp((float)c.GetValue("video", "gamma", s.Gamma), Darkest, Brightest);
         s.Fullscreen = (bool)c.GetValue("video", "plein_ecran", s.Fullscreen);
         s.Sensitivity = (float)c.GetValue("jeu", "souris", s.Sensitivity);
         s.PadSensitivity = (float)c.GetValue("jeu", "manette", s.PadSensitivity);
@@ -57,6 +61,7 @@ public sealed class Settings
         c.SetValue("video", "qualite", Quality);
         c.SetValue("video", "echelle", RenderScale);
         c.SetValue("video", "echelle_auto", AutoScale);
+        c.SetValue("video", "gamma", Gamma);
         c.SetValue("video", "plein_ecran", Fullscreen);
         c.SetValue("video", "interface", Interface);
         c.SetValue("jeu", "souris", Sensitivity);

@@ -29,7 +29,7 @@ void vertex() {
 	VERTEX += (push * basis) / dot(basis[1], basis[1]);
 	high = UV.y;
 	float dry = fract(chance * 7.3 + UV.x * 3.1);
-	tone = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * 1.0 * vec3(0.95, 1.0, 0.74) * gilded(origin.xz), vec3(0.26, 0.20, 0.08), smoothstep(0.82, 1.0, dry) * 0.6 * (1.0 - calm * 0.8)) * mix(1.0, mix(0.8, 1.25, fract(chance * 3.7 + UV.x)), 1.0 - calm * 0.85);
+	tone = mix(pasture(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)), origin.xz) * vec3(0.97, 1.0, 0.84), vec3(0.26, 0.20, 0.08), smoothstep(0.82, 1.0, dry) * 0.6 * (1.0 - calm * 0.8)) * mix(1.0, mix(0.8, 1.25, fract(chance * 3.7 + UV.x)), 1.0 - calm * 0.85);
 }
 
 void fragment() {
@@ -38,5 +38,5 @@ void fragment() {
 	AO = mix(mix(0.35, 1.0, clamp(high, 0.0, 1.0)), 0.9, calm * 0.9);
 	ROUGHNESS = mix(0.75, 1.0, calm);
 	SPECULAR = 0.1 * (1.0 - calm);
-	BACKLIGHT = tone * vec3(0.55, 0.65, 0.2) * mix(max(high, 0.0), 0.12, calm * 0.9);
+	BACKLIGHT = tone * vec3(0.46, 0.50, 0.2) * mix(max(high, 0.0), 0.12, calm * 0.9);
 }

@@ -740,6 +740,7 @@ public static partial class UnitTests
 
     private static void Fluidity()
     {
+        Check(MathF.Abs(DayNight.Bend(0.37f, 1) - 0.37f) < 1e-5f && DayNight.Bend(0.3f, 1.4f) > 0.31f && DayNight.Bend(0.3f, 0.7f) < 0.29f && DayNight.Bend(0, 1.6f) == 0 && DayNight.Bend(1, 0.6f) == 1, "gamma : éclaircit ou assombrit les tons moyens, sans toucher au noir ni au blanc");
         List<float> heavy = Simulate(0.8f, 0.8f, 60, s => 40 * s * s);
         Check(heavy[^1] is >= 0.5f and < 0.75f && 40 * heavy[^1] * heavy[^1] < 18.5, $"finesse : baisse jusqu'à devenir fluide ({heavy[^1]:0.00})");
         List<float> stuck = Simulate(0.8f, 0.8f, 55, s => 24 + s);

@@ -83,8 +83,34 @@ public partial class DayNight : Node3D
         (_sun.ShadowBias, _sun.ShadowNormalBias, _sun.ShadowBlur) = (0.05f, 1.2f, 1.1f);
     }
 
+    private float _gamma = 1;
+
+    /// <summary>Courbe de clarté passée sur l'image 3D finie ; l'interface n'est pas touchée. À 1, rien n'est calculé.</summary>
+    private void Correct(float gamma)
+    {
+        if (Mathf.IsEqualApprox(gamma, _gamma)) return;
+        _gamma = gamma;
+        bool plain = Mathf.IsEqualApprox(gamma, 1);
+        _env.AdjustmentEnabled = Rich.On || !plain;
+        if (plain) { _env.AdjustmentColorCorrection = null; return; }
+        // Plus de repères dans les tons sombres, où la courbe tourne le plus.
+        const int Steps = 24;
+        var at = new float[Steps + 1];
+        var tones = new Color[Steps + 1];
+        for (int i = 0; i <= Steps; i++)
+        {
+            at[i] = MathF.Pow(i / (float)Steps, 2);
+            float v = Bend(at[i], gamma);
+            tones[i] = new Color(v, v, v);
+        }
+        _env.AdjustmentColorCorrection = new GradientTexture1D { Width = 1024, Gradient = new Gradient { Offsets = at, Colors = tones } };
+    }
+
+    public static float Bend(float tone, float gamma) => MathF.Pow(tone, 1 / gamma);
+
     public void ApplySettings(Settings s, int viewDistance)
     {
+        Correct(s.Gamma);
         _env.GlowEnabled = s.Level == 2;
         _sun.DirectionalShadowMode = s.Level == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
         _viewDistance = viewDistance;

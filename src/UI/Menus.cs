@@ -33,6 +33,7 @@ public partial class OptionsView : VBoxContainer
         quality.ItemSelected += i => { s.Quality = (int)i; changed(); Restart(); };
         AddChild(Toggle("Ajuster la finesse pour rester fluide", s.AutoScale, v => { s.AutoScale = v; changed(); }));
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
+        AddChild(Slider("Gamma (clarté de l'image)", Settings.Darkest, Settings.Brightest, 0.05, s.Gamma, v => $"{v:0.00}".Replace('.', ','), v => { s.Gamma = (float)v; changed(); }));
         AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
         AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         if (!Settings.Mobile) AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
@@ -182,20 +183,23 @@ public partial class MainMenu : Control
 public partial class Overlay : Control
 {
     private readonly Fit _center = new() { Closable = false };
+    private readonly ColorRect _back;
 
     public Overlay() : this(new Color(0.03f, 0.05f, 0.07f, 0.6f)) { }
     public Overlay(Color shade)
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var back = new ColorRect { Color = shade };
-        AddChild(back);
-        back.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _back = new ColorRect { Color = shade };
+        AddChild(_back);
+        _back.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_center);
         _center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
-    public void Display(Control content)
+    /// <param name="clear">Sans voile derrière, pour juger de l'image pendant qu'on la règle.</param>
+    public void Display(Control content, bool clear = false)
     {
+        _back.SelfModulate = clear ? Colors.Transparent : Colors.White;
         foreach (Node n in _center.GetChildren()) n.QueueFree();
         _center.AddChild(content);
     }

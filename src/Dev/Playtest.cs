@@ -62,7 +62,7 @@ public partial class Playtest : Node
             RenderingServer.RenderLoopEnabled = !_skipDrawing;
             int seed = int.Parse(Arg("graine") ?? "20260");
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
-            if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = Arg("finesse") is { } fine ? float.Parse(fine, System.Globalization.CultureInfo.InvariantCulture) : 1; Game.Settings.Apply(GetViewport()); }
+            if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = Arg("finesse") is { } fine ? float.Parse(fine, System.Globalization.CultureInfo.InvariantCulture) : 1; if (Arg("gamma") is { } bend) Game.Settings.Gamma = float.Parse(bend, System.Globalization.CultureInfo.InvariantCulture); Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--iles")) await Isles(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-iles")) await IsleGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);
@@ -340,6 +340,18 @@ public partial class Playtest : Node
         string id = SaveStore.List()[0].Id;
         GetTree().Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && b.Text == "Supprimer").EmitSignal(BaseButton.SignalName.Pressed); await Click("Confirmer");
         Check(SaveStore.List().All(s => s.Id != id), "la partie supprimée disparaît");
+        // Sur une partie déjà commencée : derrière la scène d'ouverture, l'image est noire.
+        await Load(SaveData.Fresh("Gamma", seed, false));
+        for (int i = 0; i < 400 && W.Readiness(P.GlobalPosition) < 1; i++) await Frames(1);
+        Game.Pause();
+        await Frames(3); await Click("Options");
+        HSlider bend = GetTree().Root.FindChildren("*", nameof(HSlider), true, false).OfType<HSlider>().First(b => b.IsVisibleInTree() && Mathf.IsEqualApprox(b.MaxValue, Settings.Brightest));
+        Godot.Environment lit = GetViewport().FindWorld3D().Environment;
+        bend.Value = 1.4;
+        Check(Mathf.IsEqualApprox(Game.Settings.Gamma, 1.4f) && lit.AdjustmentEnabled && lit.AdjustmentColorCorrection != null, "la réglette de gamma agit tout de suite");
+        await Frames(2); await Shot("menu_gamma");
+        bend.Value = 1;
+        Check(lit.AdjustmentColorCorrection == null && Settings.Load().Gamma == 1, "à 1, la courbe disparaît, et le choix est retenu");
     }
 
     private async Task Measure(int seed)
