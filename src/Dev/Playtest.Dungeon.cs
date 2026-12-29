@@ -28,7 +28,7 @@ public partial class Playtest
     private async Task Settle()
     {
         // En temps réel : le donjon se construit en parallèle, bien plus lentement que ne défilent les images d'un essai sans écran.
-        ulong limit = Time.GetTicksMsec() + 30000;
+        ulong limit = Time.GetTicksMsec() + (Art.Rich.On ? 150000ul : 30000ul);
         while (Game.Keeper!.Busy && Time.GetTicksMsec() < limit) await Frames(1);
         await Physics(10);
     }

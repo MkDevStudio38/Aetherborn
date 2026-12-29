@@ -91,7 +91,7 @@ public partial class Diagnostic : Control
         Vector2I size = DisplayServer.WindowGetSize();
         string window = DisplayServer.WindowGetMode() is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen ? "plein écran" : "fenêtre";
         string place = _game.Player is { } p && !World.World.Indoors(p.GlobalPosition) ? $"{WorldGen.BiomeName(p.CurrentBiome)} ({p.GlobalPosition.X:0}, {p.GlobalPosition.Z:0})" : "intérieur";
-        _done($"{RenderingServer.GetVideoAdapterName()}, {OS.GetProcessorName()}, {DisplayServer.GetName()}, {place}\n{window} {size.X}×{size.Y}{Panel()}, finesse {full * 100:0} %, qualité {_game.Settings.Quality switch { 0 => "légère", 1 => "moyenne", _ => "haute" }}, " +
+        _done($"{RenderingServer.GetVideoAdapterName()}, {OS.GetProcessorName()}, {DisplayServer.GetName()}, {place}\n{window} {size.X}×{size.Y}{Panel()}, finesse {full * 100:0} %, qualité {_game.Settings.Level switch { 0 => "légère", 1 => "moyenne", _ => Art.Rich.On ? "ultra" : "haute" }}, " +
             $"{calls:0} appels, {triangles / 1000:0} k triangles, affichage {draw:0.0} ms, logique {logic:0.0} ms{Phone()}", rows);
         QueueFree();
     }

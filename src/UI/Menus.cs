@@ -10,18 +10,30 @@ namespace Aetherborn.UI;
 public partial class OptionsView : VBoxContainer
 {
     public OptionsView() { }
-    public OptionsView(Settings s, Action changed, Action controls, Action back, Action? diagnose = null)
+    public OptionsView(Settings s, Action changed, Action controls, Action back, Action restart, Action? diagnose = null)
     {
         CustomMinimumSize = new Vector2(480, 0);
         AddThemeConstantOverride("separation", 14);
         AddChild(UiKit.Label("Options", 26, UiKit.Gold, true));
         var quality = new OptionButton { CustomMinimumSize = new Vector2(220, 42) };
-        foreach (string q in new[] { "Légère", "Moyenne", "Haute" }) quality.AddItem(q);
+        foreach (string q in new[] { "Légère", "Moyenne", "Haute", "Ultra" }) if (q != "Ultra" || !Settings.Mobile) quality.AddItem(q);
         quality.Selected = s.Quality;
-        quality.ItemSelected += i => { s.Quality = (int)i; changed(); };
         AddChild(Line("Qualité graphique", quality));
+        // « Ultra » change de moteur de rendu : cela ne se fait qu'au lancement.
+        Label why = UiKit.Label("", 15, UiKit.Muted);
+        why.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Control again = UiKit.Column(6).With(why, UiKit.Button("Relancer le jeu maintenant", restart));
+        AddChild(again);
+        void Restart()
+        {
+            again.Visible = s.NeedsRestart;
+            why.Text = s.Quality == 3 ? "Le mode Ultra demande une vraie carte graphique. Il s'affichera au prochain lancement." : "Cette qualité s'affichera au prochain lancement.";
+        }
+        Restart();
+        quality.ItemSelected += i => { s.Quality = (int)i; changed(); Restart(); };
         AddChild(Toggle("Ajuster la finesse pour rester fluide", s.AutoScale, v => { s.AutoScale = v; changed(); }));
         AddChild(Slider("Finesse de l'image 3D", 0.5, 1, 0.05, s.RenderScale, v => $"{v * 100:0} %", v => { s.RenderScale = (float)v; changed(); }));
+        AddChild(Slider("Gamma (clarté de l'image)", Settings.Darkest, Settings.Brightest, 0.05, s.Gamma, v => $"{v:0.00}".Replace('.', ','), v => { s.Gamma = (float)v; changed(); }));
         AddChild(Slider("Volume général", 0, 1, 0.05, s.Volume, v => $"{v * 100:0} %", v => { s.Volume = (float)v; changed(); }));
         AddChild(Slider("Volume de la musique", 0, 1, 0.05, s.MusicVolume, v => $"{v * 100:0} %", v => { s.MusicVolume = (float)v; changed(); }));
         if (!Settings.Mobile) AddChild(Toggle("Plein écran", s.Fullscreen, v => { s.Fullscreen = v; changed(); }));
@@ -75,11 +87,12 @@ public partial class MainMenu : Control
     private Settings _settings = null!;
     private Action _changed = null!, _quit = null!;
     private Action<SaveData> _play = null!;
+    private Action _restart = null!;
     private Control? _page;
 
-    public void Setup(Settings settings, Action changed, Action<SaveData> play, Action quit, Updater updater, Action install)
+    public void Setup(Settings settings, Action changed, Action<SaveData> play, Action quit, Updater updater, Action install, Action restart)
     {
-        (_settings, _changed, _play, _quit) = (settings, changed, play, quit);
+        (_settings, _changed, _play, _quit, _restart) = (settings, changed, play, quit, restart);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         ShowHome();
         AddChild(new UpdateNote(updater, install));
@@ -116,7 +129,7 @@ public partial class MainMenu : Control
         first.GrabFocus();
     }
 
-    private void ShowOptions() => Show(new PanelContainer().With(new OptionsView(_settings, _changed, () => Show(new ControlsView(_settings, _changed, ShowOptions)), ShowHome)));
+    private void ShowOptions() => Show(new PanelContainer().With(new OptionsView(_settings, _changed, () => Show(new ControlsView(_settings, _changed, ShowOptions)), ShowHome, _restart)));
 
     private void ShowNew()
     {
@@ -170,20 +183,23 @@ public partial class MainMenu : Control
 public partial class Overlay : Control
 {
     private readonly Fit _center = new() { Closable = false };
+    private readonly ColorRect _back;
 
     public Overlay() : this(new Color(0.03f, 0.05f, 0.07f, 0.6f)) { }
     public Overlay(Color shade)
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var back = new ColorRect { Color = shade };
-        AddChild(back);
-        back.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _back = new ColorRect { Color = shade };
+        AddChild(_back);
+        _back.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_center);
         _center.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
-    public void Display(Control content)
+    /// <param name="clear">Sans voile derrière, pour juger de l'image pendant qu'on la règle.</param>
+    public void Display(Control content, bool clear = false)
     {
+        _back.SelfModulate = clear ? Colors.Transparent : Colors.White;
         foreach (Node n in _center.GetChildren()) n.QueueFree();
         _center.AddChild(content);
     }

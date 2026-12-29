@@ -2,6 +2,11 @@
 // Décor et personnages. La teinte vient des sommets, le détail et la découpe de la planche « sheet ».
 
 #include "res://shaders/wind.gdshaderinc"
+#include "res://shaders/relief.gdshaderinc"
+#if defined(RICH) && defined(FLORE)
+#include "res://shaders/pre.gdshaderinc"
+varying vec2 ground_at;
+#endif
 
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
 uniform float sway = 0.0;
@@ -32,6 +37,9 @@ void vertex() {
 	// Lumière du ciel par-dessus, reflet plus chaud et plus sombre du sol par-dessous.
 	ambient = ambient_sky * mix(vec3(0.62, 0.58, 0.46), vec3(1.06), n.y * 0.5 + 0.5);
 	vec3 origin = MODEL_MATRIX[3].xyz;
+#if defined(RICH) && defined(FLORE)
+	ground_at = origin.xz;
+#endif
 	sun = sunlit(origin.xz, TIME);
 	if (sway > 0.0) {
 		// Le vent souffle dans une seule direction pour tout le monde : on la ramène dans le repère du modèle.
@@ -68,14 +76,51 @@ void fragment() {
 #ifdef FLORE
 	// Planche « flore » : un gris moyen laisse la teinte intacte. L'opacité des sommets dit ce qui ne luit pas.
 	vec3 c = COLOR.rgb * t.rgb * 2.0;
+#ifdef RICH
+	EMISSION = c * glow * (1.0 - COLOR.a);
+#else
 	EMISSION = c * (ambient + glow * (1.0 - COLOR.a));
+#endif
 #else
 	vec3 c = COLOR.rgb * (0.28 + t.rgb * 1.2);
+#ifdef RICH
+	EMISSION = c * glow;
+#else
 	EMISSION = c * (ambient + glow);
 #endif
+#endif
 	ALBEDO = c;
+#ifdef RICH
+	c = real(c);
+#ifdef FLORE
+	// Les touffes vertes prennent la teinte de la prairie qui les entoure ; les fleurs gardent la leur.
+	c = mix(c, pasture(c, ground_at), smoothstep(1.0, 1.25, c.g / max(max(c.r, c.b), 0.001)));
+#endif
+	ALBEDO = c;
+	ROUGHNESS = 0.82;
+	SPECULAR = 0.3;
+#ifdef CUTOUT
+	// Une feuille laisse passer le soleil : elle s'allume à contre-jour. L'opacité des sommets dit la pénombre du houppier.
+#ifdef FLORE
+	BACKLIGHT = c * vec3(0.40, 0.44, 0.20);
+#else
+	BACKLIGHT = c * vec3(0.55, 0.62, 0.22);
+#endif
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.08;
+#ifndef FLORE
+	AO = clamp(COLOR.a, 0.0, 1.0);
+	BACKLIGHT *= clamp(COLOR.a, 0.0, 1.0);
+#endif
+#else
+	vec2 e = relief_step(textureSize(sheet, 0), UV);
+	vec2 slope = (vec2(dot(texture(sheet, UV + vec2(e.x, 0.0)).rgb, vec3(0.33)), dot(texture(sheet, UV + vec2(0.0, e.y)).rgb, vec3(0.33))) - dot(texture(sheet, UV).rgb, vec3(0.33))) / e;
+	NORMAL = relief(NORMAL, VERTEX, UV, slope, 0.03);
+#endif
+#endif
 }
 
+#ifndef RICH
 void light() {
 	// Lumière adoucie : les feuillages et les visages ne tombent pas dans le noir à contre-jour.
 	float n = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
@@ -85,3 +130,4 @@ void light() {
 	SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 36.0) * sheen * n * ATTENUATION * LIGHT_COLOR / PI;
 #endif
 }
+#endif

@@ -1,8 +1,14 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+render_mode cull_back;
+#define RICH
+#else
 render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled;
+#endif
 // Cristaux : opaques, donc légers à afficher. La profondeur est feinte par des veines qui glissent avec le regard.
 // COLOR.a = 1 pour la roche où ils poussent, 0 pour le cristal.
 
+#include "res://shaders/relief.gdshaderinc"
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
 uniform float glow = 0.55;
 global uniform vec3 ambient_sky;
@@ -29,7 +35,12 @@ vec3 rock(vec2 q) {
 void fragment() {
 	if (gem < 0.5) {
 		ALBEDO = COLOR.rgb * (0.28 + texture(sheet, UV).rgb * 1.2);
+#ifdef RICH
+		ALBEDO = real(ALBEDO);
+		ROUGHNESS = 0.85;
+#else
 		EMISSION = ALBEDO * ambient;
+#endif
 	} else {
 		vec2 q = (fract(UV * 4.0) - 0.03) / 0.94;       // place dans la facette
 		vec3 v = normalize(eye);
@@ -42,13 +53,22 @@ void fragment() {
 		float frost = smoothstep(0.35, 0.75, near) * 0.18;
 		vec3 c = COLOR.rgb * (0.42 + frost + vein * 0.9) + COLOR.rgb * edge * 0.5;
 		// Le ciel, ou la torche, se reflète sur les faces vues de biais.
+#ifdef RICH
+		ALBEDO = real(c);
+		ROUGHNESS = 0.12;
+		EMISSION = real(COLOR.rgb) * glow * (0.35 + vein * 1.8 + edge * 0.5 + fres * 0.6);
+#else
 		ALBEDO = c;
 		EMISSION = c * ambient + COLOR.rgb * glow * (0.22 + vein * 1.1 + edge * 0.35 + fres * 0.5) + ambient * fres * 0.6;
+#endif
 	}
 }
 
+#ifndef RICH
 void light() {
 	float n = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
 	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI;
 	if (gem > 0.5) SPECULAR_LIGHT += pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), 60.0) * 1.6 * ATTENUATION * LIGHT_COLOR / PI;
 }
+
+#endif

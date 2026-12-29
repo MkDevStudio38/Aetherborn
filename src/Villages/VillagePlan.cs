@@ -136,6 +136,9 @@ public sealed class VillagePlan
         return MathF.Max(MathF.Abs(d.Dot(new Vector2(f.Y, -f.X))) - g.Size.X / 2, MathF.Abs(d.Dot(f)) - g.Size.Y / 2);
     }
 
+    /// <summary>Là où même un brin d'herbe ne pousse pas.</summary>
+    public bool Paved(Vector2 p) => Trodden(p) > 0.3f || Buildings.Any(b => b.Covers(p, 0.15f)) || Things.Any(t => t.At.DistanceTo(p) < 0.9f);
+
     /// <summary>La végétation sauvage s'arrête ici : bâtiments, chemins, place. Les arbres et rochers restent hors du village.</summary>
     public bool Clears(Vector2 p, bool large)
     {

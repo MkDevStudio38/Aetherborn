@@ -33,6 +33,9 @@ void vertex() {
 	air = vec2(gust(world_pos.xz, TIME), sunlit(world_pos.xz, TIME));
 }
 
+#ifdef RICH
+#include "res://shaders/terrain_riche.gdshaderinc"
+#else
 void fragment() {
 #ifdef DISTANT
 	// Le lointain s'efface là où le terrain détaillé est chargé.
@@ -104,3 +107,4 @@ void light() {
 	float open = LIGHT_IS_DIRECTIONAL ? BACKLIGHT.r : 1.0;
 	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR * open / PI;
 }
+#endif

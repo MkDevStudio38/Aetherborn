@@ -42,6 +42,8 @@ public partial class World : Node3D
         public required List<PropInstance> Props;
         public required Node3D View;
         public Dictionary<(PropType, bool), MultiMeshInstance3D> Views = [];
+        /// <summary>Rendu ultra : l'ombre des arbres vient de leur version simplifiée, bien moins coûteuse.</summary>
+        public Dictionary<PropType, MultiMeshInstance3D> Shades = [];
         public StaticBody3D? Body;
         public Dictionary<PropInstance, CollisionShape3D> Shapes = [];
     }
@@ -100,6 +102,15 @@ public partial class World : Node3D
         _farMat.SetShaderParameter("mask_columns", (float)MaskSide);
         _waterMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
         var ground = GD.Load<TextureLayered>("res://assets/textures/sol.png");
+        if (Rich.On)
+        {
+            var relief = GD.Load<TextureLayered>("res://assets/textures/sol_relief.png");
+            _nearMat.SetShaderParameter("relief_map", relief);
+            var meadow = GD.Load<Texture2D>("res://assets/textures/pre.png");
+            _nearMat.SetShaderParameter("meadow", meadow);
+            _farMat.SetShaderParameter("meadow", meadow);
+            _farMat.SetShaderParameter("relief_map", relief);
+        }
         _nearMat.SetShaderParameter("ground", ground);
         _farMat.SetShaderParameter("ground", ground);
         _waterMat.SetShaderParameter("ripples", GD.Load<Texture2D>("res://assets/textures/eau.png"));
@@ -108,11 +119,12 @@ public partial class World : Node3D
 
     public void ApplySettings(Settings s)
     {
-        (_columnRadius, _viewDistance, float grass) = s.Quality switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
-        _detail = s.Quality;
-        PropMeshes.Detailed = s.Quality > 0;
+        (_columnRadius, _viewDistance, float grass) = s.Level switch { 0 => (4, 190, 0.5f), 1 => (5, 270, 0.85f), _ => (7, 420, 1f) };
+        if (Rich.On) _viewDistance = 480;
+        _detail = s.Level;
+        PropMeshes.Detailed = s.Level > 0;
         PropMeshes.SetReach(Reach);
-        string light = s.Quality > 0 ? "" : "_leger";
+        string light = s.Level > 0 ? "" : "_leger";
         _nearMat.Shader = GD.Load<Shader>($"res://shaders/terrain_proche{light}.gdshader");
         _farMat.Shader = GD.Load<Shader>($"res://shaders/terrain_lointain{light}.gdshader");
         if (grass != _grass)
@@ -287,6 +299,7 @@ public partial class World : Node3D
         c.Mesh = m;
         c.View.Mesh = BuildArrayMesh(m, _nearMat);
         c.DeepView.Mesh = BuildArrayMesh(m.Deep!, _nearMat);
+        if (Rich.On) Meadow.Cover(c.View, m, Bare);
         c.Shape?.SetFaces(m.CollisionFaces());
         c.DeepShape?.SetFaces(m.Deep!.CollisionFaces());
         _visibilityTimer = 0;
@@ -413,13 +426,18 @@ public partial class World : Node3D
                 List<PropInstance> items = [.. group];
                 s.Views[(group.Key, false)] = AddMulti(node, items, group.Key, false);
                 if (group.First().Def.HasFar) s.Views[(group.Key, true)] = AddMulti(node, items, group.Key, true);
+                if (!Rich.On || !group.First().Def.HasFar) continue;
+                MultiMeshInstance3D near = s.Views[(group.Key, false)], shade = AddMulti(node, items, group.Key, true);
+                near.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                (shade.CastShadow, shade.VisibilityRangeBegin, shade.VisibilityRangeEnd) = (GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, 0, 170);
+                s.Shades[group.Key] = shade;
             }
             _sectors[key] = s;
         });
     }
 
     /// <summary>Distance à laquelle un élément cesse de se voir en détail.</summary>
-    private float Reach(PropType type) => MathF.Min(PropDefs.Of(type).ViewRange * _detail switch { 0 => 0.52f, 1 => 0.9f, _ => 1.5f }, _viewDistance);
+    private float Reach(PropType type) => MathF.Min(PropDefs.Of(type).ViewRange * _detail switch { 0 => 0.52f, 1 => 0.9f, _ => Rich.On ? 1f : 1.5f }, _viewDistance);
 
     private MultiMeshInstance3D AddMulti(Node parent, List<PropInstance> items, PropType type, bool far)
     {
@@ -605,6 +623,7 @@ public partial class World : Node3D
         {
             s.Views[(p.Type, false)].Multimesh.SetInstanceTransform(p.Slot, hidden);
             if (s.Views.TryGetValue((p.Type, true), out var far)) far.Multimesh.SetInstanceTransform(p.Slot, hidden);
+            if (s.Shades.TryGetValue(p.Type, out var shade)) shade.Multimesh.SetInstanceTransform(p.Slot, hidden);
             if (s.Shapes.Remove(p, out CollisionShape3D? shape)) shape.QueueFree();
             if (p.Def.HasFar) ClearShade(p);
         }
@@ -688,6 +707,27 @@ public partial class World : Node3D
 
     /// <summary>Le joueur a-t-il bâti à moins de cette distance ? Fourni par le gardien des maisons.</summary>
     public Func<Vector3, float, bool> Built { get; set; } = (_, _) => false;
+    /// <summary>Une parcelle ou une mangeoire à moins de cette distance.</summary>
+    public Func<Vector3, float, bool> Tilled { get; set; } = (_, _) => false;
+
+    /// <summary>Rendu ultra : là où les brins d'herbe ne poussent pas.</summary>
+    private bool Bare(Vector3 p) => Built(p, 0.35f) || Tilled(p, 0.3f)
+        || Gen.DungeonNear(p.X, p.Z, 5.6f) != null || Gen.PortalNear(p.X, p.Z, 6) != null || Gen.HarbourNear(p.X, p.Z, 5) != null
+        || Gen.VillageNear(p.X, p.Z, Villages.VillageSites.Blend) is { } village && village.Plan.Paved(village.ToLocal(p.X, p.Z))
+        || Gen.CastleNear(p.X, p.Z, Castle.CastleSite.Blend + 6)?.Clears(p.X, p.Z, false) == true;
+
+    /// <summary>Rendu ultra : ressème l'herbe autour d'un endroit qui vient de changer d'usage.</summary>
+    public void Mow(Vector3 center, float radius)
+    {
+        if (!Rich.On) return;
+        // Un peu plus tard, une fois le changement fait.
+        Callable.From(() =>
+        {
+            for (int z = Mathf.FloorToInt((center.Z - radius) / VoxelColumn.Size); z <= Mathf.FloorToInt((center.Z + radius) / VoxelColumn.Size); z++)
+            for (int x = Mathf.FloorToInt((center.X - radius) / VoxelColumn.Size); x <= Mathf.FloorToInt((center.X + radius) / VoxelColumn.Size); x++)
+                if (_columns.TryGetValue((x, z), out Column? c) && c?.Mesh != null) Meadow.Cover(c.View, c.Mesh, Bare);
+        }).CallDeferred();
+    }
 
     /// <summary>On vient de creuser ici.</summary>
     public Action<Vector3> Dug { get; set; } = _ => { };
@@ -707,6 +747,7 @@ public partial class World : Node3D
     public void Uproot(Vector3 center, float radius, Func<Vector3, bool> inside)
     {
         foreach (PropInstance p in PropsNear(center, radius).Where(p => !p.Key.Cave && inside(p.Position)).ToList()) RemoveProp(p);
+        Mow(center, radius);
     }
 
     public void WriteTo(SaveData save)

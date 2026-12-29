@@ -42,6 +42,7 @@ public partial class FarmKeeper : Node3D
         State.Herd.RemoveAll(b => !Species.Known(b.Kind));
         _day = sky.Clock;
         player.Farm = this;
+        world.Tilled = Occupied;
         _markTone = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
         AddChild(_mark = new MeshInstance3D { Mesh = FarmMeshes.Frame(), MaterialOverride = _markTone, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
@@ -356,6 +357,7 @@ public partial class FarmKeeper : Node3D
         }
         Vector2 slope = SlopeAt(a.X, a.Z);
         State.Plots.Add(new Plot { X = a.X, Z = a.Z, Y = Surface(a.X, a.Z), SlopeX = slope.X, SlopeZ = slope.Y });
+        _world.Mow(a.At, 1);
         _player.StrainHand();
         Sfx.Play("terre");
         Effects.Burst(_world, a.At, new Color("6a4a30"), 10);
@@ -467,6 +469,7 @@ public partial class FarmKeeper : Node3D
         if (_aim is not { } a) return;
         if (_refusal != null) { Tell(_refusal); return; }
         State.Troughs.Add(new Trough { X = a.At.X, Y = a.At.Y, Z = a.At.Z, Yaw = MathF.Atan2(forward.X, forward.Z) });
+        _world.Mow(a.At, 1);
         _player.Bag.TakeOne(_player.Slot);
         Sfx.Play("bois");
         Things(_player.GlobalPosition);
@@ -475,6 +478,7 @@ public partial class FarmKeeper : Node3D
     private void Dismantle(Trough t)
     {
         State.Troughs.Remove(t);
+        _world.Mow(new Vector3(t.X, t.Y, t.Z), 1);
         if (_troughs.Remove(t, out Node3D? node)) node.QueueFree();
         _player.Gain("mangeoire", 1);
         Sfx.Play("bois");

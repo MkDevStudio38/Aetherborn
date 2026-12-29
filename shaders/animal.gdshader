@@ -1,8 +1,14 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+render_mode cull_back;
+#define RICH
+#else
 render_mode cull_back, diffuse_lambert, ambient_light_disabled;
+#endif
 // Animaux d'une seule pièce (tools/animaux.py). Chaque sommet connaît son membre (UV2) : tout bouge ici, sans squelette.
 #include "res://shaders/wind.gdshaderinc"
 
+#include "res://shaders/relief.gdshaderinc"
 uniform sampler2D coat : filter_linear_mipmap, repeat_enable;    // R poil, G toison, B plumes, A taches
 uniform vec3 fur_kind = vec3(1.0, 0.0, 0.0);
 uniform float fur_scale = 2.0;
@@ -106,16 +112,28 @@ void fragment() {
 	c *= tint;
 	c = mix(c, vec3(0.62, 0.70, 0.80) * (0.35 + 1.1 * dot(c, vec3(0.8))), frost * step(0.5, UV.x));
 	c *= mix(1.0, 0.38 + g * 1.22, UV.x);
+#ifdef RICH
+	c = real(c);
+	ALBEDO = c;
+	ROUGHNESS = mix(0.85, 0.3, min(UV.y, 1.0));
+	SPECULAR = mix(0.2, 0.5, min(UV.y, 1.0));
+	RIM = 0.35 * UV.x; RIM_TINT = 0.7;
+	if (UV.y > 1.5) EMISSION = mix(COLOR.rgb, vec3(0.15, 0.55, 1.0), frost) * 3.5;
+#else
 	ALBEDO = c;
 	ROUGHNESS = min(UV.y, 1.0);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = c * ambient * (1.0 + rim * 0.9 * UV.x) + ambient * UV.y * UV.y * 0.10 * smoothstep(0.2, 1.0, NORMAL.y);
 	if (UV.y > 1.5) EMISSION = mix(COLOR.rgb, vec3(0.15, 0.55, 1.0), frost) * 2.2;                   // yeux qui luisent
+#endif
 }
 
+#ifndef RICH
 void light() {
 	float n = clamp(dot(NORMAL, LIGHT) * 0.82 + 0.18, 0.0, 1.0);
 	if (LIGHT_IS_DIRECTIONAL) n *= sun;
 	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI;
 	SPECULAR_LIGHT += pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), 40.0) * ROUGHNESS * ROUGHNESS * 0.8 * ATTENUATION * LIGHT_COLOR;
 }
+
+#endif

@@ -1,5 +1,10 @@
 shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+render_mode cull_back, diffuse_burley;
+#define RICH
+#else
 render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disabled;
+#endif
 // Cape : même étoffe que prop.gdshader, courbée et parcourue d'ondes de plus en plus amples vers le bas.
 
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;
@@ -31,10 +36,19 @@ void vertex() {
 void fragment() {
 	vec3 c = COLOR.rgb * (0.28 + texture(sheet, UV).rgb * 1.2);
 	ALBEDO = c;
+#ifdef RICH
+	ALBEDO = pow(max(c, vec3(0.0)), vec3(2.2));
+	ROUGHNESS = 0.9;
+	RIM = 0.5; RIM_TINT = 0.8;
+#else
 	EMISSION = c * ambient;
+#endif
 }
 
+#ifndef RICH
 void light() {
 	float n = clamp(dot(NORMAL, LIGHT) * 0.75 + 0.25, 0.0, 1.0);
 	DIFFUSE_LIGHT += n * ATTENUATION * LIGHT_COLOR / PI;
 }
+
+#endif

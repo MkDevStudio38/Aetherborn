@@ -41,6 +41,8 @@ Une option coupe le téléchargement automatique. Les parties sont enregistrées
 Les touches suivent leur position : un clavier QWERTY utilise W A S D, et Q pour lancer un sort. Seul le M de la carte suit sa lettre.
 Toutes se changent dans Options, « Touches et manette », sauf Échap.
 
+Sur un ordinateur doté d'une vraie carte graphique (GTX 1050 Ti ou mieux), Options, « Qualité graphique » propose « Ultra ». Le jeu se relance pour l'afficher.
+
 ### À la manette
 
 Il suffit d'appuyer sur un bouton : l'affichage suit le dernier appareil utilisé. Les boutons aussi se changent dans les options. Noms Xbox, avec l'équivalent PlayStation :
@@ -367,6 +369,22 @@ Une touffe épouse la pente (`PropInstance.Slope`) et reçoit la lumière du sol
 Les cristaux (`MeshKit.Gem`, shader `cristal`) sont opaques : leur profondeur est feinte.
 `--essai --galerie-flore --images=dossier` photographie chaque plante sur place. `--essai --mesure-flore --qualite=0`, avec affichage et `--disable-vsync`, mesure le coût dans une prairie, une forêt et un marais.
 
+### Fonctionnement de la qualité ultra
+
+La qualité ultra emploie un autre moteur de rendu de Godot, Forward+, qui demande Vulkan. Il ne se choisit qu'au lancement : le jeu démarre avec le rendu habituel, puis se relance avec l'autre (`Art.Rich.Handover`).
+Un fichier témoin est posé avant la relance et retiré après quelques secondes d'affichage. S'il est encore là au démarrage suivant, la carte n'a pas suivi : le jeu revient à la qualité haute et le dit.
+`Settings.Quality` est le choix du joueur, `Settings.Level` ce que l'on affiche vraiment (0 à 2), et `Rich.On` indique que le rendu ultra tourne. Dans un shader, c'est `RICH` (`relief.gdshaderinc`).
+Avec ce rendu, une teinte rangée dans les sommets doit passer par `real()`, sinon elle pâlit.
+L'herbe (`Meadow`) se sème sur le maillage du sol, en deux couches : clairsemée jusqu'à 66 m, dense autour du héros. `World.Bare` dit où elle ne pousse pas. Les arbres viennent de `RichTrees`, et leur ombre de leur version lointaine.
+Pour essayer : `godot --rendering-method forward_plus --rendering-driver vulkan -- --essai --visite --biomes=Plains --qualite=2 --images=dossier`. `--vite` attend moins d'images avant chaque photo, `--vues=nom,nom` n'en garde que certaines.
+Un point au calcul impossible (exposant d'une valeur négative, division par zéro) devient un grand halo qui clignote quand la caméra tourne. `--essai --halos`, avec le même rendu, les cherche en tournant sur place (`--tours`, `--heure`, `--lieu=village`, `rivage` ou `donjon`). Au bord d'un triangle, une teinte ou une coordonnée peut déborder de ses bornes : toujours la borner avant `pow`.
+
+Un brin ou une ride plus fins qu'un point d'image scintillent dès que la caméra ou le vent bouge. L'herbe se fond donc dans la teinte du sol avec la distance (`calm` dans `herbe.gdshader`, et l'éclat du sol sous l'herbe dans `terrain_riche.gdshaderinc`, à garder accordés). Pour mesurer : `--essai --halos --pas=8 --images=dossier` prend des photos décalées d'un tiers de point (`--lieu=sable`, `--vers=lune`, `--sans=temps,avance,ombres,ssao,herbe,...`), à comparer entre elles.
+
+Le relief d'une matière ne se tire jamais de `dFdx` d'une texture : cette dérivée ne change que tous les deux points d'image, et couvre les murs de petits pavés noirs dès qu'on s'en approche. `relief.gdshaderinc` relit la texture à côté (`relief`), ou lit une planche de pentes calculée d'avance (`carved`). Les villages en ultra ont leurs propres planches, `village_riche.png` et `village_relief.png` (`tools/village_riche.py` : bois à veines, nœuds et fentes), et la prairie sa photo, `pre.png` (`tools/pre.py`, à lancer après `tools/relief.py`). `pasture` (`pre.gdshaderinc`) teinte les brins et le sol ensemble, plaques sèches comprises. `--essai --galerie-foyers --biome=Tundra --maisons=1 --nuit --images=dossier` photographie une maison de bois.
+Le gamma des options (`Settings.Gamma`, de 0,6 à 1,6) est une courbe posée sur l'image 3D par `DayNight.Correct`, dans toutes les qualités ; à 1, rien n'est calculé. `--gamma=1.4` l'essaie.
+La finesse baisse seule quand la carte peine, et l'image est alors agrandie puis affûtée : trop fort, l'affûtage rend l'herbe granuleuse (`FsrSharpness` dans `Rich.Prepare`). `--finesse=0.7` montre ce cas dans n'importe quel essai photographié.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).
@@ -389,6 +407,7 @@ Les images et les corps sont fabriqués par des scripts Python (numpy, Pillow, e
 | Script | Produit |
 | --- | --- |
 | `tools/textures.py PHOTOS` | Sol, décor, eau et ciel |
+| `tools/relief.py PHOTOS` | Relief du sol en qualité ultra |
 | `tools/flore.py` | Herbes, fougères, fleurs et champignons, sans photo |
 | `tools/textures_donjon.py PHOTOS` | Maçonnerie des donjons |
 | `tools/corps.py MAKEHUMAN PHOTOS` | Héros, armures, gobelin et villageois |
