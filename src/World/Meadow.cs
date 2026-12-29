@@ -9,7 +9,7 @@ namespace Aetherborn.World;
 public static class Meadow
 {
     /// <summary>Touffes par mètre carré, et part de celles qui se voient de loin.</summary>
-    private const float Density = 20, Sparse = 0.38f;
+    private const float Density = 18, Sparse = 0.42f;
     /// <summary>Portée des touffes de près et de loin : le shader les fait rapetisser avant.</summary>
     private const float Near = 24, Far = 66;
     private static ShaderMaterial? _nearBlades, _farBlades;
@@ -28,7 +28,7 @@ public static class Meadow
         foreach (Node old in column.GetChildren()) if (old is MultiMeshInstance3D) old.QueueFree();
         _nearBlades ??= Blades(Near);
         _farBlades ??= Blades(Far);
-        _full ??= Tuft(7, 2, 0.012f);
+        _full ??= Tuft(6, 3, 0.012f);
         _light ??= Tuft(5, 2, 0.016f);
         var rng = new Random(ground.Vertices.Length);
         List<float> near = [], far = [];
@@ -74,7 +74,7 @@ public static class Meadow
         var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var sides = new List<Vector2>(); var idx = new List<int>();
         for (int b = 0; b < blades; b++)
         {
-            float a = b * 2.39996f, r = 0.17f * MathF.Sqrt((b + 0.4f) / blades), turn = (float)rng.NextDouble() * MathF.Tau, high = 0.24f + 0.2f * (float)rng.NextDouble(), lean = 0.06f + 0.16f * (float)rng.NextDouble();
+            float a = b * 2.39996f, r = 0.17f * MathF.Sqrt((b + 0.4f) / blades), turn = (float)rng.NextDouble() * MathF.Tau, high = 0.24f + 0.27f * (float)rng.NextDouble(), lean = 0.08f + 0.26f * (float)rng.NextDouble();
             var root = new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r);
             var d = new Vector3(MathF.Cos(turn), 0, MathF.Sin(turn)); var side = new Vector3(-d.Z, 0, d.X);
             int first = v.Count;

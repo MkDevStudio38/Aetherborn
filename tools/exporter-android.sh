@@ -16,8 +16,8 @@ out="$PWD/build/Aetherborn-android.apk"
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
 git ls-files -z --cached --others --exclude-standard | xargs -0 cp --parents -t "$copy"
-# Le relief du sol ne sert qu'à la qualité ultra, réservée aux ordinateurs.
-rm "$copy"/assets/textures/sol_relief.png*
+# Ces textures ne servent qu'à la qualité ultra, réservée aux ordinateurs.
+rm "$copy"/assets/textures/sol_relief.png* "$copy"/assets/textures/village_riche.png* "$copy"/assets/textures/village_relief.png* "$copy"/assets/textures/pre.png*
 cat tools/android/preset.cfg >> "$copy/export_presets.cfg"
 sed -i "s/^version\/code=0/version\/code=$(date -u +%y%m%d%H)/; s/^version\/name=\"\"/version\/name=\"$version\"/; s/^\(architectures\/.*\)=true/\1=false/; s/^architectures\/$arch=false/architectures\/$arch=true/; s|^command_line/extra_args=\"\"|command_line/extra_args=\"${ARGUMENTS:-}\"|" "$copy/export_presets.cfg"
 sed -i 's/^\[rendering\]$/&\n\ntextures\/vram_compression\/import_etc2_astc=true/; s/^\[display\]$/&\n\nwindow\/handheld\/orientation=4/' "$copy/project.godot"

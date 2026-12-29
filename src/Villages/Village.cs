@@ -25,6 +25,7 @@ public partial class Village : Node3D
     public Dwelling? Visited { get; private set; }
     private MeshInstance3D _doors = null!;
     private OmniLight3D _glow = null!, _ember = null!;
+    private OmniLight3D? _bounce;
     private int _quality;
 
     public Village() { }
@@ -69,8 +70,10 @@ public partial class Village : Node3D
                 Transform = VillageArt.At(sign.At, sign.Yaw + (back ? MathF.PI : 0)) * new Transform3D(Basis.Identity, new Vector3(0, 1.75f, back ? -0.06f : 0.145f)),
             });
 
+        // En qualité ultra, la lumière d'une pièce rebondit sur ses murs : ce qui tourne le dos à la lampe n'est pas noir.
+        if (Art.Rich.On) AddChild(_bounce = new OmniLight3D { LightColor = new Color("ffdcb8"), OmniRange = 12, OmniAttenuation = 0.5f, LightSpecular = 0, Visible = false });
         // Une lumière pour la place, une pour la forge ; les fenêtres et les lanternes luisent d'elles-mêmes.
-        AddChild(_glow = new OmniLight3D { LightColor = new Color("ffb870"), OmniRange = 17, OmniAttenuation = 0.9f, Position = Vector3.Up * 4.2f, Visible = false });
+        AddChild(_glow = new OmniLight3D { LightColor = new Color(Art.Rich.On ? "ffcf9c" : "ffb870"), OmniRange = 17, OmniAttenuation = 0.9f, Position = Vector3.Up * 4.2f, Visible = false });
         AddChild(_ember = new OmniLight3D { LightColor = new Color("ff8a3c"), OmniRange = 6.5f, Visible = false, Position = VillageArt.At(plan.Forge.At, plan.Forge.Yaw) * new Vector3(-plan.Forge.Width / 2 + 1.3f, 1.4f, 0) });
         foreach (Building b in plan.Buildings) if (b.Kind is BuildingKind.Forge or BuildingKind.Tavern) AddChild(Smoke(VillageArt.Smoke(b, Site.Biome)));
     }
@@ -174,8 +177,10 @@ public partial class Village : Node3D
             _glow.Position = Visited == null ? Vector3.Up * 4.2f : Visited.Transform * Visited.Room.Lamp;
             _glow.OmniRange = Visited == null ? 17 : Visited.Room.X + 7;
         }
+        if (_bounce != null) _bounce.Visible = Visited != null;
         if (Visited == null) return;
         _glow.Visible = true;
         _glow.LightEnergy = (night ? 2.1f : 1.5f) * (Visited.Lively ? 1 : 0.6f) + (Visited.Lively ? Flame.Flicker(3) * 0.14f : 0);
+        if (_bounce != null) (_bounce.Position, _bounce.LightEnergy) = (Visited.Transform * (Visited.Room.Lamp * new Vector3(-0.6f, 0.25f, -0.6f)), _glow.LightEnergy * 0.22f);
     }
 }

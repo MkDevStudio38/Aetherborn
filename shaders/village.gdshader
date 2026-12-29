@@ -12,7 +12,12 @@ render_mode cull_back, diffuse_lambert, specular_disabled, ambient_light_disable
 #include "res://shaders/wind.gdshaderinc"
 #include "res://shaders/relief.gdshaderinc"
 
+#ifdef RICH
+uniform sampler2DArray sheet : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray relief_map : filter_linear_mipmap_anisotropic, repeat_enable;
+#else
 uniform sampler2DArray sheet : filter_linear_mipmap, repeat_enable;
+#endif
 uniform float night = 0.0;
 global uniform vec3 ambient_sky;
 global uniform vec3 sky_horizon;
@@ -41,14 +46,25 @@ void fragment() {
 		tint = mix(tint, vec3(0.80, 0.74, 0.62), smoothstep(0.35, 0.65, t.b));
 		t.b = t.g;
 	}
+#ifdef RICH
+	if (abs(layer - 1.0) < 0.5 || abs(layer - 4.0) < 0.5 || abs(layer - 5.0) < 0.5) {
+		// Le bois garde sa teinte de village, en tirant vers le chêne : sombre et saturé, il virait au rouge sous les lampes.
+		float light = dot(tint, vec3(0.3, 0.6, 0.1));
+		float painted = smoothstep(0.35, 0.6, (max(tint.r, max(tint.g, tint.b)) - min(tint.r, min(tint.g, tint.b))) / max(max(tint.r, max(tint.g, tint.b)), 0.01) - 0.05);
+		tint = mix(tint, vec3(1.17, 0.96, 0.70) * (light * 0.75 + 0.14), 0.65 * (1.0 - painted));
+	}
+#endif
 	vec3 c = tint * clamp(0.12 + t * 1.76, 0.0, 2.0);
 	ALBEDO = c;
 #ifdef RICH
 	ALBEDO = real(c);
 	EMISSION = glow * (0.55 + t) * 1.6;
-	AO = clamp(COLOR.a, 0.0, 1.0);
-	ROUGHNESS = 0.85;
-	NORMAL = relief(NORMAL, VERTEX, dot(t, vec3(0.33)), 0.05);
+	vec4 r = texture(relief_map, vec3(UV, layer));
+	AO = clamp(COLOR.a, 0.0, 1.0) * r.a;
+	AO_LIGHT_AFFECT = 0.3;
+	ROUGHNESS = r.b;
+	SPECULAR = 0.3;
+	NORMAL = carved(NORMAL, VERTEX, UV, r.rg, 0.8);
 #else
 	EMISSION = c * ambient + glow * (0.55 + t);
 #endif

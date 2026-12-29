@@ -106,6 +106,9 @@ public partial class World : Node3D
         {
             var relief = GD.Load<TextureLayered>("res://assets/textures/sol_relief.png");
             _nearMat.SetShaderParameter("relief_map", relief);
+            var meadow = GD.Load<Texture2D>("res://assets/textures/pre.png");
+            _nearMat.SetShaderParameter("meadow", meadow);
+            _farMat.SetShaderParameter("meadow", meadow);
             _farMat.SetShaderParameter("relief_map", relief);
         }
         _nearMat.SetShaderParameter("ground", ground);

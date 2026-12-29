@@ -37,7 +37,8 @@ public static class VillageArt
         {
             if (_material != null) return _material;
             _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/village.gdshader") };
-            _material.SetShaderParameter("sheet", GD.Load<TextureLayered>("res://assets/textures/village.png"));
+            _material.SetShaderParameter("sheet", GD.Load<TextureLayered>(Art.Rich.On ? "res://assets/textures/village_riche.png" : "res://assets/textures/village.png"));
+            if (Art.Rich.On) _material.SetShaderParameter("relief_map", GD.Load<TextureLayered>("res://assets/textures/village_relief.png"));
             return _material;
         }
     }

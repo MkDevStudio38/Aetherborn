@@ -62,7 +62,7 @@ public partial class Playtest : Node
             RenderingServer.RenderLoopEnabled = !_skipDrawing;
             int seed = int.Parse(Arg("graine") ?? "20260");
             Game.Settings.AutoScale = OS.GetCmdlineUserArgs().Contains("--ajuster");
-            if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = 1; Game.Settings.Apply(GetViewport()); }
+            if (Arg("qualite") is { } q) { Game.Settings.Quality = int.Parse(q); Game.Settings.RenderScale = Arg("finesse") is { } fine ? float.Parse(fine, System.Globalization.CultureInfo.InvariantCulture) : 1; Game.Settings.Apply(GetViewport()); }
             if (OS.GetCmdlineUserArgs().Contains("--iles")) await Isles(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-iles")) await IsleGallery(seed);
             else if (OS.GetCmdlineUserArgs().Contains("--galerie-donjon")) await DungeonGallery(seed);

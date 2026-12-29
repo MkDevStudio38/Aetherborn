@@ -98,7 +98,9 @@ void fragment() {
 	BACKLIGHT *= clamp(COLOR.a, 0.0, 1.0);
 #endif
 #else
-	NORMAL = relief(NORMAL, VERTEX, dot(t.rgb, vec3(0.33)), 0.035);
+	vec2 e = relief_step(textureSize(sheet, 0), UV);
+	vec2 slope = (vec2(dot(texture(sheet, UV + vec2(e.x, 0.0)).rgb, vec3(0.33)), dot(texture(sheet, UV + vec2(0.0, e.y)).rgb, vec3(0.33))) - dot(texture(sheet, UV).rgb, vec3(0.33))) / e;
+	NORMAL = relief(NORMAL, VERTEX, UV, slope, 0.03);
 #endif
 #endif
 }

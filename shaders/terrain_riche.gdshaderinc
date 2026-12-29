@@ -1,5 +1,7 @@
 // Sol du rendu riche : projection sur trois faces, relief et rugosité tirés des photos, carreaux décalés pour casser la répétition.
 uniform sampler2DArray relief_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D meadow : filter_linear_mipmap_anisotropic, repeat_enable;   // la prairie a sa propre photo
+#include "res://shaders/pre.gdshaderinc"
 
 float soft_noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -11,12 +13,13 @@ float soft_noise(vec2 p) {
 // Deux copies décalées de la même photo, fondues selon un bruit lent.
 void sheet_at(vec2 uv, vec2 dx, vec2 dy, float layer, float pick, out vec4 col, out vec4 rel) {
 #ifdef DISTANT
-	col = textureGrad(ground, vec3(uv, layer), dx, dy);
+	col = layer < 0.5 ? textureGrad(meadow, uv, dx, dy) : textureGrad(ground, vec3(uv, layer), dx, dy);
 	rel = textureGrad(relief_map, vec3(uv, layer), dx, dy);
 #else
 	float l = pick * 8.0, i = floor(l), k = smoothstep(0.25, 0.75, fract(l));
 	vec2 oa = sin(vec2(3.0, 7.0) * i), ob = sin(vec2(3.0, 7.0) * (i + 1.0));
-	col = mix(textureGrad(ground, vec3(uv + oa, layer), dx, dy), textureGrad(ground, vec3(uv + ob, layer), dx, dy), k);
+	if (layer < 0.5) col = mix(textureGrad(meadow, uv + oa, dx, dy), textureGrad(meadow, uv + ob, dx, dy), k);
+	else col = mix(textureGrad(ground, vec3(uv + oa, layer), dx, dy), textureGrad(ground, vec3(uv + ob, layer), dx, dy), k);
 	rel = mix(textureGrad(relief_map, vec3(uv + oa, layer), dx, dy), textureGrad(relief_map, vec3(uv + ob, layer), dx, dy), k);
 #endif
 }
@@ -66,8 +69,8 @@ void fragment() {
 	// Sous les brins, le sol reste sombre et uni.
 	shade = mix(shade, vec3(mix(0.8, 0.88, smoothstep(2.0, 13.0, dist))), grassy * mix(0.5, 0.85, smoothstep(2.0, 13.0, dist)));
 	// Au bord d'un triangle lointain, une teinte peut déborder sous zéro : son exposant n'aurait pas de valeur, et ce seul point ferait un grand halo.
-	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)) * max(shade, vec3(0.05)), vec3(2.2)) * tone;
-	vec3 wn = normalize(n + bend * mix(1.5, 0.7, max(grassy, sandy)) * (1.0 - smoothstep(6.0, 70.0, dist) * 0.8));
+	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)) * max(shade, vec3(0.05)), vec3(2.2)) * tone * mix(vec3(1.0), gilded(world_pos.xz), grassy);
+	vec3 wn = normalize(n + bend * mix(1.0, 0.5, max(grassy, sandy)) * (1.0 - smoothstep(6.0, 70.0, dist) * 0.8));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	// Un grain de sable ou de terre qui brille s'allume et s'éteint d'une image à l'autre : seules la roche et la neige gardent un reflet.
 	float shiny = m.b + m.a * snow;

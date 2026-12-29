@@ -381,6 +381,9 @@ Un point au calcul impossible (exposant d'une valeur négative, division par zé
 
 Un brin ou une ride plus fins qu'un point d'image scintillent dès que la caméra ou le vent bouge. L'herbe se fond donc dans la teinte du sol avec la distance (`calm` dans `herbe.gdshader`, et l'éclat du sol sous l'herbe dans `terrain_riche.gdshaderinc`, à garder accordés). Pour mesurer : `--essai --halos --pas=8 --images=dossier` prend des photos décalées d'un tiers de point (`--lieu=sable`, `--vers=lune`, `--sans=temps,avance,ombres,ssao,herbe,...`), à comparer entre elles.
 
+Le relief d'une matière ne se tire jamais de `dFdx` d'une texture : cette dérivée ne change que tous les deux points d'image, et couvre les murs de petits pavés noirs dès qu'on s'en approche. `relief.gdshaderinc` relit la texture à côté (`relief`), ou lit une planche de pentes calculée d'avance (`carved`). Les villages en ultra ont leurs propres planches, `village_riche.png` et `village_relief.png` (`tools/village_riche.py` : bois à veines, nœuds et fentes), et la prairie sa photo, `pre.png` (`tools/pre.py`, à lancer après `tools/relief.py`). `gilded` (`pre.gdshaderinc`) dore les brins et le sol ensemble. `--essai --galerie-foyers --biome=Tundra --maisons=1 --nuit --images=dossier` photographie une maison de bois.
+La finesse baisse seule quand la carte peine, et l'image est alors agrandie puis affûtée : trop fort, l'affûtage rend l'herbe granuleuse (`FsrSharpness` dans `Rich.Prepare`). `--finesse=0.7` montre ce cas dans n'importe quel essai photographié.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).

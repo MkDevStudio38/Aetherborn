@@ -169,13 +169,15 @@ public partial class Playtest
         var cam = new Camera3D { Fov = 74, Far = 500, Near = 0.05f };
         AddChild(cam);
         int only = int.Parse(Arg("numero") ?? "0");
-        VillageSite site = W.Gen.Villages[only];
+        // --biome=Tundra : le premier village de ce climat ; --maisons=1 : la première maison seulement.
+        VillageSite site = Arg("biome") is { } climate ? W.Gen.Villages.First(s => W.Gen.BiomeAt(s.Position.X, s.Position.Z).ToString() == climate) : W.Gen.Villages[only];
         await Arrive(site.ToWorld(new Vector2(0, 12), 0.3f), Vector3.Forward);
         Village v = await Raised(site);
         foreach (Dwelling d in v.Dwellings)
         {
             Room r = d.Room;
             int n = v.Dwellings.IndexOf(d);
+            if (n >= int.Parse(Arg("maisons") ?? "99")) break;
             P.Camera.MakeCurrent();
             await Doorstep(v, d, 3);
             d.Pass();

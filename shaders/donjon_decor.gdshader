@@ -27,7 +27,9 @@ void fragment() {
 	vec3 c = COLOR.rgb * (0.28 + texture(sheet, UV).rgb * 1.2);
 #ifdef RICH
 	c = real(c);
-	NORMAL = relief(NORMAL, VERTEX, c.g, 0.03);
+	vec2 e = relief_step(textureSize(sheet, 0), UV);
+	vec2 slope = (vec2(texture(sheet, UV + vec2(e.x, 0.0)).g, texture(sheet, UV + vec2(0.0, e.y)).g) - texture(sheet, UV).g) / e;
+	NORMAL = relief(NORMAL, VERTEX, UV, slope, 0.025);
 #endif
 	ALBEDO = c;
 	EMISSION = c * (torch_color * lit.x + element_color * lit.y);

@@ -33,7 +33,9 @@ void fragment() {
 	ROUGHNESS = mix(0.62, 0.34, shine);
 	METALLIC = shine * 0.7;
 	RIM = 0.25; RIM_TINT = 0.6;
-	NORMAL = relief(NORMAL, VERTEX, dot(t.rgb, vec3(0.33)), 0.006);
+	vec2 e = relief_step(textureSize(sheet, 0), UV);
+	vec2 slope = (vec2(dot(texture(sheet, UV + vec2(e.x, 0.0)).rgb, vec3(0.33)), dot(texture(sheet, UV + vec2(0.0, e.y)).rgb, vec3(0.33))) - dot(texture(sheet, UV).rgb, vec3(0.33))) / e;
+	NORMAL = relief(NORMAL, VERTEX, UV, slope, 0.005);
 #else
 	EMISSION = ALBEDO * ambient;
 	if (shine > 0.0) {

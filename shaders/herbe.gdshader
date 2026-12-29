@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_burley;
 // Brins d'herbe du rendu riche. COLOR : teinte du sol, et hasard de la touffe dans l'alpha. UV.y : hauteur dans le brin.
 
 #include "res://shaders/wind.gdshaderinc"
+#include "res://shaders/pre.gdshaderinc"
 
 uniform float reach = 60.0;                    // au-delà, plus aucune touffe
 
@@ -28,12 +29,12 @@ void vertex() {
 	VERTEX += (push * basis) / dot(basis[1], basis[1]);
 	high = UV.y;
 	float dry = fract(chance * 7.3 + UV.x * 3.1);
-	tone = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * 1.0 * vec3(0.90, 1.0, 0.72), vec3(0.22, 0.17, 0.05), smoothstep(0.82, 1.0, dry) * 0.6 * (1.0 - calm * 0.8)) * mix(1.0, mix(0.8, 1.25, fract(chance * 3.7 + UV.x)), 1.0 - calm * 0.85);
+	tone = mix(pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) * 1.0 * vec3(0.95, 1.0, 0.74) * gilded(origin.xz), vec3(0.26, 0.20, 0.08), smoothstep(0.82, 1.0, dry) * 0.6 * (1.0 - calm * 0.8)) * mix(1.0, mix(0.8, 1.25, fract(chance * 3.7 + UV.x)), 1.0 - calm * 0.85);
 }
 
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;          // Godot retourne la normale au dos du brin : on la remet vers le ciel
-	ALBEDO = tone * mix(mix(0.55, 1.25, high), 0.72, calm * 0.9);
+	ALBEDO = tone * mix(mix(0.55, 1.12, high), 0.72, calm * 0.9);
 	AO = mix(mix(0.35, 1.0, clamp(high, 0.0, 1.0)), 0.9, calm * 0.9);
 	ROUGHNESS = mix(0.75, 1.0, calm);
 	SPECULAR = 0.1 * (1.0 - calm);

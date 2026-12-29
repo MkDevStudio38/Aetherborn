@@ -36,7 +36,10 @@ void fragment() {
 #ifdef RICH
 	// Les teintes des matières sont déjà converties : seul le détail se creuse, avec un vrai relief et des dalles un peu lustrées.
 	c *= clamp(0.55 + detail * 0.9, 0.0, 1.3);
-	NORMAL = relief(NORMAL, VERTEX, detail, 0.07);
+	vec3 which = is_floor ? vec3(0.0, 1.0, 0.0) : (COLOR.a < 0.25 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0));
+	vec2 at = UV * 0.25, e = relief_step(textureSize(stones, 0), at);
+	vec2 slope = (vec2(dot(texture(stones, at + vec2(e.x, 0.0)).rgb, which), dot(texture(stones, at + vec2(0.0, e.y)).rgb, which)) - detail) / e;
+	NORMAL = relief(NORMAL, VERTEX, at, slope, 0.06);
 	ROUGHNESS = is_floor ? mix(0.75, 0.4, detail) : 0.85;
 #endif
 	ALBEDO = c;

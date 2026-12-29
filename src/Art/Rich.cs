@@ -67,6 +67,8 @@ public static class Rich
         viewport.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Smaa;
         // Quand la finesse baisse, l'image est affûtée au lieu d'être seulement agrandie.
         viewport.Scaling3DMode = Viewport.Scaling3DModeEnum.Fsr;
+        // Affûtage doux : au réglage d'origine (0,2), l'herbe et le bois devenaient granuleux dès que la finesse passait sous 100 %.
+        viewport.FsrSharpness = 1.6f;
         RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Medium, true, 0.5f, 2, 40, 120);
         RenderingServer.EnvironmentSetVolumetricFogVolumeSize(56, 48);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.SoftLow);
