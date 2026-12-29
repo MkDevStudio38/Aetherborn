@@ -119,7 +119,7 @@ public partial class DayNight : Node3D
         _sun.LightColor = moon ? new Color("9db4e8") : new Color("fff1d6").Lerp(new Color("ff9d5c"), dusk * 0.8f);
         _sun.LightEnergy = (moon ? 0.28f * Noise.SmoothStep(-0.05f, -0.2f, up) : 0.92f * Noise.SmoothStep(-0.05f, 0.2f, up)) * open * (_sun.ShadowEnabled ? 0.74f : 1f);   // avec ombres, Godot ajoute le soleil dans une passe à part, plus claire
 
-        if (Rich.On) _sun.LightEnergy *= moon ? 2.4f : 4.2f;
+        if (Rich.On) (_sun.LightEnergy, _sun.LightSpecular) = (_sun.LightEnergy * (moon ? 2.4f : 4.2f), moon ? 0.2f : 0.7f);
         Color top = NightTop.Lerp(DayTop, day).Lerp(DuskTop, dusk * 0.5f), horizon = NightHorizon.Lerp(DayHorizon, day).Lerp(DuskHorizon, dusk * 0.75f);
         _sky.SetShaderParameter("top", top);
         _sky.SetShaderParameter("horizon", horizon);

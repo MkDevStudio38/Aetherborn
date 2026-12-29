@@ -71,7 +71,7 @@ public static class Meadow
     private static ArrayMesh Tuft(int blades, int steps, float half)
     {
         var rng = new Random(5);
-        var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var idx = new List<int>();
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>(); var sides = new List<Vector2>(); var idx = new List<int>();
         for (int b = 0; b < blades; b++)
         {
             float a = b * 2.39996f, r = 0.17f * MathF.Sqrt((b + 0.4f) / blades), turn = (float)rng.NextDouble() * MathF.Tau, high = 0.24f + 0.2f * (float)rng.NextDouble(), lean = 0.06f + 0.16f * (float)rng.NextDouble();
@@ -82,13 +82,13 @@ public static class Meadow
             {
                 float t = i / (float)steps, w = half * (1 - t * t * 0.9f);
                 Vector3 p = root + d * lean * t * t + Vector3.Up * high * t * (1 - 0.15f * t), up = (Vector3.Up + d * 0.35f).Normalized();
-                foreach (float s in (ReadOnlySpan<float>)[-1, 1]) { v.Add(p + side * s * w); n.Add((up + side * s * 0.45f).Normalized()); uv.Add(new Vector2(b / (float)blades, t)); }
+                foreach (float s in (ReadOnlySpan<float>)[-1, 1]) { v.Add(p + side * s * w); n.Add((up + side * s * 0.45f).Normalized()); uv.Add(new Vector2(b / (float)blades, t)); sides.Add(new Vector2(side.X, side.Z) * s); }
                 if (i > 0) { int k = first + i * 2; idx.AddRange([k - 2, k - 1, k, k - 1, k + 1, k]); }
             }
         }
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = n.ToArray(); arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.Index] = idx.ToArray();
+        arrays[(int)Mesh.ArrayType.Vertex] = v.ToArray(); arrays[(int)Mesh.ArrayType.Normal] = n.ToArray(); arrays[(int)Mesh.ArrayType.TexUV] = uv.ToArray(); arrays[(int)Mesh.ArrayType.TexUV2] = sides.ToArray(); arrays[(int)Mesh.ArrayType.Index] = idx.ToArray();
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

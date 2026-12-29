@@ -379,6 +379,8 @@ L'herbe (`Meadow`) se sème sur le maillage du sol, en deux couches : clairsemé
 Pour essayer : `godot --rendering-method forward_plus --rendering-driver vulkan -- --essai --visite --biomes=Plains --qualite=2 --images=dossier`. `--vite` attend moins d'images avant chaque photo, `--vues=nom,nom` n'en garde que certaines.
 Un point au calcul impossible (exposant d'une valeur négative, division par zéro) devient un grand halo qui clignote quand la caméra tourne. `--essai --halos`, avec le même rendu, les cherche en tournant sur place (`--tours`, `--heure`, `--lieu=village`, `rivage` ou `donjon`). Au bord d'un triangle, une teinte ou une coordonnée peut déborder de ses bornes : toujours la borner avant `pow`.
 
+Un brin ou une ride plus fins qu'un point d'image scintillent dès que la caméra ou le vent bouge. L'herbe se fond donc dans la teinte du sol avec la distance (`calm` dans `herbe.gdshader`, et l'éclat du sol sous l'herbe dans `terrain_riche.gdshaderinc`, à garder accordés). Pour mesurer : `--essai --halos --pas=8 --images=dossier` prend des photos décalées d'un tiers de point (`--lieu=sable`, `--vers=lune`, `--sans=temps,avance,ombres,ssao,herbe,...`), à comparer entre elles.
+
 ### Fonctionnement du terrain
 
 Le terrain est une densité calculée à partir de la graine, puis transformée en surface lisse (« surface nets »).

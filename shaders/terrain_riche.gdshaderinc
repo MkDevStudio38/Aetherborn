@@ -56,19 +56,23 @@ void fragment() {
 	col /= total; rel /= total; bend /= total;
 	float dist = length(VERTEX);
 	float grassy = m.r;
-	vec3 shade = 1.0 + (col.rgb - 0.5) * 2.0;
+	// Les rides du sable, claires et serrées, papillotent dès qu'on avance : elles s'adoucissent, surtout au loin.
+	float sandy = m.a * (1.0 - snow);
+	vec3 shade = 1.0 + (col.rgb - 0.5) * mix(2.0, mix(1.3, 0.8, smoothstep(4.0, 40.0, dist)), sandy);
 	// Grandes nuances : prairie plus sèche ou plus grasse, roche plus sombre par endroits.
 	float broad = soft_noise(world_pos.xz * 0.035) * 0.6 + soft_noise(world_pos.xz * 0.16 + 9.0) * 0.4;
 	vec3 tone = mix(vec3(0.86, 0.9, 0.84), vec3(1.14, 1.08, 0.98), broad);
 	shade += grassy * (air.x - 0.35) * 0.1;
 	// Sous les brins, le sol reste sombre et uni.
-	shade = mix(shade, vec3(0.8), grassy * 0.5);
+	shade = mix(shade, vec3(mix(0.8, 0.88, smoothstep(2.0, 13.0, dist))), grassy * mix(0.5, 0.85, smoothstep(2.0, 13.0, dist)));
 	// Au bord d'un triangle lointain, une teinte peut déborder sous zéro : son exposant n'aurait pas de valeur, et ce seul point ferait un grand halo.
 	ALBEDO = pow(max(COLOR.rgb, vec3(0.0)) * max(shade, vec3(0.05)), vec3(2.2)) * tone;
-	vec3 wn = normalize(n + bend * mix(1.5, 0.7, grassy) * (1.0 - smoothstep(60.0, 220.0, dist) * 0.7));
+	vec3 wn = normalize(n + bend * mix(1.5, 0.7, max(grassy, sandy)) * (1.0 - smoothstep(6.0, 70.0, dist) * 0.8));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ROUGHNESS = clamp(rel.b, 0.35, 1.0);
-	SPECULAR = 0.35;
+	// Un grain de sable ou de terre qui brille s'allume et s'éteint d'une image à l'autre : seules la roche et la neige gardent un reflet.
+	float shiny = m.b + m.a * snow;
+	ROUGHNESS = mix(clamp(rel.b, 0.35, 1.0), 1.0, max(1.0 - shiny, smoothstep(10.0, 80.0, dist)) * 0.7);
+	SPECULAR = mix(0.08, 0.35, shiny);
 	AO = clamp(COLOR.a, 0.0, 1.0) * mix(1.0, rel.a, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
 }

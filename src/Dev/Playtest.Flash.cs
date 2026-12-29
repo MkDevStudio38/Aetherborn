@@ -37,6 +37,12 @@ public partial class Playtest
                 float a = r * 2.4f, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
                 if (W.Gen.Height(x, z) is > 0.5f and < 1.5f) spot = new Vector3(x, W.Gen.Height(x, z) + 0.4f, z);
             }
+        if (Arg("lieu") == "sable")
+            for (float r = 60; r < 2500; r += 2)
+            {
+                float a = r * 2.4f, x = MathF.Cos(a) * r, z = MathF.Sin(a) * r;
+                if (Enumerable.Range(0, 5).All(k => W.Gen.BiomeAt(x + k * 6, z) == Biome.Desert) && W.Gen.Height(x, z) > 1.5f) { spot = new Vector3(x, W.Gen.Height(x, z) + 0.4f, z); break; }
+            }
         Teleport(spot);
         await Frames(5);
         for (int i = 0; i < 600 && W.Readiness(P.GlobalPosition) < 1; i++) await Frames(1);
@@ -64,6 +70,32 @@ public partial class Playtest
         await Physics(20);
         Engine.TimeScale = 0.001;          // à zéro, le héros divise par une durée nulle
         RenderingServer.RenderLoopEnabled = true;
+        if (Arg("pas") is { } steps)
+        {
+            // Scintillement : la caméra tourne d'un tiers de point d'image à chaque photo, le décor devrait à peine changer.
+            // --sans=ombres,ssao,... : les mêmes photos en coupant un effet à la fois.
+            var sun = Game.Sky!.GetChildren().OfType<DirectionalLight3D>().First();
+            foreach (string off in (Arg("sans") ?? "rien").Split(','))
+            {
+                cam.LookAt(cam.GlobalPosition + (Arg("vers") == "lune" ? (sun.GlobalBasis.Z with { Y = 0 }).Normalized() * 20 : Vector3.Right * 20) + Vector3.Down * 3);
+                (env.SsaoEnabled, env.VolumetricFogEnabled, env.GlowEnabled) = (off is not ("ssao" or "tout"), off is not ("brume" or "tout"), off is not ("halo" or "tout"));
+                sun.ShadowEnabled = off is not ("ombres" or "tout");
+                GetViewport().ScreenSpaceAA = off == "smaa" ? Viewport.ScreenSpaceAAEnum.Disabled : Viewport.ScreenSpaceAAEnum.Smaa;
+                foreach (MultiMeshInstance3D blades in W.FindChildren("*", nameof(MultiMeshInstance3D), true, false).OfType<MultiMeshInstance3D>().Where(b => b.MaterialOverride is ShaderMaterial { Shader.ResourcePath: "res://shaders/herbe.gdshader" })) blades.Transparency = off == "herbe" ? 1 : 0;
+                // « temps » : la caméra ne bouge pas, mais le temps passe ; « avance » : elle avance de deux centimètres par photo.
+                Engine.TimeScale = off == "temps" ? 1 : 0.001;
+                await Frames(4);
+                for (int i = 0; i < int.Parse(steps); i++)
+                {
+                    (await Photo()).SavePng(Path.Combine(_shots!, $"{(off == "rien" ? "" : off + "_")}pas_{i}.png"));
+                    if (off == "avance") cam.Position -= cam.Basis.Z * 0.02f;
+                    else if (off is not ("fixe" or "temps")) cam.RotateY(-Mathf.DegToRad(cam.Fov) / GetViewport().GetVisibleRect().Size.Y / 3);
+                    await Frames(1);
+                }
+            }
+            Engine.TimeScale = 1;
+            return;
+        }
         int halos = 0;
         for (int i = 0; i < turns; i++)
         {
